@@ -4,8 +4,13 @@ import numpy as np
 import torch
 from FastBEMT.JobParameters import LowFidelityParameters
 from FastBEMT.Propeller import Propeller
+from FastBEMT.Stress import BladeStressCalculator
 
-from LFProp.Utils import compute_weighted_oaspl_countour_area, params_to_blade_dict, generate_bounds
+from LFProp.Utils import (
+    get_oaspl_contour_area,
+    generate_bounds,
+    params_to_blade_dict,
+)
 
 
 class ProblemOutputs:
@@ -18,6 +23,7 @@ class ProblemOutputs:
         n_observers_per_side: int,
         size: float,
         min_thrust: float,
+        material_strength: float,
     ) -> None:
         """Initialize the output evaluator.
 
@@ -27,12 +33,14 @@ class ProblemOutputs:
             n_observers_per_side: Grid resolution for observer positions.
             size: Extent of the observer grid in each direction.
             min_thrust: Minimum thrust constraint value.
+            material_strength: Maximum allowable stress in MPa.
         """
         self.params = params
         self.gan = gan
         self.n_observers_per_side = n_observers_per_side
         self.size = size
         self.min_thrust = min_thrust
+        self.material_strength = material_strength
         self.bounds = torch.tensor(generate_bounds(self.gan.latent_dim).T, dtype=torch.float64, device=self.params.device)
         self.dim = 4 + 3 + 2 * self.gan.latent_dim
 
@@ -56,7 +64,6 @@ class ProblemOutputs:
         Returns:
             Tensor with [FoM, -area, min_thrust - thrust] for each blade.
         """
-        print(x)
         outputs: List[List[float]] = []
         blade_dict_list = params_to_blade_dict(
             x.cpu().numpy(),
@@ -68,7 +75,7 @@ class ProblemOutputs:
         if not isinstance(blade_dict_list, list):
             blade_dict_list = [blade_dict_list]
 
-        for blade_dict in blade_dict_list:
+        for idx, blade_dict in enumerate(blade_dict_list):
             propeller = Propeller(
                 propeller_geometry=blade_dict,
                 params=self.params,
@@ -85,11 +92,19 @@ class ProblemOutputs:
                 keep_bpm_components=False,
             )
             propeller.postprocess()
-            area = compute_weighted_oaspl_countour_area(propeller, 70, 1)
-            if area == 0:
-                area += 100
-            outputs.append([figure_of_merit, -area, self.min_thrust - thrust])
-            print([figure_of_merit, -area, self.min_thrust - thrust])
+            propeller.third_octave_total_oaspl = propeller.third_octave_total_oaspl.reshape(self.n_observers_per_side, self.n_observers_per_side)
+            area = get_oaspl_contour_area(propeller, 60, 5)
+            stress_calc = BladeStressCalculator(propeller=propeller)
+            sigma_c, sigma_b = stress_calc.blade_stress_report(material_rho=2700, show = False)
+
+            stress_margin = np.max(sigma_c + sigma_b) / 1e6 - self.material_strength
+            outputs.append([figure_of_merit, -area, self.min_thrust - thrust, stress_margin])
+            print(
+                f"FoM = {figure_of_merit:.4f} | "
+                f"Area @ 60 dB(A) = {area:.4f} m^2 | "
+                f"Thrust = {thrust:.4f} N | "
+                f"Max Stress = {np.max(sigma_c + sigma_b) / 1e6:.2f} MPa"
+            )
 
         return torch.tensor(outputs, dtype=torch.float64, device=self.params.device)
 
