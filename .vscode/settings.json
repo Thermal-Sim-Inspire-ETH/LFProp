@@ -1,5 +1,0 @@
-{
-    "python.analysis.indexing": true,
-    "python.analysis.typeCheckingMode": "basic",
-    "python.analysis.importFormat": "absolute"
-}
