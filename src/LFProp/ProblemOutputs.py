@@ -47,6 +47,7 @@ class ProblemOutputs:
         self.dim = 4 + 3 + 2 * self.gan.latent_dim
         self.contour_level = contour_level
         self.downwards_surface_weight = downwards_surface_weight
+        self.worst_possible_area = (1 + self.downwards_surface_weight) * (2 * self.size) ** 2
 
         x_range = np.linspace(-size, size, n_observers_per_side)
         y_range = np.linspace(-size, size, n_observers_per_side)
@@ -102,13 +103,13 @@ class ProblemOutputs:
                 stress_calc = BladeStressCalculator(propeller=propeller)
                 sigma_c, sigma_b = stress_calc.blade_stress_report(material_rho=2700, show = False)
 
-                stress_margin = np.max(sigma_c + sigma_b) / 1e6 - self.material_strength
-                outputs.append([figure_of_merit, -area, self.min_thrust - thrust, stress_margin])
+                stress_margin = np.max(sigma_c + np.max(np.abs(sigma_b), axis=1)) / 1e6 - self.material_strength
+                outputs.append([figure_of_merit, -area/self.worst_possible_area, self.min_thrust - thrust, stress_margin])
                 print(
                     f"FoM = {figure_of_merit:.4f} | "
                     f"Area @ 60 dB(A) = {area:.4f} m^2 | "
                     f"Thrust = {thrust:.4f} N | "
-                    f"Max Stress = {np.max(sigma_c + sigma_b) / 1e6:.2f} MPa"
+                    f"Max Stress = {np.max(sigma_c + np.max(np.abs(sigma_b), axis=1)) / 1e6:.2f} MPa"
                 )
             except:
                 print(x[idx])
