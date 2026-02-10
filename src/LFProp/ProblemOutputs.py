@@ -24,6 +24,8 @@ class ProblemOutputs:
         size: float,
         min_thrust: float,
         material_strength: float,
+        contour_level: int,
+        downwards_surface_weight: float
     ) -> None:
         """Initialize the output evaluator.
 
@@ -43,6 +45,8 @@ class ProblemOutputs:
         self.material_strength = material_strength
         self.bounds = torch.tensor(generate_bounds(self.gan.latent_dim).T, dtype=torch.float64, device=self.params.device)
         self.dim = 4 + 3 + 2 * self.gan.latent_dim
+        self.contour_level = contour_level
+        self.downwards_surface_weight = downwards_surface_weight
 
         x_range = np.linspace(-size, size, n_observers_per_side)
         y_range = np.linspace(-size, size, n_observers_per_side)
@@ -53,7 +57,7 @@ class ProblemOutputs:
         )
 
         self.r_hub = 0.02794
-        self.r_tip = 0.1245
+        self.r_tip = 0.127
 
     def __call__(self, x: torch.Tensor) -> torch.Tensor:
         """Evaluate the objectives and constraints for input parameters.
@@ -81,30 +85,34 @@ class ProblemOutputs:
                 params=self.params,
                 use_cuda_timing=False
             )
-            propeller.run_bemt(v_inf=0.0)
-            thrust, _torque, ct, cq = propeller.compute_total_forces()
-            figure_of_merit = ct ** (3 / 2) / cq / np.sqrt(2)
-            propeller.run_aeroacoustics(
-                observer_positions=self.r_observers,
-                lt=1,
-                i=1e-3,
-                alpha_stall=12.5,
-                keep_bpm_components=False,
-            )
-            propeller.postprocess()
-            propeller.third_octave_total_oaspl = propeller.third_octave_total_oaspl.reshape(self.n_observers_per_side, self.n_observers_per_side)
-            area = get_oaspl_contour_area(propeller, 60, 5)
-            stress_calc = BladeStressCalculator(propeller=propeller)
-            sigma_c, sigma_b = stress_calc.blade_stress_report(material_rho=2700, show = False)
+            try:
+                propeller.run_bemt(v_inf=0.0)
+                thrust, _torque, ct, cq = propeller.compute_total_forces()
+                figure_of_merit = ct ** (3 / 2) / cq / np.sqrt(2)
+                propeller.run_aeroacoustics(
+                    observer_positions=self.r_observers,
+                    lt=1,
+                    i=1e-3,
+                    alpha_stall=12.5,
+                    keep_bpm_components=False,
+                )
+                propeller.postprocess()
+                propeller.third_octave_total_oaspl = propeller.third_octave_total_oaspl.reshape(self.n_observers_per_side, self.n_observers_per_side)
+                area = get_oaspl_contour_area(propeller, self.contour_level, self.downwards_surface_weight)
+                stress_calc = BladeStressCalculator(propeller=propeller)
+                sigma_c, sigma_b = stress_calc.blade_stress_report(material_rho=2700, show = False)
 
-            stress_margin = np.max(sigma_c + sigma_b) / 1e6 - self.material_strength
-            outputs.append([figure_of_merit, -area, self.min_thrust - thrust, stress_margin])
-            print(
-                f"FoM = {figure_of_merit:.4f} | "
-                f"Area @ 60 dB(A) = {area:.4f} m^2 | "
-                f"Thrust = {thrust:.4f} N | "
-                f"Max Stress = {np.max(sigma_c + sigma_b) / 1e6:.2f} MPa"
-            )
+                stress_margin = np.max(sigma_c + sigma_b) / 1e6 - self.material_strength
+                outputs.append([figure_of_merit, -area, self.min_thrust - thrust, stress_margin])
+                print(
+                    f"FoM = {figure_of_merit:.4f} | "
+                    f"Area @ 60 dB(A) = {area:.4f} m^2 | "
+                    f"Thrust = {thrust:.4f} N | "
+                    f"Max Stress = {np.max(sigma_c + sigma_b) / 1e6:.2f} MPa"
+                )
+            except:
+                print(x[idx])
+
 
         return torch.tensor(outputs, dtype=torch.float64, device=self.params.device)
 

@@ -136,13 +136,12 @@ def params_to_blade_dict(
         x = np.expand_dims(x, axis=0)
 
     samples_list: List[Dict[str, Any]] = []
-    span_positions = np.linspace(r_hub + 0.001, r_tip - 0.001, n_sections)
-    r_list = span_positions
+    r_list = np.linspace(r_hub + 0.001, r_tip, n_sections+1)
     dr_list = np.zeros_like(r_list)
     dr_list[1:-1] = (r_list[2:] - r_list[:-2]) / 2
     dr_list[0] = (r_list[1] - r_list[0]) / 2
     dr_list[-1] = (r_list[-1] - r_list[-2]) / 2
-    percent_span = (r_list - r_hub) / (r_tip - r_hub)
+    percent_span = (r_list[:-1] - r_hub) / (r_tip - r_hub)
 
     a_c = x[:, 0]
     b_c = x[:, 1]
@@ -154,8 +153,8 @@ def params_to_blade_dict(
     root_latent = x[:, 7 : 7 + gan.latent_dim]
     tip_latent = x[:, -gan.latent_dim :]
 
-    twist_list = twist_function(span_positions, r_hub, r_tip, a, b, c)
-    chord_list = chord_function(span_positions, r_hub, r_tip, a_c, b_c, c_c, d_c)
+    twist_list = twist_function(r_list[:-1], r_hub, r_tip, a, b, c)
+    chord_list = chord_function(r_list[:-1], r_hub, r_tip, a_c, b_c, c_c, d_c)
 
     root_airfoil = gan.get_airfoil(root_latent)
     tip_airfoil = gan.get_airfoil(tip_latent)
@@ -177,8 +176,8 @@ def params_to_blade_dict(
             for p in percent_span
         ]
         sample_dict = {
-            "r": r_list.tolist(),
-            "dr": dr_list.tolist(),
+            "r": r_list.tolist()[:-1],
+            "dr": dr_list.tolist()[:-1],
             "chord": chord_list[:, idx].tolist(),
             "twist": twist_list[:, idx].tolist(),
             "airfoil": airfoil_list,
