@@ -1,0 +1,151 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Dict, Iterable, List, Optional, Sequence
+import copy
+import pickle
+
+import numpy as np
+import torch
+from botorch.utils.multi_objective.hypervolume import Hypervolume
+from pymoo.optimize import minimize
+
+
+class RuntimeCallback:
+    """Collect per-generation points and hypervolume during optimization.
+
+    Stores objective values (F), constraint values (G), and hypervolume history.
+    """
+
+    def __init__(self, ref_point: Sequence[float]) -> None:
+        self.ref_point = torch.tensor(ref_point, dtype=torch.float32)
+        self.hv_history: List[float] = []
+        self.points_history: List[Dict[str, Any]] = []
+
+    def __call__(self, algorithm: Any) -> None:
+        F = _to_numpy(algorithm.pop.get("F"))
+        G = algorithm.pop.get("G")
+        G = None if G is None else _to_numpy(G)
+
+        if G is not None and G.shape[1] > 0:
+            feasible = np.all(G <= 0, axis=1)
+            F_feasible = F[feasible]
+        else:
+            F_feasible = F
+
+        if F_feasible.size == 0:
+            hv_value = 0.0
+        else:
+            hv = Hypervolume(ref_point=self.ref_point)
+            hv_value = float(hv.compute(-torch.tensor(F_feasible, dtype=torch.float32)))
+        self.hv_history.append(hv_value)
+
+        self.points_history.append(
+            {
+                "F": F,
+                "G": G,
+            }
+        )
+        print(f"Hypervolume = {hv_value}")
+
+
+@dataclass
+class RunResult:
+    """Serialized outputs for a single run."""
+
+    X: Optional[np.ndarray]
+    F: Optional[np.ndarray]
+    G: Optional[np.ndarray]
+    hv_history: List[float]
+    points_history: List[Dict[str, Any]]
+
+
+class AlgorithmRunner:
+    """Run a Pymoo algorithm multiple times and persist results.
+
+    Args:
+        algorithm: A configured Pymoo algorithm instance.
+        output_dir: Folder where run artifacts will be stored.
+        ref_point: Reference point used for hypervolume.
+        filename_prefix: Prefix for each run pickle file.
+    """
+
+    def __init__(
+        self,
+        algorithm: Any,
+        output_dir: str | Path,
+        ref_point: Sequence[float],
+        filename_prefix: str = "run",
+    ) -> None:
+        self.algorithm = algorithm
+        self.output_dir = Path(output_dir)
+        self.ref_point = ref_point
+        self.filename_prefix = filename_prefix
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+
+    def run(
+        self,
+        problem: Any,
+        n_runs: int,
+        termination: Any,
+        seeds: Optional[Iterable[int]] = None,
+        verbose: bool = True,
+    ) -> List[RunResult]:
+        """Execute multiple runs and save results to disk.
+
+        Args:
+            problem: Pymoo problem instance.
+            n_runs: Number of runs to perform.
+            termination: Pymoo termination object or specification.
+            seeds: Optional iterable of seeds, one per run.
+            verbose: Whether to log progress from Pymoo.
+
+        Returns:
+            A list of RunResult objects (also saved to disk).
+        """
+        if n_runs <= 0:
+            raise ValueError("n_runs must be a positive integer.")
+
+        seeds_list = list(seeds) if seeds is not None else [None] * n_runs
+        if len(seeds_list) != n_runs:
+            raise ValueError("seeds must be the same length as n_runs.")
+
+        results: List[RunResult] = []
+        for idx, seed in enumerate(seeds_list, start=1):
+            algo = copy.deepcopy(self.algorithm)
+            callback = RuntimeCallback(self.ref_point)
+
+            res = minimize(
+                problem,
+                algo,
+                termination=termination,
+                verbose=verbose,
+                seed=seed,
+                callback=callback,
+            )
+
+            run_result = RunResult(
+                X=_to_numpy(getattr(res, "X", None)),
+                F=_to_numpy(getattr(res, "F", None)),
+                G=_to_numpy(getattr(res, "G", None)),
+                hv_history=callback.hv_history,
+                points_history=callback.points_history,
+            )
+            results.append(run_result)
+
+            file_path = self.output_dir / f"{self.filename_prefix}_{idx:03d}.pkl"
+            with file_path.open("wb") as handle:
+                pickle.dump(run_result, handle, protocol=pickle.HIGHEST_PROTOCOL)
+
+        return results
+
+
+def _to_numpy(value: Any) -> Optional[np.ndarray]:
+    if value is None:
+        return None
+    if isinstance(value, np.ndarray):
+        return value.copy()
+    if hasattr(value, "detach"):
+        return value.detach().cpu().numpy().copy()
+    return np.asarray(value).copy()
