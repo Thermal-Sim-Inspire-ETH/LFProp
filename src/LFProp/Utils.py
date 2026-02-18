@@ -1,5 +1,5 @@
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
-from AirfoilGAN.GANTorch import GAN
+from PropGen.GAN import GAN
 import matplotlib.pyplot as plt
 import numpy as np
 from numpy.typing import NDArray

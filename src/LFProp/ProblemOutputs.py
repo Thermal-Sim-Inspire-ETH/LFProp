@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Any, Dict, List
 
 import numpy as np
@@ -8,9 +9,11 @@ from FastBEMT.Stress import BladeStressCalculator
 
 from LFProp.Utils import (
     get_oaspl_contour_area,
-    generate_bounds,
-    params_to_blade_dict,
+#     generate_bounds,
+#     params_to_blade_dict,
 )
+
+from PropGen.Utils import generate_bounds, params_to_blade_dict
 
 
 class ProblemOutputs:
@@ -43,14 +46,19 @@ class ProblemOutputs:
         self.size = size
         self.min_thrust = min_thrust
         self.material_strength = material_strength
-        self.bounds = torch.tensor(generate_bounds(self.gan.latent_dim).T, dtype=torch.float64, device=self.params.device)
-        self.dim = 4 + 3 + 2 * self.gan.latent_dim
+        # self.bounds = torch.tensor(generate_bounds(self.gan.latent_dim).T, dtype=torch.float64, device=self.params.device)
+        self.bounds = torch.tensor(generate_bounds(pca_path = Path('../Datasets/APC_PCA.npz'), 
+                                                   n_pca_components=3, 
+                                                   latent_dim=self.gan.latent_dim).T, 
+                                                   dtype=torch.float64, 
+                                                   device=self.params.device)
+        self.dim = self.bounds.shape[1]
         self.contour_level = contour_level
         self.downwards_surface_weight = downwards_surface_weight
-        self.worst_possible_area = (1 + self.downwards_surface_weight) * (2 * self.size) ** 2
+        self.worst_possible_area = (1 + self.downwards_surface_weight) * 2 * self.size ** 2
 
         x_range = np.linspace(-size, size, n_observers_per_side)
-        y_range = np.linspace(-size, size, n_observers_per_side)
+        y_range = np.linspace(0, size, n_observers_per_side)
         grid_x, grid_y = np.meshgrid(x_range, y_range)
         grid_z = np.zeros_like(grid_x)
         self.r_observers = np.stack(
@@ -70,11 +78,21 @@ class ProblemOutputs:
             Tensor with [FoM, -area, min_thrust - thrust] for each blade.
         """
         outputs: List[List[float]] = []
+        # blade_dict_list = params_to_blade_dict(
+        #     x.cpu().numpy(),
+        #     gan=self.gan,
+        #     r_hub=self.r_hub,
+        #     r_tip=self.r_tip,
+        # )
+
         blade_dict_list = params_to_blade_dict(
             x.cpu().numpy(),
             gan=self.gan,
             r_hub=self.r_hub,
             r_tip=self.r_tip,
+            pca_path = Path('../Datasets/APC_PCA.npz'), 
+            n_pca_components=3, 
+            latent_dim=self.gan.latent_dim
         )
 
         if not isinstance(blade_dict_list, list):
@@ -107,7 +125,7 @@ class ProblemOutputs:
                 outputs.append([figure_of_merit, -area/self.worst_possible_area, self.min_thrust - thrust, stress_margin])
                 print(
                     f"FoM = {figure_of_merit:.4f} | "
-                    f"Area @ 60 dB(A) = {area:.4f} m^2 | "
+                    f"Weighted Area @ 60 dB(A) = {area:.4f} m^2 | "
                     f"Thrust = {thrust:.4f} N | "
                     f"Max Stress = {np.max(sigma_c + np.max(np.abs(sigma_b), axis=1)) / 1e6:.2f} MPa"
                 )
