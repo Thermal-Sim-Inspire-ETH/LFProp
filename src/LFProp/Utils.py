@@ -6,11 +6,13 @@ import numpy as np
 from numpy.typing import NDArray
 from shapely.geometry import Polygon, box
 
+from FastBEMT.Propeller import Propeller
+
 ArrayLike = Union[NDArray[np.floating], Sequence[float]]
 
 
 def get_oaspl_contour_area(
-    propeller: Any,
+    propeller: Propeller,
     target_level: float,
     size: float,
     weight_below: float,
@@ -29,11 +31,6 @@ def get_oaspl_contour_area(
     Returns:
         Weighted contour area in the observer plane.
     """
-    if (
-        propeller.third_octave_total_oaspl is None
-        or propeller.observer_positions is None
-    ):
-        raise ValueError('Data not initialized.')
 
     z_grid = propeller.third_octave_total_oaspl  # Shape: (2*ny-1, nx) after vstack
     ny, nx = z_grid.shape
