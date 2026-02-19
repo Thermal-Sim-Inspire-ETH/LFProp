@@ -1,241 +1,66 @@
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
-from PropGen.GAN import GAN
+from pathlib import Path
+from typing import Any, Optional, Sequence, Tuple, Union
+
 import matplotlib.pyplot as plt
 import numpy as np
 from numpy.typing import NDArray
 from shapely.geometry import Polygon, box
-import torch
 
 ArrayLike = Union[NDArray[np.floating], Sequence[float]]
-
-
-def twist_function(
-    r: NDArray[np.floating],
-    r_hub: float,
-    r_tip: float,
-    a: ArrayLike,
-    b: ArrayLike,
-    c: ArrayLike,
-) -> NDArray[np.floating]:
-    """Compute the twist distribution across the span.
-
-    Args:
-        r: Radial stations along the blade span.
-        r_hub: Hub radius.
-        r_tip: Tip radius.
-        a: Root twist magnitude per candidate.
-        b: Twist exponent per candidate.
-        c: Tip twist magnitude per candidate.
-
-    Returns:
-        Array of twist angles with shape (n_sections, n_candidates).
-    """
-    x_ratio = (r - r_hub) / (r_tip - r_hub)
-    x_ratio = x_ratio[:, np.newaxis]
-    a = np.asarray(a)[np.newaxis, :]
-    b = np.asarray(b)[np.newaxis, :]
-    c = np.asarray(c)[np.newaxis, :]
-    return a * (1 - x_ratio**b) + c * x_ratio**b
-
-
-def chord_function(
-    r: NDArray[np.floating],
-    r_hub: float,
-    r_tip: float,
-    a: ArrayLike,
-    b: ArrayLike,
-    c: ArrayLike,
-    d: ArrayLike,
-) -> NDArray[np.floating]:
-    """Compute the chord distribution across the span.
-
-    Args:
-        r: Radial stations along the blade span.
-        r_hub: Hub radius.
-        r_tip: Tip radius.
-        a: Root chord magnitude per candidate.
-        b: Chord exponent per candidate.
-        c: Tip chord magnitude per candidate.
-        d: Log correction magnitude per candidate.
-
-    Returns:
-        Array of chord values with shape (n_sections, n_candidates).
-    """
-    x_ratio = (r - r_hub) / (r_tip - r_hub)
-    x_ratio = x_ratio[:, np.newaxis]
-    a = np.asarray(a)[np.newaxis, :]
-    b = np.asarray(b)[np.newaxis, :]
-    c = np.asarray(c)[np.newaxis, :]
-    d = np.asarray(d)[np.newaxis, :]
-    return a * (1 - x_ratio**b) + c * x_ratio**b - d * x_ratio * np.log(x_ratio)
-
-
-def modified_power_law2(
-    r: NDArray[np.floating],
-    r_hub: float,
-    r_tip: float,
-    a: ArrayLike,
-    b: ArrayLike,
-    d: ArrayLike,
-) -> NDArray[np.floating]:
-    """Compute the modified power law distribution across the span.
-
-    Args:
-        r: Radial stations along the blade span.
-        r_hub: Hub radius.
-        r_tip: Tip radius.
-        a: Root magnitude per candidate.
-        b: Power law exponent per candidate.
-        d: Log correction magnitude per candidate.
-
-    Returns:
-        Array of values with shape (n_sections, n_candidates).
-    """
-    x_ratio = (r - r_hub) / (r_tip - r_hub)
-    x_ratio = x_ratio[:, np.newaxis]
-    a = np.asarray(a)[np.newaxis, :]
-    b = np.asarray(b)[np.newaxis, :]
-    d = np.asarray(d)[np.newaxis, :]
-    return a * x_ratio**b - d * x_ratio * np.log(x_ratio)
-
-
-def params_to_blade_dict(
-    x: NDArray[np.floating],
-    gan: GAN,
-    r_hub: Optional[float] = None,
-    r_tip: Optional[float] = None,
-    n_sections: int = 30,
-    n_blades: int = 2,
-    **kwargs: Any,
-) -> Union[Dict[str, Any], List[Dict[str, Any]]]:
-    """Convert parameter vectors to blade dictionaries.
-
-    Accepts legacy keyword names rHub/rTip for backward compatibility.
-
-    Args:
-        x: Parameter array of shape (n_candidates, 7 + 2 * latent_dim).
-        gan: GAN model used to decode airfoil parameters.
-        r_hub: Hub radius. If omitted, reads rHub from kwargs.
-        r_tip: Tip radius. If omitted, reads rTip from kwargs.
-        n_sections: Number of radial sections used to build the blade.
-        n_blades: Number of blades in the propeller.
-        **kwargs: Legacy radius keyword arguments.
-
-    Returns:
-        A single blade dictionary or a list of dictionaries when multiple
-        candidates are provided.
-    """
-    if r_hub is None:
-        r_hub = kwargs.get("rHub")
-    if r_tip is None:
-        r_tip = kwargs.get("rTip")
-    if r_hub is None or r_tip is None:
-        raise ValueError("Both r_hub and r_tip must be provided.")
-
-    if x.ndim == 1:
-        x = np.expand_dims(x, axis=0)
-
-    samples_list: List[Dict[str, Any]] = []
-    r_list = np.linspace(r_hub + 0.001, r_tip, n_sections+1)
-    dr_list = np.zeros_like(r_list)
-    dr_list[1:-1] = (r_list[2:] - r_list[:-2]) / 2
-    dr_list[0] = (r_list[1] - r_list[0]) / 2
-    dr_list[-1] = (r_list[-1] - r_list[-2]) / 2
-    percent_span = (r_list[:-1] - r_hub) / (r_tip - r_hub)
-
-    a_c = x[:, 0]
-    b_c = x[:, 1]
-    c_c = x[:, 2]
-    d_c = x[:, 3]
-    a = x[:, 4]
-    b = x[:, 5]
-    c = x[:, 6]
-    root_latent = x[:, 7 : 7 + gan.latent_dim]
-    tip_latent = x[:, -gan.latent_dim :]
-
-    twist_list = twist_function(r_list[:-1], r_hub, r_tip, a, b, c)
-    chord_list = chord_function(r_list[:-1], r_hub, r_tip, a_c, b_c, c_c, d_c)
-
-    root_airfoil = gan.get_airfoil(root_latent)
-    tip_airfoil = gan.get_airfoil(tip_latent)
-
-    if torch.is_tensor(root_airfoil) and root_airfoil.dim() == 2:
-        root_airfoil = root_airfoil.unsqueeze(0)
-    elif isinstance(root_airfoil, np.ndarray) and root_airfoil.ndim == 2:
-        root_airfoil = root_airfoil[np.newaxis, ...]
-
-    if torch.is_tensor(tip_airfoil) and tip_airfoil.dim() == 2:
-        tip_airfoil = tip_airfoil.unsqueeze(0)
-    elif isinstance(tip_airfoil, np.ndarray) and tip_airfoil.ndim == 2:
-        tip_airfoil = tip_airfoil[np.newaxis, ...]
-
-    for idx in range(x.shape[0]):
-        com_shift = list(zip(np.zeros(n_sections), np.zeros(n_sections)))
-        airfoil_list = [
-            root_airfoil[idx, ...] * (1 - p) + tip_airfoil[idx, ...] * p
-            for p in percent_span
-        ]
-        sample_dict = {
-            "r": r_list.tolist()[:-1],
-            "dr": dr_list.tolist()[:-1],
-            "chord": chord_list[:, idx].tolist(),
-            "twist": twist_list[:, idx].tolist(),
-            "airfoil": airfoil_list,
-            "COM_shift": com_shift,
-            "n_blades": n_blades,
-            "tip_radius": r_tip,
-            "hub_radius": r_hub,
-        }
-        samples_list.append(sample_dict)
-
-    if len(samples_list) == 1:
-        return samples_list[0]
-    return samples_list
 
 
 def get_oaspl_contour_area(
     propeller: Any,
     target_level: float,
+    size: float,
     weight_below: float,
 ) -> float:
-    """
-    Compute the weighted area where OASPL >= target_level, 
-    clipped to the data boundaries and split at x = 0.
-    """
-    if (propeller.third_octave_total_oaspl is None 
-        or propeller.observer_positions is None):
-        raise ValueError("Data not initialized.")
+    """Compute weighted area where OASPL >= target_level.
 
-    # 1. Prepare Grid Data
-    x_coords = propeller.observer_positions[:, 0]
-    y_coords = propeller.observer_positions[:, 1]
-    x_vals = np.sort(np.unique(x_coords))
-    y_vals = np.sort(np.unique(y_coords))
+    The area is clipped to the data bounds and split at x = 0 with
+    a separate weight for the x < 0 region.
+
+    Args:
+        propeller: Object exposing third_octave_total_oaspl and observer_positions.
+        target_level: OASPL level threshold.
+        size: Size of the observer domain [-size, size] x [-size, size].
+        weight_below: Weight factor for area below x = 0.
+
+    Returns:
+        Weighted contour area in the observer plane.
+    """
+    if (
+        propeller.third_octave_total_oaspl is None
+        or propeller.observer_positions is None
+    ):
+        raise ValueError('Data not initialized.')
+
+    z_grid = propeller.third_octave_total_oaspl  # Shape: (2*ny-1, nx) after vstack
+    ny, nx = z_grid.shape
     
-    z_grid = propeller.third_octave_total_oaspl
-    x_grid, y_grid = np.meshgrid(x_vals, y_vals)
+    # Create coordinate arrays matching z_grid shape.
+    x_range_plot = np.linspace(-size, size, nx)
+    y_range_plot = np.linspace(-size, size, ny)
+    x_vals, y_vals = np.meshgrid(x_range_plot, y_range_plot)
 
-    # 2. Define Bounding Boxes for Clipping
+    # Define bounding boxes for clipping.
     x_min, x_max = x_vals.min(), x_vals.max()
     y_min, y_max = y_vals.min(), y_vals.max()
     
-    # Box for x < 0 and x >= 0
-    # Note: box(minx, miny, maxx, maxy)
+    # Box for x < 0 and x >= 0 (box(minx, miny, maxx, maxy)).
     bottom_half_box = box(x_min, y_min, 0.0, y_max)
     top_half_box = box(0.0, y_min, x_max, y_max)
 
-    # 3. Extract Filled Contours
-    # We use levels=[target_level, max_val] to get the area "inside" the contour
+    # Extract filled contours; levels pick the region inside the target iso-line.
     max_val = max(z_grid.max(), target_level + 1)
     fig, ax = plt.subplots()
-    contour_set = ax.contourf(y_grid, x_grid, z_grid, levels=[target_level, max_val])
-    plt.close(fig) # Prevent ghost plots in memory¨
+    contour_set = ax.contourf(x_vals, y_vals, z_grid, levels=[target_level, max_val])
+    plt.close(fig)
 
     area_above = 0.0
     area_below = 0.0
 
-    # 4. Process Geometry
-    # contourf returns a list of collections; we look at the first one (our target level)
+    # Process geometry; contourf returns paths for the target level.
     for path in contour_set.get_paths():
         # Convert paths to Shapely polygons
         # Each path might have multiple 'polygons' (islands or holes)
@@ -247,45 +72,108 @@ def get_oaspl_contour_area(
             if not poly.is_valid:
                 poly = poly.buffer(0)
 
-            # Clip the polygon to our split boxes
+            # Clip the polygon to the split boxes.
             poly_below = poly.intersection(bottom_half_box)
             poly_above = poly.intersection(top_half_box)
 
             area_below += poly_below.area
             area_above += poly_above.area
 
-    # 5. Calculate Final Weighted Metric
+    # Calculate final weighted metric.
     weighted_area = (area_below * weight_below) + area_above
     
     return weighted_area
 
 
 def generate_bounds(
+    parametrization: str,
     latent_dim: int,
     twist_root_bounds: Tuple[float, float] = (20, 60),
     twist_tip_bounds: Tuple[float, float] = (1, 20),
     chord_root_bounds: Tuple[float, float] = (0.01, 0.03),
     chord_tip_bounds: Tuple[float, float] = (0.002, 0.01),
+    pca_path: Optional[Path] = None,
+    n_pca_components: int = 3,
 ) -> NDArray[np.floating]:
-    """Generate parameter bounds for optimization.
+    """Generate parameter bounds for optimization by parametrization mode.
+
+    The GAN latent dimensions (2 * latent_dim) are always at the beginning with
+    bounds (0, 1), followed by parametrization-specific bounds.
 
     Args:
-        latent_dim: Latent dimension used by the GAN.
-        twist_root_bounds: Bounds for the root twist parameter.
-        twist_tip_bounds: Bounds for the tip twist parameter.
-        chord_root_bounds: Bounds for the root chord parameter.
-        chord_tip_bounds: Bounds for the tip chord parameter.
+        parametrization: Parametrization mode ('parametric' or 'pca').
+        latent_dim: Latent dimension used by the GAN for airfoil generation.
+        twist_root_bounds: Bounds for the root twist parameter (parametric mode).
+        twist_tip_bounds: Bounds for the tip twist parameter (parametric mode).
+        chord_root_bounds: Bounds for the root chord parameter (parametric mode).
+        chord_tip_bounds: Bounds for the tip chord parameter (parametric mode).
+        pca_path: Path to PCA data file (required for 'pca' mode).
+        n_pca_components: Number of PCA components to use (pca mode).
 
     Returns:
-        Array of shape (7 + 2 * latent_dim, 2) with lower/upper bounds.
+        Array of shape (n_params, 2) with lower/upper bounds for each parameter.
+        For parametric mode: (2 * latent_dim + 7, 2) - GAN params first, then 7 geometric params.
+        For pca mode: (2 * latent_dim + 2 * n_pca_components, 2) - GAN params first, then PCA params.
     """
-    bounds = np.zeros((7 + 2 * latent_dim, 2))
-    bounds[0] = chord_root_bounds
-    bounds[1] = (1, 50)
-    bounds[2] = chord_tip_bounds
-    bounds[3] = (-0.005, 0.02)
-    bounds[4] = twist_root_bounds
-    bounds[5] = (0.1, 10)
-    bounds[6] = twist_tip_bounds
-    bounds[7:] = (0, 1)
-    return bounds
+    n_gan_params = 2 * latent_dim
+    
+    if parametrization == 'parametric':
+        # GAN parameters + 7 geometric parameters
+        n_params = n_gan_params + 7
+        bounds = np.zeros((n_params, 2))
+        
+        # GAN latent dimensions (0, 1)
+        bounds[:n_gan_params] = (0, 1)
+        
+        # Geometric parameters
+        bounds[n_gan_params + 0] = chord_root_bounds
+        bounds[n_gan_params + 1] = (1, 50)
+        bounds[n_gan_params + 2] = chord_tip_bounds
+        bounds[n_gan_params + 3] = (-0.005, 0.02)
+        bounds[n_gan_params + 4] = twist_root_bounds
+        bounds[n_gan_params + 5] = (0.1, 10)
+        bounds[n_gan_params + 6] = twist_tip_bounds
+        
+        return bounds
+
+    if parametrization == 'pca':
+        # GAN parameters + PCA parameters (chord + twist)
+        if pca_path is None:
+            raise ValueError('pca_path must be provided for PCA parametrization')
+        
+        pca_data = np.load(pca_path)
+        chord_bounds_pca = pca_data['chord_bounds']  # shape (2, n_components)
+        twist_bounds_pca = pca_data['twist_bounds']  # shape (2, n_components)
+        
+        n_params = n_gan_params + 2 * n_pca_components
+        bounds = np.zeros((n_params, 2))
+        
+        # GAN latent dimensions (0, 1)
+        bounds[:n_gan_params] = (0, 1)
+        
+        # PCA components for chord
+        bounds[
+            n_gan_params:n_gan_params + n_pca_components, 0
+        ] = chord_bounds_pca[0, :n_pca_components]
+        bounds[
+            n_gan_params:n_gan_params + n_pca_components, 1
+        ] = chord_bounds_pca[1, :n_pca_components]
+        
+        # PCA components for twist
+        bounds[
+            n_gan_params + n_pca_components:n_gan_params
+            + 2 * n_pca_components,
+            0,
+        ] = twist_bounds_pca[0, :n_pca_components]
+        bounds[
+            n_gan_params + n_pca_components:n_gan_params
+            + 2 * n_pca_components,
+            1,
+        ] = twist_bounds_pca[1, :n_pca_components]
+        
+        return bounds
+
+    raise ValueError(
+        f'Unknown parametrization mode: {parametrization}. '
+        'Must be "parametric" or "pca".'
+    )

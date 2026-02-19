@@ -24,11 +24,12 @@ class RuntimeCallback:
         self.points_history: List[Dict[str, Any]] = []
 
     def __call__(self, algorithm: Any) -> None:
-        F = _to_numpy(algorithm.pop.get("F"))
-        G = algorithm.pop.get("G")
+        F = _to_numpy(algorithm.pop.get('F'))
+        G = algorithm.pop.get('G')
         G = None if G is None else _to_numpy(G)
 
         if G is not None and G.shape[1] > 0:
+            # Feasibility is based on non-positive constraint violations.
             feasible = np.all(G <= 0, axis=1)
             F_feasible = F[feasible]
         else:
@@ -37,17 +38,18 @@ class RuntimeCallback:
         if F_feasible.size == 0:
             hv_value = 0.0
         else:
+            # Pymoo uses minimization; we negate for hypervolume in objective space.
             hv = Hypervolume(ref_point=self.ref_point)
             hv_value = float(hv.compute(-torch.tensor(F_feasible, dtype=torch.float32)))
         self.hv_history.append(hv_value)
 
         self.points_history.append(
             {
-                "F": F,
-                "G": G,
+                'F': F,
+                'G': G,
             }
         )
-        print(f"Hypervolume = {hv_value}")
+        print(f'Hypervolume = {hv_value}')
 
 
 @dataclass
@@ -76,7 +78,7 @@ class AlgorithmRunner:
         algorithm: Any,
         output_dir: str | Path,
         ref_point: Sequence[float],
-        filename_prefix: str = "run",
+        filename_prefix: str = 'run',
     ) -> None:
         self.algorithm = algorithm
         self.output_dir = Path(output_dir)
@@ -105,11 +107,11 @@ class AlgorithmRunner:
             A list of RunResult objects (also saved to disk).
         """
         if n_runs <= 0:
-            raise ValueError("n_runs must be a positive integer.")
+            raise ValueError('n_runs must be a positive integer.')
 
         seeds_list = list(seeds) if seeds is not None else [None] * n_runs
         if len(seeds_list) != n_runs:
-            raise ValueError("seeds must be the same length as n_runs.")
+            raise ValueError('seeds must be the same length as n_runs.')
 
         results: List[RunResult] = []
         for idx, seed in enumerate(seeds_list, start=1):
@@ -135,17 +137,18 @@ class AlgorithmRunner:
             results.append(run_result)
 
             file_path = self.output_dir / f"{self.filename_prefix}_{idx:03d}.pkl"
-            with file_path.open("wb") as handle:
+            with file_path.open('wb') as handle:
                 pickle.dump(run_result, handle, protocol=pickle.HIGHEST_PROTOCOL)
 
         return results
 
 
 def _to_numpy(value: Any) -> Optional[np.ndarray]:
+    """Convert Torch tensors or array-like values to NumPy arrays."""
     if value is None:
         return None
     if isinstance(value, np.ndarray):
         return value.copy()
-    if hasattr(value, "detach"):
+    if hasattr(value, 'detach'):
         return value.detach().cpu().numpy().copy()
     return np.asarray(value).copy()

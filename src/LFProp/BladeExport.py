@@ -1,19 +1,26 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, Protocol
 import pickle
 
 import numpy as np
 import torch
 
-# from LFProp.Utils import params_to_blade_dict
-from PropGen.Utils import params_to_blade_dict
+from PropGen.BladeDictGenerator import generate_blade_dict
+
+
+class ProblemLike(Protocol):
+    """Protocol for problem objects exposing blade geometry inputs."""
+
+    gan: Any
+    r_hub: float
+    r_tip: float
 
 
 def export_blades_from_run_pkl(
     pkl_path: str | Path,
-    problem: Any,
+    problem: ProblemLike,
     checkpoint: Optional[Any] = None,
     blades_dirname: str = 'Blades',
 ) -> Path:
@@ -52,14 +59,12 @@ def export_blades_from_run_pkl(
 
     x_array = _as_numpy(x_data)
     for idx, x in enumerate(x_array):
-        blade_dict = params_to_blade_dict(
+        blade_dict = generate_blade_dict(
             x=x,
+            mode='parametric',
             gan=problem.gan,
             r_hub=problem.r_hub,
             r_tip=problem.r_tip,
-            pca_path=Path('../Datasets/APC_PCA.npz'),
-            n_pca_components=3,
-            latent_dim=problem.gan.latent_dim,
         )
         blade_path = blades_dir / f'Pareto{idx + 1}.pkl'
         with blade_path.open('wb') as handle:
