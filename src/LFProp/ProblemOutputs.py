@@ -127,12 +127,12 @@ class ProblemOutputs:
             try:
                 propeller.run_bemt(v_inf=0.0)
                 thrust, _torque, ct, cq = propeller.compute_total_forces()
-                figure_of_merit = ct ** (3 / 2) / cq / np.sqrt(2)
+                figure_of_merit = ct ** (3 / 2) / cq * np.sqrt(2 / np.pi)
                 propeller.run_aeroacoustics(
                     observer_positions=self.r_observers,
                     lt=1,
                     i=1e-3,
-                    alpha_stall=12.5,
+                    alpha_stall=15,
                     keep_bpm_components=False,
                 )
                 propeller.postprocess()
