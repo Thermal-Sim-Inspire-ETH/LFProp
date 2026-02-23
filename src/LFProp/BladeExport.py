@@ -18,22 +18,23 @@ class ProblemLike(Protocol):
     r_tip: float
 
 
-def export_blades_from_run_pkl(
+def export_blades_after_run(
     pkl_path: str | Path,
     problem: ProblemLike,
     checkpoint: Optional[Any] = None,
-    blades_dirname: str = 'Blades',
 ) -> Path:
     """Export blade dictionaries from an optimization run pickle.
+
+    Blades are saved to a folder at the same level as the pickle file, using
+    the pickle's stem (filename without extension) as the folder name.
 
     Args:
         pkl_path: Path to the run pickle produced by the optimizer.
         problem: Object exposing gan, r_hub, and r_tip attributes.
         checkpoint: Optional checkpoint to persist alongside the blades.
-        blades_dirname: Name of the folder created next to the pickle.
 
     Returns:
-        Path to the blades output directory.
+        Path to the folder containing the exported blades.
     """
     pkl_path = Path(pkl_path)
     if not pkl_path.is_file():
@@ -50,9 +51,9 @@ def export_blades_from_run_pkl(
     if checkpoint is None:
         checkpoint = _extract_run_data(run_data, key='checkpoint')
 
-    output_dir = pkl_path.parent
-    blades_dir = output_dir / blades_dirname
-    blades_dir.mkdir(parents=True, exist_ok=True)
+    # Create output folder at the same level as the pickle, named after it
+    output_dir = pkl_path.parent / pkl_path.stem
+    output_dir.mkdir(parents=True, exist_ok=True)
 
     if checkpoint is not None:
         torch.save(checkpoint, output_dir / 'checkpoint.pth')
@@ -61,16 +62,16 @@ def export_blades_from_run_pkl(
     for idx, x in enumerate(x_array):
         blade_dict = generate_blade_dict(
             x=x,
-            mode='parametric',
+            parametrization='parametric',
             gan=problem.gan,
             r_hub=problem.r_hub,
             r_tip=problem.r_tip,
         )
-        blade_path = blades_dir / f'Pareto{idx + 1}.pkl'
+        blade_path = output_dir / f'Pareto{idx + 1}.pkl'
         with blade_path.open('wb') as handle:
             pickle.dump(blade_dict, handle, protocol=pickle.HIGHEST_PROTOCOL)
 
-    return blades_dir
+    return output_dir
 
 
 def _extract_run_data(run_data: Any, key: str) -> Any:
