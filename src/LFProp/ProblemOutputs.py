@@ -144,13 +144,13 @@ class ProblemOutputs:
                 area = get_oaspl_contour_area(propeller, self.contour_level, self.size, self.downwards_surface_weight)
                 stress_calc = BladeStressCalculator(propeller=propeller)
                 sigma_c, sigma_b = stress_calc.blade_stress_report(material_rho=2700, show = False)
-                stress_margin = np.max(sigma_c + np.max(np.abs(sigma_b), axis=1)) / 1e6 - self.material_strength
+                stress_margin = np.max(sigma_c[:, np.newaxis] + sigma_b) / 1e6 - self.material_strength
                 outputs.append([figure_of_merit/5, -area/self.worst_possible_area, self.min_thrust - thrust, stress_margin])
                 print(
                     f"FoM = {figure_of_merit:.4f} | "
                     f"Weighted Area @ 60 dB(A) = {area:.4f} m^2 | "
                     f"Thrust = {thrust:.4f} N | "
-                    f"Max Stress = {np.max(sigma_c + np.max(np.abs(sigma_b), axis=1)) / 1e6:.2f} MPa"
+                    f"Max Stress = {np.max(sigma_c[:, np.newaxis] + sigma_b) / 1e6:.2f} MPa"
                 )
             except Exception as e:
                 print(f"Error processing blade {idx}: {e}")

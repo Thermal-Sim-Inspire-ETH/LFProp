@@ -21,18 +21,8 @@ def compute_COM(x: np.ndarray, y: np.ndarray) -> Tuple[float, float]:
     return float(cx), float(cy)
 
 
-def plot_blade_3d(
-    blade_dict: Mapping[str, Any],
-    FIGPATH: Optional[str] = None,
-    save: bool = False,
-) -> None:
-    """Plot a 3D blade surface and its airfoil sections.
-
-    Args:
-        blade_dict: Mapping containing r, chord, twist, COM_shift, and airfoil arrays.
-        FIGPATH: Optional directory path for saving the image when save=True.
-        save: Whether to save the figure as an SVG.
-    """
+def build_blade_3d_figure(blade_dict: Mapping[str, Any]) -> go.Figure:
+    """Build a plotly figure for a 3D blade surface and its airfoil sections."""
     r_list = blade_dict['r']
     chord_list = blade_dict['chord']
     twist_list = blade_dict['twist']
@@ -137,6 +127,22 @@ def plot_blade_3d(
         template='plotly_white',
     )
 
+    return fig
+
+
+def plot_blade_3d(
+    blade_dict: Mapping[str, Any],
+    FIGPATH: Optional[str] = None,
+    save: bool = False,
+) -> None:
+    """Plot a 3D blade surface and its airfoil sections.
+
+    Args:
+        blade_dict: Mapping containing r, chord, twist, COM_shift, and airfoil arrays.
+        FIGPATH: Optional directory path for saving the image when save=True.
+        save: Whether to save the figure as an SVG.
+    """
+    fig = build_blade_3d_figure(blade_dict)
     display(fig)
     if save:
         fig.write_image(f'{FIGPATH}/optBlade.svg')
