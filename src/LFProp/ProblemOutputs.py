@@ -58,12 +58,16 @@ class ProblemOutputs:
         self.n_pca_components = n_pca_components
         
         # Generate bounds based on parametrization mode
+        bounds_kwargs = {}
+        if self.parametrization == 'pca':
+            bounds_kwargs['pca_path'] = self.pca_path
+            bounds_kwargs['n_pca_components'] = self.n_pca_components
+        
         self.bounds = torch.tensor(
             generate_bounds(
                 parametrization=self.parametrization,
                 latent_dim=self.gan.latent_dim,
-                pca_path=self.pca_path,
-                n_pca_components=self.n_pca_components
+                **bounds_kwargs
             ).T,
             dtype=torch.float64,
             device=self.params.device
