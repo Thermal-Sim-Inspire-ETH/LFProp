@@ -18,13 +18,24 @@ class RuntimeCallback:
     Stores objective values (F), constraint values (G), and hypervolume history.
     """
 
-    def __init__(self, ref_point: Sequence[float]) -> None:
+    def __init__(
+        self,
+        ref_point: Sequence[float],
+        eta_schedule: Optional[Sequence[float]] = None,
+    ) -> None:
         self.ref_point = torch.tensor(ref_point, dtype=torch.float32)
         self.hv_history: List[float] = []
         self.points_history: List[Dict[str, Any]] = []
+        self.eta_schedule = None if eta_schedule is None else tuple(eta_schedule)
 
     def __call__(self, algorithm: Any) -> None:
+        if self.eta_schedule is not None:
+            self._update_mutation_eta(algorithm)
+
         F = _to_numpy(algorithm.pop.get('F'))
+        if F is None:
+            return
+
         G = algorithm.pop.get('G')
         G = None if G is None else _to_numpy(G)
 
@@ -50,6 +61,26 @@ class RuntimeCallback:
             }
         )
         print(f'Hypervolume = {hv_value}')
+
+    def _update_mutation_eta(self, algorithm: Any) -> None:
+        """Update polynomial-mutation eta from a linear generation schedule."""
+        if self.eta_schedule is None:
+            return
+
+        mutation = getattr(getattr(algorithm, 'mating', None), 'mutation', None)
+        if mutation is None or not hasattr(mutation, 'eta'):
+            return
+
+        eta_start, eta_end, n_gen_max = self.eta_schedule
+        n_gen_max_int = int(n_gen_max)
+        if n_gen_max_int <= 1:
+            eta_value = float(eta_start)
+        else:
+            gen = int(getattr(algorithm, 'n_gen', 1))
+            progress = min(max((gen - 1) / (n_gen_max_int - 1), 0.0), 1.0)
+            eta_value = float(eta_start) + progress * (float(eta_end) - float(eta_start))
+
+        mutation.eta = eta_value
 
 
 @dataclass
@@ -78,11 +109,13 @@ class AlgorithmRunner:
         algorithm: Any,
         output_dir: str | Path,
         ref_point: Sequence[float],
+        eta_schedule: Optional[Sequence[float]] = None,
         filename_prefix: str = 'run',
     ) -> None:
         self.algorithm = algorithm
         self.output_dir = Path(output_dir)
         self.ref_point = ref_point
+        self.eta_schedule = eta_schedule
         self.filename_prefix = filename_prefix
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -116,7 +149,7 @@ class AlgorithmRunner:
         results: List[RunResult] = []
         for idx, seed in enumerate(seeds_list, start=1):
             algo = copy.deepcopy(self.algorithm)
-            callback = RuntimeCallback(self.ref_point)
+            callback = RuntimeCallback(self.ref_point, eta_schedule=self.eta_schedule)
 
             res = minimize(
                 problem,
