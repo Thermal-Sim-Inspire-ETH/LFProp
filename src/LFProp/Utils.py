@@ -187,8 +187,8 @@ def generate_bounds(
 
     if parametrization == 'nurbs':
         # GAN parameters + NURBS control points (chord + twist)
-        n_nurbs_control_points = parametrization_kwargs.get('n_nurbs_control_points')
-        twist_nurbs_bounds = parametrization_kwargs.get('twist_nurbs_bounds', (0, 60))
+        n_nurbs_control_points = parametrization_kwargs.get('n_nurbs_control_points', 5)
+        twist_nurbs_bounds = parametrization_kwargs.get('twist_nurbs_bounds', (10, 60))
         chord_nurbs_bounds = parametrization_kwargs.get('chord_nurbs_bounds', (1e-3, 3e-2))
         
         if n_nurbs_control_points is None:

@@ -26,7 +26,7 @@ class ProblemOutputs:
         contour_level: int,
         downwards_surface_weight: float,
         parametrization: str = 'parametric',
-        blade_gen_kwargs: Optional[Dict[str, Any]] = None,
+        parametrization_kwargs: Optional[Dict[str, Any]] = None,
         pca_path: Optional[Path] = None,
         n_pca_components: int = 3,
     ) -> None:
@@ -42,7 +42,7 @@ class ProblemOutputs:
             contour_level: Contour level for OASPL area calculation.
             downwards_surface_weight: Weight for downward-facing surface area.
             parametrization: Parametrization for blade dictionary generation (default: 'parametric').
-            blade_gen_kwargs: Additional keyword arguments to pass to generate_blade_dict.
+            parametrization_kwargs: Additional keyword arguments to pass to generate_blade_dict.
             pca_path: Path to PCA data file (required for 'pca' parametrization).
             n_pca_components: Number of PCA components to use (default: 3).
         """
@@ -53,21 +53,20 @@ class ProblemOutputs:
         self.min_thrust = min_thrust
         self.material_strength = material_strength
         self.parametrization = parametrization
-        self.blade_gen_kwargs = blade_gen_kwargs if blade_gen_kwargs is not None else {}
+        self.parametrization_kwargs = parametrization_kwargs
         self.pca_path = pca_path
         self.n_pca_components = n_pca_components
         
         # Generate bounds based on parametrization mode
-        bounds_kwargs = {}
         if self.parametrization == 'pca':
-            bounds_kwargs['pca_path'] = self.pca_path
-            bounds_kwargs['n_pca_components'] = self.n_pca_components
+            self.parametrization_kwargs['pca_path'] = self.pca_path
+            self.parametrization_kwargs['n_pca_components'] = self.n_pca_components
         
         self.bounds = torch.tensor(
             generate_bounds(
                 parametrization=self.parametrization,
                 latent_dim=self.gan.latent_dim,
-                **bounds_kwargs
+                **self.parametrization_kwargs
             ).T,
             dtype=torch.float64,
             device=self.params.device
@@ -115,7 +114,7 @@ class ProblemOutputs:
             gan=self.gan,
             r_hub=self.r_hub,
             r_tip=self.r_tip,
-            **self.blade_gen_kwargs
+            **self.parametrization_kwargs
         )
 
         # Ensure blade_dict_list is always iterable (handle single blade case)
@@ -159,7 +158,14 @@ class ProblemOutputs:
             except Exception as e:
                 print(f"Error processing blade {idx}: {e}")
                 print(x[idx])
-
+                outputs.append([0, -1, self.min_thrust, 10*stress_margin])
+                print(
+                    f"FoM = {figure_of_merit:.4f} | "
+                    f"Weighted Area @ 60 dB(A) = {area:.4f} m^2 | "
+                    f"Thrust = {thrust:.4f} N | "
+                    f"Max Stress = {np.abs(np.max(sigma_c[:, np.newaxis] + sigma_b)) / 1e6:.2f} MPa"
+                    "(Error)"
+                )
         return torch.tensor(outputs, dtype=torch.float64, device=self.params.device)
 
 
