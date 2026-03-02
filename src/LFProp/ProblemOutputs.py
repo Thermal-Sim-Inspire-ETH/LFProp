@@ -61,6 +61,9 @@ class ProblemOutputs:
         if self.parametrization == 'pca':
             self.parametrization_kwargs['pca_path'] = self.pca_path
             self.parametrization_kwargs['n_pca_components'] = self.n_pca_components
+
+        if self.parametrization_kwargs is None:
+            self.parametrization_kwargs = {}
         
         self.bounds = torch.tensor(
             generate_bounds(
@@ -130,7 +133,7 @@ class ProblemOutputs:
             try:
                 propeller.run_bemt(v_inf=0.0)
                 thrust, _torque, ct, cq = propeller.compute_total_forces()
-                figure_of_merit = ct ** (3 / 2) / cq * np.sqrt(2 / np.pi)
+                figure_of_merit = np.sqrt(2 / np.pi) * ct**1.5 / 2 / np.pi / cq
                 propeller.run_aeroacoustics(
                     observer_positions=self.r_observers,
                     lt=1,
@@ -147,8 +150,10 @@ class ProblemOutputs:
                 area = get_oaspl_contour_area(propeller, self.contour_level, self.size, self.downwards_surface_weight)
                 stress_calc = BladeStressCalculator(propeller=propeller)
                 sigma_c, sigma_b = stress_calc.blade_stress_report(material_rho=2700, show = False)
-                stress_margin = np.abs(np.max(sigma_c[:, np.newaxis] + sigma_b)) / 1e6 - self.material_strength
-                outputs.append([figure_of_merit/5, -area/self.worst_possible_area, self.min_thrust - thrust, stress_margin])
+                outputs.append([figure_of_merit, 
+                                -area/self.worst_possible_area, 
+                                (self.min_thrust - thrust) / self.min_thrust, 
+                                (np.abs(np.max(sigma_c[:, np.newaxis] + sigma_b)) / 1e6 - self.material_strength) / self.material_strength])
                 print(
                     f"FoM = {figure_of_merit:.4f} | "
                     f"Weighted Area @ 60 dB(A) = {area:.4f} m^2 | "
@@ -158,7 +163,7 @@ class ProblemOutputs:
             except Exception as e:
                 print(f"Error processing blade {idx}: {e}")
                 print(x[idx])
-                outputs.append([0, -1, self.min_thrust, 10*stress_margin])
+                outputs.append([0, -1, 0, 10])
                 print(
                     f"FoM = {figure_of_merit:.4f} | "
                     f"Weighted Area @ 60 dB(A) = {area:.4f} m^2 | "
