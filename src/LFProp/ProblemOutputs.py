@@ -168,7 +168,7 @@ class ProblemOutputs:
                     f"FoM = {figure_of_merit:.4f} | "
                     f"Weighted Area @ 60 dB(A) = {area:.4f} m^2 | "
                     f"Thrust = {thrust:.4f} N | "
-                    f"Max Stress = {np.abs(np.max(sigma_c[:, np.newaxis] + sigma_b)) / 1e6:.2f} MPa"
+                    f"Max Stress = {np.abs(np.max(sigma_c[:, np.newaxis] + sigma_b)) / 1e6:.2f} MPa | "
                     "(Error)"
                 )
         return torch.tensor(outputs, dtype=torch.float64, device=self.params.device)
