@@ -153,12 +153,12 @@ class ProblemOutputs:
                 outputs.append([figure_of_merit, 
                                 -area/self.worst_possible_area, 
                                 (self.min_thrust - thrust) / self.min_thrust, 
-                                (np.abs(np.max(sigma_c[:, np.newaxis] + sigma_b)) / 1e6 - self.material_strength) / self.material_strength])
+                                (np.max(np.abs(sigma_b + sigma_c[:, np.newaxis])) / 1e6 - self.material_strength) / self.material_strength])
                 print(
                     f"FoM = {figure_of_merit:.4f} | "
                     f"Weighted Area @ 60 dB(A) = {area:.4f} m^2 | "
                     f"Thrust = {thrust:.4f} N | "
-                    f"Max Stress = {np.abs(np.max(sigma_c[:, np.newaxis] + sigma_b)) / 1e6:.2f} MPa"
+                    f"Max Stress = {np.max(np.abs(sigma_b + sigma_c[:, np.newaxis])) / 1e6:.2f} MPa"
                 )
             except Exception as e:
                 print(f"Error processing blade {idx}: {e}")
@@ -168,7 +168,7 @@ class ProblemOutputs:
                     f"FoM = {figure_of_merit:.4f} | "
                     f"Weighted Area @ 60 dB(A) = {area:.4f} m^2 | "
                     f"Thrust = {thrust:.4f} N | "
-                    f"Max Stress = {np.abs(np.max(sigma_c[:, np.newaxis] + sigma_b)) / 1e6:.2f} MPa | "
+                    f"Max Stress = {np.max(np.abs(sigma_b + sigma_c[:, np.newaxis])) / 1e6:.2f} MPa"
                     "(Error)"
                 )
         return torch.tensor(outputs, dtype=torch.float64, device=self.params.device)
