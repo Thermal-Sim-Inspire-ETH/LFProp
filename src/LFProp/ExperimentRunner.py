@@ -64,7 +64,7 @@ class RuntimeCallback:
                 'G': G,
             }
         )
-        print(f'Generation {n_gen}: epsilon = {epsilon_value:4f}, eta = {eta_value:4f}')
+        print(f'Generation {n_gen}: epsilon = {epsilon_value:.3f}, eta = {eta_value:.3f}')
         print(f'Hypervolume = {hv_value}')
 
     def _current_eta(self, algorithm: Any) -> Optional[float]:
@@ -91,7 +91,7 @@ class RuntimeCallback:
             except (TypeError, ValueError):
                 pass
 
-        return None
+        return 0
 
     def _update_mutation_eta(self, algorithm: Any) -> None:
         """Update polynomial-mutation eta from a linear generation schedule."""
