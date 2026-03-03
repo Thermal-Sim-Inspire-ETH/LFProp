@@ -32,6 +32,10 @@ class RuntimeCallback:
         if self.eta_schedule is not None:
             self._update_mutation_eta(algorithm)
 
+        epsilon_value = self._current_epsilon(algorithm)
+        eta_value = self._current_eta(algorithm)
+        n_gen = int(getattr(algorithm, 'n_gen', -1))
+
         F = _to_numpy(algorithm.pop.get('F'))
         if F is None:
             return
@@ -60,7 +64,34 @@ class RuntimeCallback:
                 'G': G,
             }
         )
+        print(f'Generation {n_gen}: epsilon = {epsilon_value:4f}, eta = {eta_value:4f}')
         print(f'Hypervolume = {hv_value}')
+
+    def _current_eta(self, algorithm: Any) -> Optional[float]:
+        """Return current mutation eta if available."""
+        mutation = getattr(getattr(algorithm, 'mating', None), 'mutation', None)
+        if mutation is None or not hasattr(mutation, 'eta'):
+            return None
+
+        eta = getattr(mutation, 'eta')
+        if hasattr(eta, 'value'):
+            eta = eta.value
+
+        try:
+            return float(eta)
+        except (TypeError, ValueError):
+            return None
+
+    def _current_epsilon(self, algorithm: Any) -> Optional[float]:
+        """Return current epsilon used for constraint handling if available."""
+        config = getattr(algorithm, 'adapted_config', None)
+        if isinstance(config, dict) and 'cv_eps' in config:
+            try:
+                return float(config['cv_eps'])
+            except (TypeError, ValueError):
+                pass
+
+        return None
 
     def _update_mutation_eta(self, algorithm: Any) -> None:
         """Update polynomial-mutation eta from a linear generation schedule."""
@@ -72,13 +103,39 @@ class RuntimeCallback:
             return
 
         eta_start, eta_end, n_gen_max = self.eta_schedule
+        eta_start = float(eta_start)
+        eta_end = float(eta_end)
         n_gen_max_int = int(n_gen_max)
-        if n_gen_max_int <= 1:
-            eta_value = float(eta_start)
+
+        # If AdaptiveEpsilonConstraintHandling is active, keep eta fixed until eps handling ends.
+        start_progress = float(getattr(algorithm, 'perc_eps_until', 0.0))
+        start_progress = min(max(start_progress, 0.0), 1.0)
+
+        termination = getattr(algorithm, 'termination', None)
+        current_progress = getattr(termination, 'perc', None) if termination is not None else None
+
+        if current_progress is not None:
+            current_progress = min(max(float(current_progress), 0.0), 1.0)
+            if start_progress >= 1.0:
+                schedule_progress = 0.0
+            elif current_progress <= start_progress:
+                schedule_progress = 0.0
+            else:
+                schedule_progress = (current_progress - start_progress) / (1.0 - start_progress)
+        elif n_gen_max_int <= 1:
+            schedule_progress = 0.0
         else:
             gen = int(getattr(algorithm, 'n_gen', 1))
-            progress = min(max((gen - 1) / (n_gen_max_int - 1), 0.0), 1.0)
-            eta_value = float(eta_start) + progress * (float(eta_end) - float(eta_start))
+            current_progress = min(max((gen - 1) / (n_gen_max_int - 1), 0.0), 1.0)
+            if start_progress >= 1.0:
+                schedule_progress = 0.0
+            elif current_progress <= start_progress:
+                schedule_progress = 0.0
+            else:
+                schedule_progress = (current_progress - start_progress) / (1.0 - start_progress)
+
+        schedule_progress = min(max(schedule_progress, 0.0), 1.0)
+        eta_value = eta_start + schedule_progress * (eta_end - eta_start)
 
         mutation.eta = eta_value
 
