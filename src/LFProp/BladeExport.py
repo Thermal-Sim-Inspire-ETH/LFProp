@@ -70,7 +70,7 @@ def export_blades_after_run(
         blade_path = output_dir / f'Pareto{idx + 1}.pkl'
         with blade_path.open('wb') as handle:
             pickle.dump(blade_dict, handle, protocol=pickle.HIGHEST_PROTOCOL)
-
+    print(output_dir)
     return output_dir
 
 
