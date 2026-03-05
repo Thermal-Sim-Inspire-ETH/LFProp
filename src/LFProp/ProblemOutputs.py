@@ -136,8 +136,8 @@ class ProblemOutputs:
                 figure_of_merit = np.sqrt(2 / np.pi) * ct**1.5 / 2 / np.pi / cq
                 propeller.run_aeroacoustics(
                     observer_positions=self.r_observers,
-                    lt=1,
-                    i=1e-3,
+                    lt=0.01,
+                    i=5e-4,
                     alpha_stall=15,
                     keep_bpm_components=False,
                 )
