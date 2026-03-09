@@ -53,7 +53,7 @@ class ProblemOutputs:
         self.min_thrust = min_thrust
         self.material_strength = material_strength
         self.parametrization = parametrization
-        self.parametrization_kwargs = parametrization_kwargs
+        self.parametrization_kwargs = dict(parametrization_kwargs or {})
         self.pca_path = pca_path
         self.n_pca_components = n_pca_components
         
@@ -61,14 +61,12 @@ class ProblemOutputs:
         if self.parametrization == 'pca':
             self.parametrization_kwargs['pca_path'] = self.pca_path
             self.parametrization_kwargs['n_pca_components'] = self.n_pca_components
-
-        if self.parametrization_kwargs is None:
-            self.parametrization_kwargs = {}
         
         self.bounds = torch.tensor(
             generate_bounds(
                 parametrization=self.parametrization,
                 latent_dim=self.gan.latent_dim,
+                noise_dim=getattr(self.gan, 'noise_dim', 0),
                 **self.parametrization_kwargs
             ).T,
             dtype=torch.float64,

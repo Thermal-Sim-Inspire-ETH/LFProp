@@ -85,16 +85,19 @@ def get_oaspl_contour_area(
 def generate_bounds(
     parametrization: str,
     latent_dim: int,
+    noise_dim: int = 0,
     **parametrization_kwargs,
 ) -> NDArray[np.floating]:
     """Generate parameter bounds for optimization by parametrization mode.
 
-    The GAN latent dimensions (2 * latent_dim) are always at the beginning with
-    bounds (0, 1), followed by parametrization-specific bounds.
+    The GAN dimensions are always at the beginning in this order:
+    [root_c(latent_dim), root_z(noise_dim), tip_c(latent_dim), tip_z(noise_dim)],
+    followed by parametrization-specific bounds.
 
     Args:
         parametrization: Parametrization mode ('parametric', 'pca', or 'nurbs').
         latent_dim: Latent dimension used by the GAN for airfoil generation.
+        noise_dim: Noise dimension used by the GAN for airfoil generation.
         **parametrization_kwargs: Parametrization-specific keyword arguments.
 
     Parametrization-specific kwargs:
@@ -113,13 +116,32 @@ def generate_bounds(
             twist_nurbs_bounds (tuple): Bounds for twist control points (default: (0, 60)).
             chord_nurbs_bounds (tuple): Bounds for chord control points (default: (1e-3, 3e-2)).
 
+        For GAN noise (all modes):
+            z_bounds (tuple): Bounds for noise dimensions (default: (-1.5, 1.5)).
+
     Returns:
         Array of shape (n_params, 2) with lower/upper bounds for each parameter.
-        For parametric mode: (2 * latent_dim + 7, 2) - GAN params first, then 7 geometric params.
-        For pca mode: (2 * latent_dim + 2 * n_pca_components, 2) - GAN params first, then PCA params.
-        For nurbs mode: (2 * latent_dim + 2 * n_nurbs_control_points, 2) - GAN params first, then control points.
+        For parametric mode: (2 * latent_dim + 2 * noise_dim + 7, 2).
+        For pca mode: (2 * latent_dim + 2 * noise_dim + 2 * n_pca_components, 2).
+        For nurbs mode: (2 * latent_dim + 2 * noise_dim + 2 * n_nurbs_control_points, 2).
     """
-    n_gan_params = 2 * latent_dim
+    n_gan_params = 2 * latent_dim + 2 * noise_dim
+    z_bounds = parametrization_kwargs.get('z_bounds', (-1.5, 1.5))
+
+    def _set_gan_bounds(bounds_array: NDArray[np.floating]) -> None:
+        offset = 0
+        bounds_array[offset:offset + latent_dim] = (0, 1)
+        offset += latent_dim
+
+        if noise_dim > 0:
+            bounds_array[offset:offset + noise_dim] = z_bounds
+            offset += noise_dim
+
+        bounds_array[offset:offset + latent_dim] = (0, 1)
+        offset += latent_dim
+
+        if noise_dim > 0:
+            bounds_array[offset:offset + noise_dim] = z_bounds
     
     if parametrization == 'parametric':
         # GAN parameters + 7 geometric parameters
@@ -131,8 +153,8 @@ def generate_bounds(
         n_params = n_gan_params + 7
         bounds = np.zeros((n_params, 2))
         
-        # GAN latent dimensions (0, 1)
-        bounds[:n_gan_params] = (0, 1)
+        # GAN latent/noise dimensions
+        _set_gan_bounds(bounds)
         
         # Geometric parameters
         bounds[n_gan_params + 0] = chord_root_bounds
@@ -160,8 +182,8 @@ def generate_bounds(
         n_params = n_gan_params + 2 * n_pca_components
         bounds = np.zeros((n_params, 2))
         
-        # GAN latent dimensions (0, 1)
-        bounds[:n_gan_params] = (0, 1)
+        # GAN latent/noise dimensions
+        _set_gan_bounds(bounds)
         
         # PCA components for chord
         bounds[
@@ -197,8 +219,8 @@ def generate_bounds(
         n_params = n_gan_params + 2 * n_nurbs_control_points
         bounds = np.zeros((n_params, 2))
         
-        # GAN latent dimensions (0, 1)
-        bounds[:n_gan_params] = (0, 1)
+        # GAN latent/noise dimensions
+        _set_gan_bounds(bounds)
         
         # Chord control points
         bounds[

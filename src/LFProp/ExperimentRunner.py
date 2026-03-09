@@ -71,7 +71,7 @@ class RuntimeCallback:
         """Return current mutation eta if available."""
         mutation = getattr(getattr(algorithm, 'mating', None), 'mutation', None)
         if mutation is None or not hasattr(mutation, 'eta'):
-            return None
+            return 0
 
         eta = getattr(mutation, 'eta')
         if hasattr(eta, 'value'):
@@ -80,7 +80,7 @@ class RuntimeCallback:
         try:
             return float(eta)
         except (TypeError, ValueError):
-            return None
+            return 0
 
     def _current_epsilon(self, algorithm: Any) -> Optional[float]:
         """Return current epsilon used for constraint handling if available."""
@@ -223,6 +223,94 @@ class AlgorithmRunner:
                 G=_to_numpy(getattr(res, "G", None)),
                 hv_history=callback.hv_history,
                 points_history=callback.points_history,
+            )
+            results.append(run_result)
+
+            file_path = self.output_dir / f"{self.filename_prefix}_{idx:03d}.pkl"
+            with file_path.open('wb') as handle:
+                pickle.dump(run_result, handle, protocol=pickle.HIGHEST_PROTOCOL)
+
+        return results
+
+    def run_two_phase(
+        self,
+        problem_phase1: Any,
+        problem_phase2: Any,
+        n_runs: int,
+        termination_phase1: Any,
+        termination_phase2: Any,
+        seeds: Optional[Iterable[int]] = None,
+        verbose: bool = True,
+    ) -> List[RunResult]:
+        """Execute two-phase optimization runs and save results to disk.
+
+        Phase 1 runs with problem_phase1, then phase 2 continues from phase 1's
+        final population with problem_phase2. Histories are combined.
+
+        Args:
+            problem_phase1: Pymoo problem instance for phase 1.
+            problem_phase2: Pymoo problem instance for phase 2.
+            n_runs: Number of runs to perform.
+            termination_phase1: Termination for phase 1.
+            termination_phase2: Termination for phase 2.
+            seeds: Optional iterable of seeds, one per run.
+            verbose: Whether to log progress from Pymoo.
+
+        Returns:
+            A list of RunResult objects (also saved to disk).
+        """
+        if n_runs <= 0:
+            raise ValueError('n_runs must be a positive integer.')
+
+        seeds_list = list(seeds) if seeds is not None else [None] * n_runs
+        if len(seeds_list) != n_runs:
+            raise ValueError('seeds must be the same length as n_runs.')
+
+        results: List[RunResult] = []
+        for idx, seed in enumerate(seeds_list, start=1):
+            # Phase 1
+            algo_phase1 = copy.deepcopy(self.algorithm)
+            callback_phase1 = RuntimeCallback(self.ref_point, eta_schedule=self.eta_schedule)
+
+            print(f"\n{'='*60}")
+            print(f"Run {idx}/{n_runs} - Phase 1")
+            print(f"{'='*60}")
+
+            res_phase1 = minimize(
+                problem_phase1,
+                algo_phase1,
+                termination=termination_phase1,
+                verbose=verbose,
+                seed=seed,
+                callback=callback_phase1,
+            )
+
+            # Phase 2
+            algo_phase2 = copy.deepcopy(self.algorithm)
+            # Override the sampling with the final population from phase 1
+            algo_phase2.sampling = res_phase1.pop
+            callback_phase2 = RuntimeCallback(self.ref_point, eta_schedule=self.eta_schedule)
+
+            print(f"\n{'='*60}")
+            print(f"Run {idx}/{n_runs} - Phase 2")
+            print(f"{'='*60}")
+
+            res_phase2 = minimize(
+                problem_phase2,
+                algo_phase2,
+                termination=termination_phase2,
+                verbose=verbose,
+                seed=seed,
+                callback=callback_phase2,
+            )
+
+            # Combine histories
+            run_result = RunResult(
+                X=_to_numpy(getattr(res_phase2, "X", None)),
+                F=_to_numpy(getattr(res_phase2, "F", None)),
+                G=_to_numpy(getattr(res_phase2, "G", None)),
+                hv_history=callback_phase1.hv_history + callback_phase2.hv_history,
+                points_history=callback_phase1.points_history + callback_phase2.points_history,
             )
             results.append(run_result)
 
