@@ -1,18 +1,28 @@
 from pathlib import Path
-from typing import Any, Optional, Sequence, Tuple, Union
+from typing import Sequence, Union
 
-import matplotlib.pyplot as plt
+from matplotlib.figure import Figure
 import numpy as np
 from numpy.typing import NDArray
 from shapely.geometry import Polygon, box
 
-from FastBEMT.Propeller import Propeller
-
 ArrayLike = Union[NDArray[np.floating], Sequence[float]]
 
 
+def combine_decibel_levels(*levels: ArrayLike) -> NDArray[np.floating]:
+    """Power-sum one or more equally shaped decibel arrays."""
+    if not levels:
+        raise ValueError("At least one level array is required.")
+    arrays = [np.asarray(level, dtype=float) for level in levels]
+    reference_shape = arrays[0].shape
+    if any(array.shape != reference_shape for array in arrays[1:]):
+        raise ValueError("All decibel arrays must have the same shape.")
+    power_sum = np.sum([np.power(10.0, array / 10.0) for array in arrays], axis=0)
+    return 10.0 * np.log10(power_sum)
+
+
 def get_oaspl_contour_area(
-    propeller: Propeller,
+    oaspl_grid: ArrayLike,
     target_level: float,
     size: float,
     weight_below: float,
@@ -23,7 +33,7 @@ def get_oaspl_contour_area(
     a separate weight for the x < 0 region.
 
     Args:
-        propeller: Object exposing third_octave_total_oaspl and observer_positions.
+        oaspl_grid: Two-dimensional, mirrored OASPL map.
         target_level: OASPL level threshold.
         size: Size of the observer domain [-size, size] x [-size, size].
         weight_below: Weight factor for area below x = 0.
@@ -32,7 +42,9 @@ def get_oaspl_contour_area(
         Weighted contour area in the observer plane.
     """
 
-    z_grid = propeller.third_octave_total_oaspl  # Shape: (2*ny-1, nx) after vstack
+    z_grid = np.asarray(oaspl_grid, dtype=float)
+    if z_grid.ndim != 2:
+        raise ValueError("oaspl_grid must be a two-dimensional array.")
     ny, nx = z_grid.shape
     
     # Create coordinate arrays matching z_grid shape.
@@ -50,9 +62,9 @@ def get_oaspl_contour_area(
 
     # Extract filled contours; levels pick the region inside the target iso-line.
     max_val = max(z_grid.max(), target_level + 1)
-    fig, ax = plt.subplots()
+    fig = Figure()
+    ax = fig.subplots()
     contour_set = ax.contourf(x_vals, y_vals, z_grid, levels=[target_level, max_val])
-    plt.close(fig)
 
     area_above = 0.0
     area_below = 0.0

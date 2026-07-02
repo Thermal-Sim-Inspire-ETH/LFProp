@@ -1,15 +1,14 @@
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import numpy as np
 import torch
-from FastBEMT.JobParameters import LowFidelityParameters
-from FastBEMT.Propeller import Propeller
-from FastBEMT.Stress import BladeStressCalculator
+from FastBEMT import BEMT, BPM, Environment, F1A, Propeller, Simulation
+from FastBEMT.Aeroacoustics import uniform_observer_grid
+from FastBEMT.Utils import BladeStressCalculator
+from PropGen.DictGenerator import generate_blade_dict
 
-from PropGen.BladeDictGenerator import generate_blade_dict
-
-from .Utils import get_oaspl_contour_area, generate_bounds
+from .Utils import combine_decibel_levels, generate_bounds, get_oaspl_contour_area
 
 
 class ProblemOutputs:
@@ -17,7 +16,9 @@ class ProblemOutputs:
 
     def __init__(
         self,
-        params: LowFidelityParameters,
+        environment: Environment,
+        simulation: Simulation,
+        rpm: float,
         gan: Any,
         n_observers_per_side: int,
         size: float,
@@ -26,14 +27,23 @@ class ProblemOutputs:
         contour_level: int,
         downwards_surface_weight: float,
         parametrization: str = 'parametric',
-        parametrization_kwargs: Optional[Dict[str, Any]] = None,
-        pca_path: Optional[Path] = None,
+        parametrization_kwargs: dict[str, Any] | None = None,
+        pca_path: Path | None = None,
         n_pca_components: int = 3,
+        n_sections: int = 30,
+        n_blades: int = 2,
+        v_inf: float = 0.0,
+        bpm_turbulence_length_scale: float = 1,
+        bpm_turbulence_intensity: float = 1e-4,
+        bpm_alpha_stall: float = 15.0,
+        observer_batch_size: int | None = 75,
     ) -> None:
         """Initialize the output evaluator.
 
         Args:
-            params: Low-fidelity solver parameters.
+            environment: FastBEMT environment properties.
+            simulation: FastBEMT time discretization and compute device.
+            rpm: Propeller rotational speed.
             gan: GAN model used to decode airfoil parameters.
             n_observers_per_side: Grid resolution for observer positions.
             size: Extent of the observer grid in each direction.
@@ -45,8 +55,19 @@ class ProblemOutputs:
             parametrization_kwargs: Additional keyword arguments to pass to generate_blade_dict.
             pca_path: Path to PCA data file (required for 'pca' parametrization).
             n_pca_components: Number of PCA components to use (default: 3).
+            n_sections: Number of generated radial sections.
+            n_blades: Number of propeller blades.
+            v_inf: Freestream velocity passed to BEMT.
+            bpm_turbulence_length_scale: BPM turbulence length scale.
+            bpm_turbulence_intensity: BPM turbulence intensity.
+            bpm_alpha_stall: BPM stall angle in degrees.
+            observer_batch_size: Optional observer batch size for F1A and BPM.
         """
-        self.params = params
+        self.environment = environment
+        self.simulation = simulation
+        self.rpm = float(rpm)
+        self.v_inf = float(v_inf)
+        self.device = simulation.device
         self.gan = gan
         self.n_observers_per_side = n_observers_per_side
         self.size = size
@@ -56,6 +77,12 @@ class ProblemOutputs:
         self.parametrization_kwargs = dict(parametrization_kwargs or {})
         self.pca_path = pca_path
         self.n_pca_components = n_pca_components
+        self.n_sections = int(n_sections)
+        self.n_blades = int(n_blades)
+        self.bpm_turbulence_length_scale = float(bpm_turbulence_length_scale)
+        self.bpm_turbulence_intensity = float(bpm_turbulence_intensity)
+        self.bpm_alpha_stall = float(bpm_alpha_stall)
+        self.observer_batch_size = observer_batch_size
         
         # Generate bounds based on parametrization mode
         if self.parametrization == 'pca':
@@ -70,7 +97,7 @@ class ProblemOutputs:
                 **self.parametrization_kwargs
             ).T,
             dtype=torch.float64,
-            device=self.params.device
+            device=self.device,
         )
         
         self.dim = self.bounds.shape[1]
@@ -78,14 +105,10 @@ class ProblemOutputs:
         self.downwards_surface_weight = downwards_surface_weight
         self.worst_possible_area = (1 + self.downwards_surface_weight) * 2 * self.size ** 2
 
-        # Create observer grid for noise evaluation
-        # Grid extends from -size to size in x, and 0 to size in y (half-plane)
-        x_range = np.linspace(-size, size, n_observers_per_side)
-        y_range = np.linspace(0, size, n_observers_per_side)
-        grid_x, grid_y = np.meshgrid(x_range, y_range)
-        grid_z = np.zeros_like(grid_x)  # All observers at z=0 plane
-        self.r_observers = np.stack(
-            [grid_x.flatten(), grid_y.flatten(), grid_z.flatten()], axis=1
+        self.r_observers = uniform_observer_grid(
+            size=size,
+            nx=n_observers_per_side,
+            ny=n_observers_per_side,
         )
 
         self.r_hub = 0.02794
@@ -97,8 +120,8 @@ class ProblemOutputs:
         Returns objectives and constraints for each blade configuration:
         - Figure of merit (higher is better)
         - Negative normalized area at OASPL contour (lower is better since negated)
-        - Constraint: min_thrust - actual_thrust (must be >= 0)
-        - Constraint: max stress margin (must be >= 0)
+        - Constraint: min_thrust - actual_thrust (feasible when <= 0)
+        - Constraint: max stress margin (feasible when <= 0)
 
         Args:
             x: Tensor of blade parameters with shape (batch_size, n_params).
@@ -106,69 +129,115 @@ class ProblemOutputs:
         Returns:
             Tensor of shape (batch_size, 4) with [FoM, -area, thrust_margin, stress_margin].
         """
-        outputs: List[List[float]] = []
+        outputs: list[list[float]] = []
 
         # Generate blade dictionaries from parameters
-        blade_dict_list = generate_blade_dict(
+        generated_blades = generate_blade_dict(
             x=x.cpu().detach().numpy(),
             parametrization=self.parametrization,
             gan=self.gan,
             r_hub=self.r_hub,
             r_tip=self.r_tip,
-            **self.parametrization_kwargs
+            n_sections=self.n_sections,
+            n_blades=self.n_blades,
+            parametrization_kwargs=self.parametrization_kwargs,
+        )
+        blade_dict_list = (
+            generated_blades
+            if isinstance(generated_blades, list)
+            else [generated_blades]
         )
 
-        # Ensure blade_dict_list is always iterable (handle single blade case)
-        if not isinstance(blade_dict_list, list):
-            blade_dict_list = [blade_dict_list]
-
         for idx, blade_dict in enumerate(blade_dict_list):
-            propeller = Propeller(
-                geometry=blade_dict,
-                params=self.params,
-                use_cuda_timing=False
-            )
             try:
-                propeller.run_bemt(v_inf=0.0)
-                thrust, _torque, ct, cq = propeller.compute_total_forces()
-                figure_of_merit = np.sqrt(2 / np.pi) * ct**1.5 / 2 / np.pi / cq
-                propeller.run_aeroacoustics(
-                    observer_positions=self.r_observers,
-                    lt=0.01,
-                    i=5e-4,
-                    alpha_stall=15,
-                    keep_bpm_components=False,
+                propeller = Propeller(
+                    geometry=blade_dict,
+                    environment=self.environment,
+                    simulation=self.simulation,
                 )
-                propeller.postprocess()
-                propeller.third_octave_total_oaspl = propeller.third_octave_total_oaspl.reshape(self.n_observers_per_side, self.n_observers_per_side)
-                propeller.third_octave_total_oaspl = np.vstack([
-                    propeller.third_octave_total_oaspl[::-1, :],     # Flip for negative y
-                    propeller.third_octave_total_oaspl[1:, :]        # Original positive y, skip y=0 to avoid duplication
+                bemt = BEMT(
+                    propeller=propeller,
+                    environment=self.environment,
+                    rpm=self.rpm,
+                    v_inf=self.v_inf,
+                )
+                performance = bemt.performance_for()
+                thrust = performance.thrust
+                figure_of_merit = performance.figure_of_merit
+
+                f1a = F1A(propeller=propeller, bemt=bemt)
+                f1a.run(
+                    observers=self.r_observers,
+                    observer_time_range=self.simulation.observer_time_range,
+                    num_observer_times=self.simulation.num_obs_times,
+                    observer_batch_size=self.observer_batch_size,
+                )
+                bpm = BPM(
+                    propeller=propeller,
+                    bemt=bemt,
+                    kinematics=f1a.kinematics,
+                    lt=self.bpm_turbulence_length_scale,
+                    i=self.bpm_turbulence_intensity,
+                    alpha_stall=self.bpm_alpha_stall,
+                )
+                bpm.run(
+                    observers=self.r_observers,
+                    observer_time_range=self.simulation.observer_time_range,
+                    num_observer_times=self.simulation.num_obs_times,
+                    observer_batch_size=self.observer_batch_size,
+                )
+
+                total_oaspl = combine_decibel_levels(
+                    f1a.oaspl.detach().cpu().numpy(),
+                    bpm.oaspl.detach().cpu().numpy(),
+                ).reshape(
+                    self.n_observers_per_side,
+                    self.n_observers_per_side,
+                )
+                mirrored_oaspl = np.vstack([
+                    total_oaspl[::-1, :],
+                    total_oaspl[1:, :],
                 ])
-                area = get_oaspl_contour_area(propeller, self.contour_level, self.size, self.downwards_surface_weight)
+                area = get_oaspl_contour_area(
+                    mirrored_oaspl,
+                    self.contour_level,
+                    self.size,
+                    self.downwards_surface_weight,
+                )
                 stress_calc = BladeStressCalculator(propeller=propeller)
-                sigma_c, sigma_b = stress_calc.blade_stress_report(material_rho=2700, show = False)
-                outputs.append([figure_of_merit, 
-                                -area/self.worst_possible_area, 
-                                (self.min_thrust - thrust) / self.min_thrust, 
-                                (np.max(np.abs(sigma_b + sigma_c[:, np.newaxis])) / 1e6 - self.material_strength) / self.material_strength])
+                sigma_c, sigma_b = stress_calc.blade_stress_report(
+                    material_rho=2700,
+                    bemt=bemt,
+                    show=False,
+                )
+                max_stress = (
+                    np.nanmax(np.abs(sigma_b + sigma_c[:, np.newaxis])) / 1e6
+                )
+                values = np.array(
+                    [figure_of_merit, area, thrust, max_stress],
+                    dtype=float,
+                )
+                if not np.all(np.isfinite(values)):
+                    raise ValueError(f"Non-finite evaluation results: {values}.")
+
+                outputs.append([
+                    figure_of_merit,
+                    -area / self.worst_possible_area,
+                    (self.min_thrust - thrust) / self.min_thrust,
+                    (max_stress - self.material_strength)
+                    / self.material_strength,
+                ])
                 print(
                     f"FoM = {figure_of_merit:.4f} | "
-                    f"Weighted Area @ 60 dB(A) = {area:.4f} m^2 | "
+                    f"Weighted Area @ {self.contour_level} dB(A) = "
+                    f"{area:.4f} m^2 | "
                     f"Thrust = {thrust:.4f} N | "
-                    f"Max Stress = {np.max(np.abs(sigma_b + sigma_c[:, np.newaxis])) / 1e6:.2f} MPa"
+                    f"Max Stress = {max_stress:.2f} MPa"
                 )
             except Exception as e:
                 print(f"Error processing blade {idx}: {e}")
                 print(x[idx])
-                outputs.append([0, -1, 0, 10])
-                print(
-                    f"FoM = {figure_of_merit:.4f} | "
-                    f"Weighted Area @ 60 dB(A) = {area:.4f} m^2 | "
-                    f"Thrust = {thrust:.4f} N | "
-                    f"Max Stress = {np.max(np.abs(sigma_b + sigma_c[:, np.newaxis])) / 1e6:.2f} MPa"
-                    "(Error)"
-                )
-        return torch.tensor(outputs, dtype=torch.float64, device=self.params.device)
+                outputs.append([0.0, -1.0, 1.0, 10.0])
+        return torch.tensor(outputs, dtype=torch.float64, device=self.device)
 
 

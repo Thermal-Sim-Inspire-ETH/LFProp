@@ -1,0 +1,45 @@
+# LFProp
+
+LFProp evaluates PropGen blade designs with the current FastBEMT API.
+
+The checkout expects `FastBEMT`, `PropGen`, and `LFProp` to be sibling
+directories. Install the editable local dependencies and LFProp with:
+
+```powershell
+uv sync
+```
+
+The current evaluation setup is:
+
+```python
+import torch
+
+from FastBEMT import Environment, Simulation
+from LFProp import ProblemOutputs
+from PropGen.GAN.GAN import GAN
+
+device = "cuda" if torch.cuda.is_available() else "cpu"
+gan = GAN(latent_dim=4, noise_dim=0, device=device)
+
+problem = ProblemOutputs(
+    environment=Environment(),
+    simulation=Simulation(
+        revolutions=1,
+        timesteps_per_revolution=100,
+        device=device,
+    ),
+    rpm=7000,
+    gan=gan,
+    n_observers_per_side=16,
+    size=5,
+    min_thrust=8,
+    material_strength=35,
+    contour_level=60,
+    downwards_surface_weight=5,
+)
+```
+
+`ProblemOutputs` consumes the new-format dictionaries returned directly by
+`PropGen.DictGenerator.generate_blade_dict`, runs BEMT, combines F1A and BPM
+OASPL levels, evaluates the contour area, and computes blade stress. Legacy
+`airfoil`/`COM_shift` dictionaries are not supported.

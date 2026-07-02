@@ -7,7 +7,7 @@ import pickle
 import numpy as np
 import torch
 
-from PropGen.BladeDictGenerator import generate_blade_dict
+from PropGen.DictGenerator import generate_blade_dict
 
 
 class ProblemLike(Protocol):
@@ -16,6 +16,10 @@ class ProblemLike(Protocol):
     gan: Any
     r_hub: float
     r_tip: float
+    parametrization: str
+    parametrization_kwargs: dict[str, Any]
+    n_sections: int
+    n_blades: int
 
 
 def export_blades_after_run(
@@ -58,15 +62,22 @@ def export_blades_after_run(
     if checkpoint is not None:
         torch.save(checkpoint, output_dir / 'checkpoint.pth')
 
-    x_array = _as_numpy(x_data)
-    for idx, x in enumerate(x_array):
-        blade_dict = generate_blade_dict(
-            x=x,
-            parametrization='parametric',
-            gan=problem.gan,
-            r_hub=problem.r_hub,
-            r_tip=problem.r_tip,
-        )
+    generated_blades = generate_blade_dict(
+        x=_as_numpy(x_data),
+        parametrization=problem.parametrization,
+        gan=problem.gan,
+        r_hub=problem.r_hub,
+        r_tip=problem.r_tip,
+        n_sections=problem.n_sections,
+        n_blades=problem.n_blades,
+        parametrization_kwargs=problem.parametrization_kwargs,
+    )
+    blade_dicts = (
+        generated_blades
+        if isinstance(generated_blades, list)
+        else [generated_blades]
+    )
+    for idx, blade_dict in enumerate(blade_dicts):
         blade_path = output_dir / f'Pareto{idx + 1}.pkl'
         with blade_path.open('wb') as handle:
             pickle.dump(blade_dict, handle, protocol=pickle.HIGHEST_PROTOCOL)

@@ -23,21 +23,23 @@ def compute_COM(x: np.ndarray, y: np.ndarray) -> Tuple[float, float]:
 
 def build_blade_3d_figure(blade_dict: Mapping[str, Any]) -> go.Figure:
     """Build a plotly figure for a 3D blade surface and its airfoil sections."""
-    r_list = blade_dict['r']
-    chord_list = blade_dict['chord']
-    twist_list = blade_dict['twist']
-    com_shift_list = blade_dict['COM_shift']
-    airfoil_sections = blade_dict['airfoil']
+    r_list = np.asarray(blade_dict['r'], dtype=float)
+    chord_list = np.asarray(blade_dict['chord'], dtype=float)
+    twist_list = np.asarray(blade_dict['twist'], dtype=float)
+    airfoil_sections = np.asarray(blade_dict['airfoils'], dtype=float)
+    sweep_list = np.asarray(blade_dict['sweep'], dtype=float)
+    rake_list = np.asarray(blade_dict['rake'], dtype=float)
 
     x_lines: list[np.ndarray] = []
     y_lines: list[np.ndarray] = []
     z_lines: list[np.ndarray] = []
 
-    for r, chord, twist, com_shift, section in zip(
+    for r, chord, twist, sweep, rake, section in zip(
         r_list,
         chord_list,
         twist_list,
-        com_shift_list,
+        sweep_list,
+        rake_list,
         airfoil_sections,
     ):
         x = np.array(section[:, 0]) * chord
@@ -48,8 +50,8 @@ def build_blade_3d_figure(blade_dict: Mapping[str, Any]) -> go.Figure:
         z_centered = z - com[1]
         theta = -np.radians(twist)
         cos_t, sin_t = np.cos(theta), np.sin(theta)
-        x_final = cos_t * x_centered - sin_t * z_centered - com_shift[0]
-        z_final = sin_t * x_centered + cos_t * z_centered + com_shift[1]
+        x_final = cos_t * x_centered - sin_t * z_centered - sweep
+        z_final = sin_t * x_centered + cos_t * z_centered + rake
         y_final = np.full_like(x_final, r)
         x_lines.append(100 * x_final)
         y_lines.append(100 * y_final)
@@ -76,8 +78,8 @@ def build_blade_3d_figure(blade_dict: Mapping[str, Any]) -> go.Figure:
         cos_t = np.cos(theta)
         sin_t = np.sin(theta)
         # Apply the same rotation/shift to the grid used for surface interpolation.
-        X_grid[i] = cos_t * x_centered - sin_t * z_centered - com_shift_list[i][0]
-        Z_grid[i] = sin_t * x_centered + cos_t * z_centered + com_shift_list[i][1]
+        X_grid[i] = cos_t * x_centered - sin_t * z_centered - sweep_list[i]
+        Z_grid[i] = sin_t * x_centered + cos_t * z_centered + rake_list[i]
 
     Y_grid = np.array(r_list)
     Y_interp = np.linspace(min(r_list), max(r_list), 50)
@@ -138,7 +140,8 @@ def plot_blade_3d(
     """Plot a 3D blade surface and its airfoil sections.
 
     Args:
-        blade_dict: Mapping containing r, chord, twist, COM_shift, and airfoil arrays.
+        blade_dict: New-format mapping containing r, chord, twist, sweep,
+            rake, and airfoils arrays.
         FIGPATH: Optional directory path for saving the image when save=True.
         save: Whether to save the figure as an SVG.
     """

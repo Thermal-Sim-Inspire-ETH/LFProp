@@ -6,8 +6,26 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "botorch>=0.16.1",
+    "fastbemt",
+    "ipython>=9.9.0",
+    "ipywidgets>=8.1.8",
     "kaleido>=1.2.0",
+    "matplotlib>=3.10.8",
     "numpy>=2.4.2",
     "plotly>=6.5.2",
+    "propgen",
     "pymoo>=0.6.1.6",
+    "scipy>=1.16.3",
+    "shapely>=2.1.2",
 ]
+
+[tool.uv.sources]
+fastbemt = { path = "../FastBEMT", editable = true }
+propgen = { path = "../PropGen", editable = true }
+
+[build-system]
+requires = ["setuptools>=80", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
