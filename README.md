@@ -9,6 +9,19 @@ directories. Install the editable local dependencies and LFProp with:
 uv sync
 ```
 
+Run the optimizer from the checked-in config instead of launching it from a
+notebook:
+
+```powershell
+uv run python run_optimization.py
+```
+
+`run_optimization.py` takes no command line arguments. Edit
+`optimization_config.toml` to change the GAN checkpoint, simulation setup,
+problem settings, Pymoo algorithm, generation count, number of runs, seeds, or
+output directory. Relative paths in the config are resolved from the repository
+root.
+
 The current evaluation setup is:
 
 ```python

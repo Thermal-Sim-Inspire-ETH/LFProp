@@ -1,15 +1,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Sequence
-import copy
-import pickle
+from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
 import torch
 from botorch.utils.multi_objective.hypervolume import Hypervolume
-from pymoo.optimize import minimize
 
 
 class RuntimeCallback:
@@ -150,87 +146,6 @@ class RunResult:
     hv_history: List[float]
     points_history: List[Dict[str, Any]]
 
-
-class AlgorithmRunner:
-    """Run a Pymoo algorithm multiple times and persist results.
-
-    Args:
-        algorithm: A configured Pymoo algorithm instance.
-        output_dir: Folder where run artifacts will be stored.
-        ref_point: Reference point used for hypervolume.
-        filename_prefix: Prefix for each run pickle file.
-    """
-
-    def __init__(
-        self,
-        algorithm: Any,
-        output_dir: str | Path,
-        ref_point: Sequence[float],
-        eta_schedule: Optional[Sequence[float]] = None,
-        filename_prefix: str = 'run',
-    ) -> None:
-        self.algorithm = algorithm
-        self.output_dir = Path(output_dir)
-        self.ref_point = ref_point
-        self.eta_schedule = eta_schedule
-        self.filename_prefix = filename_prefix
-        self.output_dir.mkdir(parents=True, exist_ok=True)
-
-    def run(
-        self,
-        problem: Any,
-        n_runs: int,
-        termination: Any,
-        seeds: Optional[Iterable[int]] = None,
-        verbose: bool = True,
-    ) -> List[RunResult]:
-        """Execute multiple runs and save results to disk.
-
-        Args:
-            problem: Pymoo problem instance.
-            n_runs: Number of runs to perform.
-            termination: Pymoo termination object or specification.
-            seeds: Optional iterable of seeds, one per run.
-            verbose: Whether to log progress from Pymoo.
-
-        Returns:
-            A list of RunResult objects (also saved to disk).
-        """
-        if n_runs <= 0:
-            raise ValueError('n_runs must be a positive integer.')
-
-        seeds_list = list(seeds) if seeds is not None else [None] * n_runs
-        if len(seeds_list) != n_runs:
-            raise ValueError('seeds must be the same length as n_runs.')
-
-        results: List[RunResult] = []
-        for idx, seed in enumerate(seeds_list, start=1):
-            algo = copy.deepcopy(self.algorithm)
-            callback = RuntimeCallback(self.ref_point, eta_schedule=self.eta_schedule)
-
-            res = minimize(
-                problem,
-                algo,
-                termination=termination,
-                verbose=verbose,
-                seed=seed,
-                callback=callback,
-            )
-
-            run_result = RunResult(
-                X=_to_numpy(getattr(res, "X", None)),
-                F=_to_numpy(getattr(res, "F", None)),
-                G=_to_numpy(getattr(res, "G", None)),
-                hv_history=callback.hv_history,
-                points_history=callback.points_history,
-            )
-            results.append(run_result)
-
-            file_path = self.output_dir / f"{self.filename_prefix}_{idx:03d}.pkl"
-            with file_path.open('wb') as handle:
-                pickle.dump(run_result, handle, protocol=pickle.HIGHEST_PROTOCOL)
-
-        return results
 
 def _to_numpy(value: Any) -> Optional[np.ndarray]:
     """Convert Torch tensors or array-like values to NumPy arrays."""
