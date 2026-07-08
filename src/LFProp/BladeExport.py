@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Optional, Protocol
+from typing import Any, Protocol
 import pickle
 
 import numpy as np
@@ -25,7 +25,7 @@ class ProblemLike(Protocol):
 def export_blades_after_run(
     pkl_path: str | Path,
     problem: ProblemLike,
-    checkpoint: Optional[Any] = None,
+    checkpoint: Any | None = None,
 ) -> Path:
     """Export blade dictionaries from an optimization run pickle.
 
@@ -47,13 +47,15 @@ def export_blades_after_run(
     with pkl_path.open('rb') as handle:
         run_data = pickle.load(handle)
 
-    # Support both RunResult objects and dict payloads.
-    x_data = _extract_run_data(run_data, key='X')
+    if not isinstance(run_data, dict):
+        raise ValueError("Run pickle must contain a dictionary payload.")
+
+    x_data = run_data.get("X")
     if x_data is None:
         raise ValueError('Run pickle does not contain an "X" array.')
 
     if checkpoint is None:
-        checkpoint = _extract_run_data(run_data, key='checkpoint')
+        checkpoint = run_data.get("checkpoint")
 
     # Create output folder at the same level as the pickle, named after it
     output_dir = pkl_path.parent / pkl_path.stem
@@ -83,13 +85,6 @@ def export_blades_after_run(
             pickle.dump(blade_dict, handle, protocol=pickle.HIGHEST_PROTOCOL)
     print(output_dir)
     return output_dir
-
-
-def _extract_run_data(run_data: Any, key: str) -> Any:
-    """Retrieve a field from a RunResult-like object or dict."""
-    if isinstance(run_data, dict):
-        return run_data.get(key)
-    return getattr(run_data, key, None)
 
 
 def _as_numpy(values: Any) -> np.ndarray:

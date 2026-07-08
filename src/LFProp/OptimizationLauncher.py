@@ -3,11 +3,12 @@ from __future__ import annotations
 import copy
 import pickle
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 import tomllib
 
 import numpy as np
 import torch
+from botorch.utils.multi_objective.hypervolume import Hypervolume
 from FastBEMT import Environment, Simulation
 from PropGen.GAN.GAN import GAN
 from pymoo.algorithms.moo.nsga2 import NSGA2
@@ -17,7 +18,6 @@ from pymoo.core.problem import Problem
 from pymoo.optimize import minimize
 from pymoo.termination import get_termination
 
-from .ExperimentRunner import RuntimeCallback, RunResult, _to_numpy
 from .ProblemOutputs import ProblemOutputs
 
 
@@ -36,7 +36,13 @@ class PymooProblemAdapter(Problem):
             xu=np.asarray(bounds[1], dtype=float),
         )
 
-    def _evaluate(self, X: np.ndarray, out: dict[str, Any], *args: Any, **kwargs: Any) -> None:
+    def _evaluate(
+        self,
+        X: np.ndarray,
+        out: dict[str, Any],
+        *args: Any,
+        **kwargs: Any,
+    ) -> None:
         x_torch = torch.as_tensor(X, dtype=torch.float64)
         with torch.no_grad():
             y = self.problem(x_torch)
@@ -44,7 +50,116 @@ class PymooProblemAdapter(Problem):
         out["G"] = y[:, 2:].detach().cpu().numpy()
 
 
-def run_optimization_from_config(config_path: str | Path) -> list[RunResult]:
+class RuntimeCallback:
+    """Collect per-generation points and hypervolume during optimization."""
+
+    def __init__(
+        self,
+        ref_point: Sequence[float],
+        eta_schedule: Sequence[float] | None = None,
+    ) -> None:
+        self.ref_point = torch.tensor(ref_point, dtype=torch.float32)
+        self.hv_history: list[float] = []
+        self.points_history: list[dict[str, Any]] = []
+        self.eta_schedule = None if eta_schedule is None else tuple(eta_schedule)
+
+    def __call__(self, algorithm: Any) -> None:
+        if self.eta_schedule is not None:
+            self._update_mutation_eta(algorithm)
+
+        epsilon_value = self._current_epsilon(algorithm)
+        eta_value = self._current_eta(algorithm)
+        n_gen = int(getattr(algorithm, "n_gen", -1))
+
+        F = _to_numpy(algorithm.pop.get("F"))
+        if F is None:
+            return
+
+        G = _to_numpy(algorithm.pop.get("G"))
+        if G is not None and G.shape[1] > 0:
+            feasible = np.all(G <= 0, axis=1)
+            F_feasible = F[feasible]
+        else:
+            F_feasible = F
+
+        if F_feasible.size == 0:
+            hv_value = 0.0
+        else:
+            hv = Hypervolume(ref_point=self.ref_point)
+            hv_value = float(hv.compute(-torch.tensor(F_feasible, dtype=torch.float32)))
+        self.hv_history.append(hv_value)
+        self.points_history.append({"F": F, "G": G})
+
+        print(
+            f"Generation {n_gen}: "
+            f"epsilon = {epsilon_value:.3f}, eta = {eta_value:.3f}"
+        )
+        print(f"Hypervolume = {hv_value}")
+
+    def _current_eta(self, algorithm: Any) -> float:
+        mutation = getattr(getattr(algorithm, "mating", None), "mutation", None)
+        if mutation is None or not hasattr(mutation, "eta"):
+            return 0.0
+
+        eta = getattr(mutation, "eta")
+        if hasattr(eta, "value"):
+            eta = eta.value
+
+        try:
+            return float(eta)
+        except (TypeError, ValueError):
+            return 0.0
+
+    def _current_epsilon(self, algorithm: Any) -> float:
+        config = getattr(algorithm, "adapted_config", None)
+        if isinstance(config, dict) and "cv_eps" in config:
+            try:
+                return float(config["cv_eps"])
+            except (TypeError, ValueError):
+                pass
+        return 0.0
+
+    def _update_mutation_eta(self, algorithm: Any) -> None:
+        if self.eta_schedule is None:
+            return
+
+        mutation = getattr(getattr(algorithm, "mating", None), "mutation", None)
+        if mutation is None or not hasattr(mutation, "eta"):
+            return
+
+        eta_start, eta_end, n_gen_max = self.eta_schedule
+        start_progress = min(
+            max(float(getattr(algorithm, "perc_eps_until", 0.0)), 0.0),
+            1.0,
+        )
+        termination = getattr(algorithm, "termination", None)
+        current_progress = (
+            getattr(termination, "perc", None) if termination is not None else None
+        )
+
+        if current_progress is None:
+            n_gen_max = int(n_gen_max)
+            if n_gen_max <= 1:
+                current_progress = 0.0
+            else:
+                current_progress = (
+                    int(getattr(algorithm, "n_gen", 1)) - 1
+                ) / (n_gen_max - 1)
+
+        current_progress = min(max(float(current_progress), 0.0), 1.0)
+        if start_progress >= 1.0 or current_progress <= start_progress:
+            schedule_progress = 0.0
+        else:
+            schedule_progress = (current_progress - start_progress) / (
+                1.0 - start_progress
+            )
+
+        mutation.eta = float(eta_start) + schedule_progress * (
+            float(eta_end) - float(eta_start)
+        )
+
+
+def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]]:
     """Read an optimization TOML file and run the configured optimization."""
 
     config_path = Path(config_path).resolve()
@@ -88,7 +203,7 @@ def run_optimization_from_config(config_path: str | Path) -> list[RunResult]:
     filename_prefix = str(options.get("filename_prefix", "run"))
     print(f"Optimization output: {output_dir}")
 
-    results: list[RunResult] = []
+    results: list[dict[str, Any]] = []
     for idx, seed in enumerate(seeds, start=1):
         algo = copy.deepcopy(algorithm)
         callback = RuntimeCallback(ref_point, eta_schedule=eta_schedule)
@@ -102,13 +217,13 @@ def run_optimization_from_config(config_path: str | Path) -> list[RunResult]:
             callback=callback,
         )
 
-        run_result = RunResult(
-            X=_to_numpy(getattr(res, "X", None)),
-            F=_to_numpy(getattr(res, "F", None)),
-            G=_to_numpy(getattr(res, "G", None)),
-            hv_history=callback.hv_history,
-            points_history=callback.points_history,
-        )
+        run_result = {
+            "X": _to_numpy(getattr(res, "X", None)),
+            "F": _to_numpy(getattr(res, "F", None)),
+            "G": _to_numpy(getattr(res, "G", None)),
+            "hv_history": callback.hv_history,
+            "points_history": callback.points_history,
+        }
         results.append(run_result)
 
         file_path = output_dir / f"{filename_prefix}_{idx:03d}.pkl"
@@ -214,6 +329,16 @@ def _seeds_for_runs(value: Any, n_runs: int) -> list[Any]:
     if len(seeds) != n_runs:
         raise ValueError("seeds must be empty or the same length as n_runs.")
     return seeds
+
+
+def _to_numpy(value: Any) -> np.ndarray | None:
+    if value is None:
+        return None
+    if isinstance(value, np.ndarray):
+        return value.copy()
+    if hasattr(value, "detach"):
+        return value.detach().cpu().numpy().copy()
+    return np.asarray(value).copy()
 
 
 def _configured_device(value: Any) -> str:
