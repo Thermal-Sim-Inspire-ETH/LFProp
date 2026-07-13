@@ -63,3 +63,10 @@ output_dir = "Datasets/Optimization Results/NSGAII/Parametric/test"
 filename_prefix = "run"
 seeds = []
 # eta_schedule = [20.0, 3.0, 50.0]
+
+[plotting]
+# Update after every processed candidate. Close the window to stop plotting.
+enabled = true
+pause = 0.001
+# Preview resolution only; this does not resample the solver geometry.
+airfoil_points = 100

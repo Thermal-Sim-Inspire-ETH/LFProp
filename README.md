@@ -19,8 +19,14 @@ uv run python run_optimization.py
 `run_optimization.py` takes no command line arguments. Edit
 `optimization_config.toml` to change the GAN checkpoint, simulation setup,
 problem settings, Pymoo algorithm, generation count, number of runs, seeds, or
-output directory. Relative paths in the config are resolved from the repository
-root.
+output directory. The `[plotting]` section controls the live view. When enabled,
+it appends every processed candidate to the physical contour-area/FoM objective
+space and redraws that candidate's full 3D propeller. Feasible, infeasible, and
+failed evaluations use separate markers, and the current feasible Pareto front
+is overlaid. Close the window at any time to stop graphical updates without
+stopping the optimization. `airfoil_points` controls only the 3D preview
+resolution; it does not alter the geometry sent to FastBEMT. Relative paths in
+the config are resolved from the repository root.
 
 The current evaluation setup is:
 

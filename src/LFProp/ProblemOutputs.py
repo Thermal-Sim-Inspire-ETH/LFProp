@@ -1,3 +1,6 @@
+import warnings
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -9,6 +12,24 @@ from FastBEMT.Utils import BladeStressCalculator
 from PropGen.DictGenerator import generate_blade_dict
 
 from .Utils import combine_decibel_levels, generate_bounds, get_oaspl_contour_area
+
+
+@dataclass(frozen=True, slots=True)
+class CandidateEvaluation:
+    """One completed candidate evaluation for progress reporting or plotting."""
+
+    geometry: Mapping[str, Any]
+    figure_of_merit: float
+    contour_area: float
+    thrust: float | None
+    max_stress: float | None
+    feasible: bool
+    error: str | None
+    run_index: int | None
+    generation: int | None
+    evaluation_number: int | None
+    batch_index: int
+    batch_size: int
 
 
 class ProblemOutputs:
@@ -37,6 +58,7 @@ class ProblemOutputs:
         bpm_turbulence_intensity: float = 1e-4,
         bpm_alpha_stall: float = 15.0,
         observer_batch_size: int | None = 75,
+        candidate_callback: Callable[[CandidateEvaluation], None] | None = None,
     ) -> None:
         """Initialize the output evaluator.
 
@@ -62,6 +84,7 @@ class ProblemOutputs:
             bpm_turbulence_intensity: BPM turbulence intensity.
             bpm_alpha_stall: BPM stall angle in degrees.
             observer_batch_size: Optional observer batch size for F1A and BPM.
+            candidate_callback: Optional function called after every candidate.
         """
         self.environment = environment
         self.simulation = simulation
@@ -83,6 +106,7 @@ class ProblemOutputs:
         self.bpm_turbulence_intensity = float(bpm_turbulence_intensity)
         self.bpm_alpha_stall = float(bpm_alpha_stall)
         self.observer_batch_size = observer_batch_size
+        self.candidate_callback = candidate_callback
         
         # Generate bounds based on parametrization mode
         if self.parametrization == 'pca':
@@ -114,7 +138,14 @@ class ProblemOutputs:
         self.r_hub = 0.02794
         self.r_tip = 0.127
 
-    def __call__(self, x: torch.Tensor) -> torch.Tensor:
+    def __call__(
+        self,
+        x: torch.Tensor,
+        *,
+        run_index: int | None = None,
+        generation: int | None = None,
+        evaluation_start: int | None = None,
+    ) -> torch.Tensor:
         """Evaluate the objectives and constraints for input parameters.
 
         Returns objectives and constraints for each blade configuration:
@@ -125,6 +156,9 @@ class ProblemOutputs:
 
         Args:
             x: Tensor of blade parameters with shape (batch_size, n_params).
+            run_index: One-based optimization run number, when available.
+            generation: One-based Pymoo generation number, when available.
+            evaluation_start: One-based number assigned to the first candidate.
 
         Returns:
             Tensor of shape (batch_size, 4) with [FoM, -area, thrust_margin, stress_margin].
@@ -149,6 +183,7 @@ class ProblemOutputs:
         )
 
         for idx, blade_dict in enumerate(blade_dict_list):
+            error_message: str | None = None
             try:
                 propeller = Propeller(
                     geometry=blade_dict,
@@ -220,13 +255,14 @@ class ProblemOutputs:
                 if not np.all(np.isfinite(values)):
                     raise ValueError(f"Non-finite evaluation results: {values}.")
 
-                outputs.append([
+                output = [
                     figure_of_merit,
                     -area / self.worst_possible_area,
                     (self.min_thrust - thrust) / self.min_thrust,
                     (max_stress - self.material_strength)
                     / self.material_strength,
-                ])
+                ]
+                outputs.append(output)
                 print(
                     f"FoM = {figure_of_merit:.4f} | "
                     f"Weighted Area @ {self.contour_level} dB(A) = "
@@ -237,7 +273,51 @@ class ProblemOutputs:
             except Exception as e:
                 print(f"Error processing blade {idx}: {e}")
                 print(x[idx])
-                outputs.append([0.0, -1.0, 1.0, 10.0])
+                error_message = str(e)
+                figure_of_merit = 0.0
+                area = self.worst_possible_area
+                thrust = None
+                max_stress = None
+                output = [0.0, -1.0, 1.0, 10.0]
+                outputs.append(output)
+
+            evaluation_number = (
+                None if evaluation_start is None else evaluation_start + idx
+            )
+            self._notify_candidate(
+                CandidateEvaluation(
+                    geometry=blade_dict,
+                    figure_of_merit=float(figure_of_merit),
+                    contour_area=float(area),
+                    thrust=None if thrust is None else float(thrust),
+                    max_stress=(
+                        None if max_stress is None else float(max_stress)
+                    ),
+                    feasible=(
+                        error_message is None
+                        and output[2] <= 0.0
+                        and output[3] <= 0.0
+                    ),
+                    error=error_message,
+                    run_index=run_index,
+                    generation=generation,
+                    evaluation_number=evaluation_number,
+                    batch_index=idx + 1,
+                    batch_size=len(blade_dict_list),
+                )
+            )
         return torch.tensor(outputs, dtype=torch.float64, device=self.device)
 
-
+    def _notify_candidate(self, event: CandidateEvaluation) -> None:
+        """Call the optional observer without changing optimization results."""
+        if self.candidate_callback is None:
+            return
+        try:
+            self.candidate_callback(event)
+        except Exception as exc:
+            self.candidate_callback = None
+            warnings.warn(
+                f"Candidate plotting failed and has been disabled: {exc}",
+                RuntimeWarning,
+                stacklevel=2,
+            )

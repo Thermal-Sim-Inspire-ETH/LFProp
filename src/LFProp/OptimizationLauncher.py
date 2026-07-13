@@ -26,6 +26,8 @@ class PymooProblemAdapter(Problem):
 
     def __init__(self, problem: ProblemOutputs) -> None:
         self.problem = problem
+        self.run_index: int | None = None
+        self.evaluation_count = 0
         bounds = problem.bounds.detach().cpu().numpy()
 
         super().__init__(
@@ -34,6 +36,7 @@ class PymooProblemAdapter(Problem):
             n_constr=2,
             xl=np.asarray(bounds[0], dtype=float),
             xu=np.asarray(bounds[1], dtype=float),
+            requires_kwargs=True,
         )
 
     def _evaluate(
@@ -43,11 +46,29 @@ class PymooProblemAdapter(Problem):
         *args: Any,
         **kwargs: Any,
     ) -> None:
+        algorithm = kwargs.get("algorithm")
+        generation_value = getattr(algorithm, "n_gen", None)
+        generation = (
+            None if generation_value is None else int(generation_value)
+        )
+        evaluation_start = self.evaluation_count + 1
+
         x_torch = torch.as_tensor(X, dtype=torch.float64)
         with torch.no_grad():
-            y = self.problem(x_torch)
+            y = self.problem(
+                x_torch,
+                run_index=self.run_index,
+                generation=generation,
+                evaluation_start=evaluation_start,
+            )
+        self.evaluation_count += len(X)
         out["F"] = -y[:, :2].detach().cpu().numpy()
         out["G"] = y[:, 2:].detach().cpu().numpy()
+
+    def begin_run(self, run_index: int) -> None:
+        """Set run context and restart cumulative evaluation numbering."""
+        self.run_index = int(run_index)
+        self.evaluation_count = 0
 
 
 class RuntimeCallback:
@@ -203,32 +224,44 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
     filename_prefix = str(options.get("filename_prefix", "run"))
     print(f"Optimization output: {output_dir}")
 
+    live_plotter = _build_live_plotter(
+        _optional_section(config, "plotting"),
+        problem,
+    )
     results: list[dict[str, Any]] = []
-    for idx, seed in enumerate(seeds, start=1):
-        algo = copy.deepcopy(algorithm)
-        callback = RuntimeCallback(ref_point, eta_schedule=eta_schedule)
+    try:
+        for idx, seed in enumerate(seeds, start=1):
+            algo = copy.deepcopy(algorithm)
+            callback = RuntimeCallback(ref_point, eta_schedule=eta_schedule)
+            wrapped_problem.begin_run(idx)
+            if live_plotter is not None:
+                live_plotter.reset(run_index=idx)
+                problem.candidate_callback = live_plotter.update
 
-        res = minimize(
-            wrapped_problem,
-            algo,
-            termination=termination,
-            verbose=verbose,
-            seed=seed,
-            callback=callback,
-        )
+            res = minimize(
+                wrapped_problem,
+                algo,
+                termination=termination,
+                verbose=verbose,
+                seed=seed,
+                callback=callback,
+            )
 
-        run_result = {
-            "X": _to_numpy(getattr(res, "X", None)),
-            "F": _to_numpy(getattr(res, "F", None)),
-            "G": _to_numpy(getattr(res, "G", None)),
-            "hv_history": callback.hv_history,
-            "points_history": callback.points_history,
-        }
-        results.append(run_result)
+            run_result = {
+                "X": _to_numpy(getattr(res, "X", None)),
+                "F": _to_numpy(getattr(res, "F", None)),
+                "G": _to_numpy(getattr(res, "G", None)),
+                "hv_history": callback.hv_history,
+                "points_history": callback.points_history,
+            }
+            results.append(run_result)
 
-        file_path = output_dir / f"{filename_prefix}_{idx:03d}.pkl"
-        with file_path.open("wb") as handle:
-            pickle.dump(run_result, handle, protocol=pickle.HIGHEST_PROTOCOL)
+            file_path = output_dir / f"{filename_prefix}_{idx:03d}.pkl"
+            with file_path.open("wb") as handle:
+                pickle.dump(run_result, handle, protocol=pickle.HIGHEST_PROTOCOL)
+    finally:
+        if live_plotter is not None:
+            live_plotter.finish()
 
     return results
 
@@ -317,6 +350,50 @@ def _build_algorithm(config: Mapping[str, Any]) -> Any:
         )
 
     return algorithm
+
+
+def _build_live_plotter(
+    config: Mapping[str, Any],
+    problem: ProblemOutputs,
+) -> Any | None:
+    settings = dict(config)
+    enabled = settings.pop("enabled", False)
+    if not isinstance(enabled, bool):
+        raise ValueError("[plotting].enabled must be true or false.")
+
+    pause = float(settings.pop("pause", 0.001))
+    airfoil_points = int(settings.pop("airfoil_points", 100))
+    if settings:
+        unknown = ", ".join(sorted(settings))
+        raise ValueError(f"Unknown plotting config option(s): {unknown}")
+    if not enabled:
+        return None
+    if pause < 0.0:
+        raise ValueError("[plotting].pause must be non-negative.")
+    if airfoil_points < 8:
+        raise ValueError("[plotting].airfoil_points must be at least 8.")
+
+    try:
+        from .LivePlotting import LiveOptimizationPlotter
+
+        plotter = LiveOptimizationPlotter(
+            contour_level=problem.contour_level,
+            pause=pause,
+            airfoil_points=airfoil_points,
+        )
+    except Exception as exc:
+        print(f"Live plotting could not be initialized: {exc}")
+        return None
+    if plotter.is_interactive:
+        print(f"Live plotting backend: {plotter.backend}")
+        return plotter
+
+    print(
+        "Live plotting disabled because Matplotlib backend "
+        f"'{plotter.backend}' is non-interactive."
+    )
+    plotter.close()
+    return None
 
 
 def _seeds_for_runs(value: Any, n_runs: int) -> list[Any]:
