@@ -1,4 +1,3 @@
-from pathlib import Path
 from typing import Sequence, Union
 
 from matplotlib.figure import Figure
@@ -7,18 +6,7 @@ from numpy.typing import NDArray
 from shapely.geometry import Polygon, box
 
 ArrayLike = Union[NDArray[np.floating], Sequence[float]]
-
-
-def combine_decibel_levels(*levels: ArrayLike) -> NDArray[np.floating]:
-    """Power-sum one or more equally shaped decibel arrays."""
-    if not levels:
-        raise ValueError("At least one level array is required.")
-    arrays = [np.asarray(level, dtype=float) for level in levels]
-    reference_shape = arrays[0].shape
-    if any(array.shape != reference_shape for array in arrays[1:]):
-        raise ValueError("All decibel arrays must have the same shape.")
-    power_sum = np.sum([np.power(10.0, array / 10.0) for array in arrays], axis=0)
-    return 10.0 * np.log10(power_sum)
+DEFAULT_NURBS_CONTROL_POINTS = 5
 
 
 def get_oaspl_contour_area(
@@ -98,6 +86,8 @@ def generate_bounds(
     parametrization: str,
     latent_dim: int,
     noise_dim: int = 0,
+    *,
+    latent_bounds: ArrayLike = (0.0, 1.0),
     **parametrization_kwargs,
 ) -> NDArray[np.floating]:
     """Generate parameter bounds for optimization by parametrization mode.
@@ -110,6 +100,7 @@ def generate_bounds(
         parametrization: Parametrization mode ('parametric', 'pca', or 'nurbs').
         latent_dim: Latent dimension used by the GAN for airfoil generation.
         noise_dim: Noise dimension used by the GAN for airfoil generation.
+        latent_bounds: Bounds used by the GAN for each latent dimension.
         **parametrization_kwargs: Parametrization-specific keyword arguments.
 
     Parametrization-specific kwargs:
@@ -124,8 +115,9 @@ def generate_bounds(
             n_pca_components (int): Number of PCA parameters for chord and twist.
         
         For 'nurbs':
-            n_nurbs_control_points (int): Number of NURBS control points for chord and twist.
-            twist_nurbs_bounds (tuple): Bounds for twist control points (default: (0, 60)).
+            n_nurbs_control_points (int): Number of NURBS control points for chord and twist
+                (default: 5).
+            twist_nurbs_bounds (tuple): Bounds for twist control points (default: (10, 60)).
             chord_nurbs_bounds (tuple): Bounds for chord control points (default: (1e-3, 3e-2)).
 
         For GAN noise (all modes):
@@ -137,25 +129,34 @@ def generate_bounds(
         For pca mode: (2 * latent_dim + 2 * noise_dim + 2 * n_pca_components, 2).
         For nurbs mode: (2 * latent_dim + 2 * noise_dim + 2 * n_nurbs_control_points, 2).
     """
+    normalized_parametrization = parametrization.strip().lower()
+    latent_bounds_array = np.asarray(latent_bounds, dtype=float)
+    if latent_bounds_array.shape != (2,):
+        raise ValueError("latent_bounds must contain exactly two values.")
+    if not np.all(np.isfinite(latent_bounds_array)):
+        raise ValueError("latent_bounds must contain only finite values.")
+    if latent_bounds_array[0] > latent_bounds_array[1]:
+        raise ValueError("latent_bounds lower value must not exceed its upper value.")
+
     n_gan_params = 2 * latent_dim + 2 * noise_dim
     z_bounds = parametrization_kwargs.get('z_bounds', (-1.5, 1.5))
 
     def _set_gan_bounds(bounds_array: NDArray[np.floating]) -> None:
         offset = 0
-        bounds_array[offset:offset + latent_dim] = (0, 1)
+        bounds_array[offset:offset + latent_dim] = latent_bounds_array
         offset += latent_dim
 
         if noise_dim > 0:
             bounds_array[offset:offset + noise_dim] = z_bounds
             offset += noise_dim
 
-        bounds_array[offset:offset + latent_dim] = (0, 1)
+        bounds_array[offset:offset + latent_dim] = latent_bounds_array
         offset += latent_dim
 
         if noise_dim > 0:
             bounds_array[offset:offset + noise_dim] = z_bounds
     
-    if parametrization == 'parametric':
+    if normalized_parametrization == 'parametric':
         # GAN parameters + 7 geometric parameters
         twist_root_bounds = parametrization_kwargs.get('twist_root_bounds', (20, 60))
         twist_tip_bounds = parametrization_kwargs.get('twist_tip_bounds', (1, 20))
@@ -179,7 +180,7 @@ def generate_bounds(
         
         return bounds
 
-    if parametrization == 'pca':
+    if normalized_parametrization == 'pca':
         # GAN parameters + PCA parameters (chord + twist)
         pca_path = parametrization_kwargs.get('pca_path')
         n_pca_components = parametrization_kwargs.get('n_pca_components', 3)
@@ -219,14 +220,20 @@ def generate_bounds(
         
         return bounds
 
-    if parametrization == 'nurbs':
+    if normalized_parametrization == 'nurbs':
         # GAN parameters + NURBS control points (chord + twist)
-        n_nurbs_control_points = parametrization_kwargs.get('n_nurbs_control_points', 5)
+        n_nurbs_control_points = parametrization_kwargs.get(
+            'n_nurbs_control_points',
+            DEFAULT_NURBS_CONTROL_POINTS,
+        )
+        if (
+            isinstance(n_nurbs_control_points, (bool, np.bool_))
+            or not isinstance(n_nurbs_control_points, (int, np.integer))
+            or n_nurbs_control_points <= 0
+        ):
+            raise ValueError("n_nurbs_control_points must be a positive integer.")
         twist_nurbs_bounds = parametrization_kwargs.get('twist_nurbs_bounds', (10, 60))
         chord_nurbs_bounds = parametrization_kwargs.get('chord_nurbs_bounds', (1e-3, 3e-2))
-        
-        if n_nurbs_control_points is None:
-            raise ValueError('n_nurbs_control_points must be provided for NURBS parametrization')
         
         n_params = n_gan_params + 2 * n_nurbs_control_points
         bounds = np.zeros((n_params, 2))

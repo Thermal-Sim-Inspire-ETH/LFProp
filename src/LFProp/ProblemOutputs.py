@@ -7,11 +7,15 @@ from typing import Any
 import numpy as np
 import torch
 from FastBEMT import BEMT, BPM, Environment, F1A, Propeller, Simulation
-from FastBEMT.Aeroacoustics import uniform_observer_grid
+from FastBEMT.Aeroacoustics import sum_spl_spectra, uniform_observer_grid
 from FastBEMT.Utils import BladeStressCalculator
 from PropGen.DictGenerator import generate_blade_dict
 
-from .Utils import combine_decibel_levels, generate_bounds, get_oaspl_contour_area
+from .Utils import (
+    DEFAULT_NURBS_CONTROL_POINTS,
+    generate_bounds,
+    get_oaspl_contour_area,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,7 +100,7 @@ class ProblemOutputs:
         self.size = size
         self.min_thrust = min_thrust
         self.material_strength = material_strength
-        self.parametrization = parametrization
+        self.parametrization = parametrization.strip().lower()
         self.parametrization_kwargs = dict(parametrization_kwargs or {})
         self.pca_path = pca_path
         self.n_pca_components = n_pca_components
@@ -112,12 +116,18 @@ class ProblemOutputs:
         if self.parametrization == 'pca':
             self.parametrization_kwargs['pca_path'] = self.pca_path
             self.parametrization_kwargs['n_pca_components'] = self.n_pca_components
+        elif self.parametrization == 'nurbs':
+            self.parametrization_kwargs.setdefault(
+                'n_nurbs_control_points',
+                DEFAULT_NURBS_CONTROL_POINTS,
+            )
         
         self.bounds = torch.tensor(
             generate_bounds(
                 parametrization=self.parametrization,
                 latent_dim=self.gan.latent_dim,
                 noise_dim=getattr(self.gan, 'noise_dim', 0),
+                latent_bounds=self.gan.bounds,
                 **self.parametrization_kwargs
             ).T,
             dtype=torch.float64,
@@ -222,12 +232,18 @@ class ProblemOutputs:
                     observer_batch_size=self.observer_batch_size,
                 )
 
-                total_oaspl = combine_decibel_levels(
-                    f1a.oaspl.detach().cpu().numpy(),
-                    bpm.oaspl.detach().cpu().numpy(),
-                ).reshape(
-                    self.n_observers_per_side,
-                    self.n_observers_per_side,
+                total_oaspl = (
+                    sum_spl_spectra(
+                        torch.stack((f1a.oaspl, bpm.oaspl)),
+                        component_dim=0,
+                    )
+                    .detach()
+                    .cpu()
+                    .numpy()
+                    .reshape(
+                        self.n_observers_per_side,
+                        self.n_observers_per_side,
+                    )
                 )
                 mirrored_oaspl = np.vstack([
                     total_oaspl[::-1, :],
