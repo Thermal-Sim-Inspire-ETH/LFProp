@@ -84,7 +84,7 @@ twist_exponent_bounds = [0.05, 7.66838106]
 twist_offset_bounds = [0.13449954, 2.0]
 # Each candidate first selects c/R. LFProp then solves for its tip radius and
 # scales chord by that radius so one-blade area equals the 10x7E target area.
-reference_blade_path = "../PropGen/Data/APC Dicts/10x7E.pkl"
+reference_blade_path = "Data/10x7E.pkl"
 # Sections are stacked on their geometric midchord by LFProp.
 
 # Alternative unconstrained-area NURBS parametrization:

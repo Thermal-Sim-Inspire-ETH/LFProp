@@ -6,11 +6,9 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "aerosandbox>=4.2.9",
-    "botorch>=0.16.1",
     "matplotlib>=3.10.8",
     "numpy>=2.4.2",
     "pandas>=2.3.3",
-    "propgen",
     "pymoo>=0.6.1.6",
     "scipy>=1.16.3",
     "shapely>=2.1.2",
@@ -21,29 +19,15 @@ dependencies = [
 examples = [
     "ipykernel>=7.3.0",
     "ipython>=9.9.0",
-    "ipywidgets>=8.1.8",
-    "kaleido>=1.2.0",
-    "plotly>=6.5.2",
     "scienceplots>=2.2.2",
 ]
 dev = [
-    "pytest>=9.0.2",
-    "pytest-timeout>=2.4.0",
     "ruff>=0.14.0",
 ]
 
 [project.scripts]
-lfprop-analyze = "FastBEMT.cli:main"
-lfprop-optimize = "LFProp.cli:main"
-
-[tool.uv.sources]
-propgen = { path = "../PropGen", editable = true }
-torch = { index = "pytorch-cu132" }
-
-[[tool.uv.index]]
-name = "pytorch-cu132"
-url = "https://download.pytorch.org/whl/cu132"
-explicit = true
+lfprop-analyze = "LFProp.Analyze.cli:main"
+lfprop-optimize = "LFProp.Optimize.cli:main"
 
 [build-system]
 requires = ["setuptools>=80", "wheel"]
@@ -51,11 +35,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["FastBEMT*", "LFProp*"]
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-timeout = 120
+include = ["LFProp*"]
 
 [tool.ruff]
 line-length = 88

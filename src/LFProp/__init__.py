@@ -1,5 +1,6 @@
-"""Low-fidelity propeller optimization utilities."""
+"""Unified propeller analysis and optimization package."""
 
-from .ProblemOutputs import ProblemOutputs
+from . import Analyze, Optimize
+from .propeller import Propeller
 
-__all__ = ["ProblemOutputs"]
+__all__ = ["Analyze", "Optimize", "Propeller"]

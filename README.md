@@ -1,144 +1,182 @@
 # LFProp
 
-LFProp is a unified propeller analysis and optimization project. The repository
-contains the FastBEMT aerodynamic, aeroacoustic, and structural analysis engine
-alongside LFProp's PropGen-based multi-objective optimization workflow. A single
-environment therefore supports both evaluating an existing propeller and
-searching for new designs.
+LFProp is a single Python package for propeller analysis and design optimization.
+A propeller is represented by one `Propeller` object; analysis models live in
+`LFProp.Analyze`, and geometry generation and optimization live in
+`LFProp.Optimize`.
 
-The historical import names remain available:
+The repository includes:
 
-- `FastBEMT` contains propeller loading, BEMT, noise, and stress models.
-- `LFProp` contains design parametrizations and optimization orchestration.
+- blade-element momentum theory (BEMT) at one or many operating points;
+- Farassat 1A tonal noise and BPM, TNO, and Roger–Moreau broadband noise;
+- centrifugal and bending-stress evaluation;
+- checkpoint-compatible learned-airfoil generation;
+- parametric, PCA, NURBS, area-spline, and APC Bézier planforms;
+- NSGA-II and SMS-EMOA multi-objective optimization; and
+- a compact APC 10x7E reference geometry in `Data/10x7E.pkl`.
 
-## Capabilities
+No FastBEMT, PropGen, or other sibling checkout is required.
 
-- Blade Element Momentum Theory over one or many RPM/freestream combinations
-- Farassat 1A tonal noise
-- BPM, TNO, and Roger--Moreau broadband-noise models
-- Centrifugal and bending-stress evaluation
-- PropGen airfoil and planform parametrization
-- NSGA-II and SMS-EMOA multi-objective optimization
-- Inner RPM search for the lowest speed that satisfies a thrust target
-- Headless optimization-progress plots and persisted run data
+## Install with uv
 
-## Setup
-
-Python 3.12 or newer and [uv](https://docs.astral.sh/uv/) are required. PropGen
-remains the geometry/GAN backend used by the optimizer, so its checkout must be
-a sibling of LFProp. FastBEMT no longer needs a separate checkout.
-
-```text
-workspace/
-|-- LFProp/
-`-- PropGen/
-```
-
-Create the complete development environment with:
+LFProp requires Python 3.12 or newer. Install
+[uv](https://docs.astral.sh/uv/), clone this repository, and create the exact
+locked environment:
 
 ```powershell
-uv sync --extra dev --extra examples
+git clone <repository-url> LFProp
+cd LFProp
+uv sync --frozen
 ```
 
-The PyTorch source is configured for CUDA 13.2. Change the `pytorch-cu132`
-index in `pyproject.toml` if another PyTorch build is required.
+For the notebooks and development tools:
+
+```powershell
+uv sync --frozen --extra examples --extra dev
+```
+
+The committed `uv.lock` makes the environment reproducible across machines.
+PyTorch comes from its standard package index, so the base setup is not tied to
+a particular CUDA release. Set a simulation device to `"cpu"`, `"cuda"`, or
+use `"auto"` in the optimization configuration.
 
 ## Analyze a propeller
 
-Run the bundled APC 10x7E reference geometry from the command line:
-
-```powershell
-uv run lfprop-analyze Data/10x7E.pkl --rpm 7000 --v-inf 0
-```
-
-Pass multiple values to evaluate their Cartesian product. Add
-`--output-directory Results` to write integrated and section-level CSV files.
-
-The equivalent Python API is:
+The shortest analysis workflow is:
 
 ```python
-from FastBEMT import (
-    BEMT,
-    Environment,
-    Propeller,
-    Simulation,
-    load_propeller_geometry,
-)
+from LFProp import Analyze, Propeller
 
-geometry = load_propeller_geometry("Data/10x7E.pkl")
-propeller = Propeller(
-    geometry,
-    Environment(),
-    Simulation(
-        revolutions=1,
-        timesteps_per_revolution=100,
-        device="cpu",
-    ),
-)
-bemt = BEMT(propeller, rpm=7000, v_inf=0.0)
+propeller = Propeller.from_file("Data/10x7E.pkl")
+bemt = Analyze.BEMT(propeller, rpm=7000.0, v_inf=0.0)
 
 print(bemt.performance_for())
 print(bemt.solution_for())
 ```
 
-`Propeller` accepts the current PropGen geometry mapping. It requires
-`airfoils`, `r`, `chord`, `twist`, `sweep`, `rake`, `hub_radius`, `tip_radius`,
-and `n_blades`. The bundled `Data/10x7E.pkl` is a compact reference file for
-this contract.
+Pass custom conditions when constructing the propeller:
 
-The analysis notebooks under `examples/analysis` demonstrate performance maps,
-aeroacoustics, stress, Roger--Moreau noise, VPM loading comparisons, and section
-export. The higher-cost reference comparisons live under `validation`.
+```python
+from LFProp import Analyze, Propeller
+
+propeller = Propeller.from_file(
+    "Data/10x7E.pkl",
+    environment=Analyze.Environment(rho=1.225, a_inf=343.0),
+    simulation=Analyze.Simulation(
+        revolutions=1,
+        timesteps_per_revolution=360,
+        device="cpu",
+    ),
+)
+```
+
+The same object can be passed to all analysis models:
+
+```python
+bemt = Analyze.BEMT(propeller, rpm=7000.0, v_inf=0.0)
+stress = Analyze.BladeStressCalculator(propeller)
+bpm = Analyze.BPM(propeller, bemt)
+f1a = Analyze.F1A(propeller, bemt)
+```
+
+Available public models and helpers include `BEMT`, `BPM`, `F1A`, `TNO`,
+`RogerMoreau`, `BladeStressCalculator`, `Kinematics`, `Plotter`, and the
+observer-array functions exposed by `LFProp.Analyze`.
+
+The command-line equivalent is:
+
+```powershell
+uv run lfprop-analyze Data/10x7E.pkl --rpm 7000 --v-inf 0
+```
+
+Add `--output-directory Results` to write integrated and section-level CSV
+files. Multiple RPM and freestream values evaluate their Cartesian product.
 
 ## Optimize a propeller
 
-Edit `optimization_config.toml`, provide the configured GAN checkpoint, and run:
+Optimization is configured with TOML. The checked-in
+`optimization_config.toml` documents the available parametrizations, bounds,
+constraints, algorithms, observers, and output settings.
+
+The learned airfoil generator needs a compatible checkpoint. Large `*.pth`
+files are intentionally not tracked; place the checkpoint at the path specified
+by `[gan].checkpoint` (the default is `checkpoint_50000.pth` in the
+repository root).
+
+Run an optimization with:
 
 ```powershell
 uv run lfprop-optimize optimization_config.toml
 ```
 
-`run_optimization.py` is retained as a backward-compatible wrapper. Relative
-paths in the TOML file are resolved from the configuration file's directory.
+or from Python:
 
-Each candidate is generated by PropGen and evaluated by the in-repository
-FastBEMT engine. The optimizer maximizes figure of merit and minimizes acoustic
-intensity contributed by the downward hemisphere, subject to thrust and
-material-strength constraints. If `rpm_bounds` is configured, an inner BEMT
-binary search selects the lowest RPM that reaches `min_thrust` before noise and
-stress are evaluated.
+```python
+from LFProp import Optimize
 
-The checked-in `apc_bezier` parametrization optimizes a positive,
-single-peaked nondimensional chord curve and a decreasing twist law. It derives
-the physical radius needed to preserve the APC 10x7E one-blade planform area.
-The alternative `area_spline` mode preserves the same reference area by
-rescaling a smooth chord spline. See the comments in
-`optimization_config.toml` for all available bounds and runtime controls.
+problem = Optimize.build_problem_from_config("optimization_config.toml")
+results = Optimize.run_optimization_from_config("optimization_config.toml")
+```
 
-Optimization notebooks are grouped under `examples/optimization`. Generated
-datasets, figures, model checkpoints, caches, and exported section files are
-not tracked.
+Each candidate is generated locally, converted to a `Propeller`, and evaluated
+by the same analysis models used in the standalone workflow. The default
+problem maximizes figure of merit and minimizes downward-hemisphere acoustic
+intensity subject to thrust and material-strength constraints. When RPM bounds
+are configured, LFProp finds the lowest thrust-feasible RPM before evaluating
+noise and stress.
+
+## Geometry contract
+
+`Propeller` accepts a mapping containing:
+
+- `airfoils`: `(n_sections, n_points, 2)` normalized section coordinates;
+- `r`, `chord`, `twist`, `sweep`, and `rake` section arrays; and
+- `hub_radius`, `tip_radius`, and `n_blades`.
+
+Use `Propeller.from_file(path)` for a pickled mapping. Geometry validation and
+normalization are centralized in `LFProp.geometry`, so analysis and
+optimization use one representation.
 
 ## Repository layout
 
 ```text
-Data/                       compact reference geometry
-examples/analysis/          analysis notebooks and scripts
-examples/optimization/      sampling and post-processing notebooks
-src/FastBEMT/               analysis engine
-src/LFProp/                 optimization engine
-tests/                      automated unit and integration tests
-validation/                 higher-cost validation notebooks
-optimization_config.toml    reproducible optimizer configuration
+Data/                         compact reference geometry
+examples/
+  analysis/                   BEMT, acoustics, stress, and export workflows
+  optimization/               sampling and result post-processing
+src/LFProp/
+  propeller.py                shared Propeller object
+  geometry.py                 geometry loading and normalization
+  Analyze/                    aerodynamic, acoustic, and structural models
+  Optimize/                   generation, objectives, algorithms, and export
+validation/                   higher-cost reference comparisons
+optimization_config.toml      complete optimizer configuration
+pyproject.toml                package and dependency definition
+uv.lock                       cross-machine dependency lock
 ```
 
-## Development
+Shared concerns are implemented once: geometry lives at package level,
+observers and acoustic metrics live under `Analyze`, and optimization bounds
+and generation live under `Optimize`. There are no generic `Utils` modules.
+
+## Examples and validation
+
+Start Jupyter from the repository root so relative data paths resolve:
 
 ```powershell
-uv run pytest
-uv run ruff check src tests examples
-uv run ruff format --check src tests examples
+uv run --extra examples jupyter lab
 ```
 
-The test suite includes the imported FastBEMT solver/acoustics coverage and an
-end-to-end analysis of the bundled reference propeller.
+The `examples/analysis` notebooks cover BEMT, efficiency maps, acoustics,
+stress, and VPM loading comparisons. `examples/optimization` contains random
+design sampling and result post-processing. `validation` retains the
+higher-cost reference comparisons.
+
+For a quick source and packaging check:
+
+```powershell
+uv run --extra dev ruff check src examples validation
+uv run --extra dev ruff format --check src examples validation
+uv build
+```
+

@@ -1,11 +1,18 @@
 # Examples
 
-Run notebooks with the repository root as the working directory so generated
-`Data`, `Datasets`, and `Figures` paths remain consistent.
+Run notebooks from the repository root so the checked-in `Data` paths and
+generated `Datasets` and `Figures` paths resolve consistently.
 
-- `analysis/` covers BEMT, efficiency maps, acoustics, stress, section export,
-  and VPM loading comparisons.
-- `optimization/` covers random-design sampling, correlation analysis, and
-  optimization-result post-processing.
+- `analysis/` demonstrates the `LFProp.Propeller` and `LFProp.Analyze`
+  workflow for BEMT, efficiency maps, acoustics, stress, section export, and VPM
+  loading comparisons.
+- `optimization/` demonstrates `LFProp.Optimize` design sampling and result
+  post-processing.
 
-Install notebook and plotting dependencies with `uv sync --extra examples`.
+Install and launch the notebook environment with:
+
+```powershell
+uv sync --frozen --extra examples
+uv run --extra examples jupyter lab
+```
+

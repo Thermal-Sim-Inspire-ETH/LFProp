@@ -31,19 +31,17 @@ import numpy as np
 import scienceplots  # noqa: F401 - registers the SciencePlots styles
 import torch
 
-from FastBEMT import (
+from LFProp import Propeller
+from LFProp.Analyze import (
     F1A,
     Environment,
     Plotter,
-    Propeller,
     Simulation,
-    load_propeller_geometry,
-)
-from FastBEMT.Aeroacoustics import uniform_observer_grid
-from FastBEMT.Aeroacoustics.Utils import (
     spl_spectrum_to_overall_level,
     time_domain_to_spl_spectrum,
+    uniform_observer_grid,
 )
+from LFProp.geometry import load_propeller_geometry
 
 plt.style.use(["science", "no-latex"])
 warnings.filterwarnings(

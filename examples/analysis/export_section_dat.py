@@ -7,13 +7,8 @@ from pathlib import Path
 
 import numpy as np
 
-from FastBEMT import (
-    BEMT,
-    Environment,
-    Propeller,
-    Simulation,
-    load_propeller_geometry,
-)
+from LFProp import Propeller
+from LFProp.Analyze import BEMT, Environment, Simulation
 
 
 def export_sections(
@@ -24,9 +19,8 @@ def export_sections(
     v_inf: float,
 ) -> int:
     """Write one ``sectionXX.dat`` file per active aerodynamic section."""
-    geometry = load_propeller_geometry(geometry_path)
-    propeller = Propeller(
-        geometry,
+    propeller = Propeller.from_file(
+        geometry_path,
         Environment(),
         Simulation(revolutions=1, timesteps_per_revolution=1, device="cpu"),
     )
