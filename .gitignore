@@ -1,19 +1,30 @@
-# Python-generated files
+# Python caches
 __pycache__/
 *.py[oc]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.uv-cache/
+
+# Build outputs
 build/
 dist/
 wheels/
 *.egg-info
 
 # Virtual environments
-.vscode
+.venv/
 .LFProp
-.github
 
-Datasets
-Figures
+# Editors
+.vscode/
+
+# Generated analyses and model payloads
+Datasets/
+Figures/
+Results/
 *.pth
 
+# Local research utilities retained outside the maintained package
 analyze_apc_planforms.py
 plot_achievable_distributions.py
