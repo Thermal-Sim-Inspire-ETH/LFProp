@@ -71,6 +71,29 @@ class PymooProblemAdapter(Problem):
         self.evaluation_count = 0
 
 
+def build_problem_from_config(config_path: str | Path) -> ProblemOutputs:
+    """Build a reconstruction-compatible problem from an optimization TOML."""
+    config_path = Path(config_path).resolve()
+    config = _load_config(config_path)
+    config_dir = config_path.parent
+    simulation_config = _section(config, "simulation")
+    device = _configured_device(simulation_config.get("device", "auto"))
+    gan = _build_gan(_section(config, "gan"), config_dir)
+    environment = Environment(**dict(_section(config, "environment")))
+    simulation = _build_simulation(simulation_config, device)
+    return _build_problem(
+        _section(config, "problem"),
+        airfoil_config=_section(config, "airfoils"),
+        geometry_config=_section(config, "geometry"),
+        turbulence_config=_optional_section(config, "turbulence"),
+        observer_batch_size=simulation_config.get("observer_batch_size"),
+        environment=environment,
+        simulation=simulation,
+        gan=gan,
+        config_dir=config_dir,
+    )
+
+
 class RuntimeCallback:
     """Collect per-generation points and hypervolume during optimization."""
 
@@ -197,6 +220,8 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
     simulation = _build_simulation(simulation_config, device)
     problem = _build_problem(
         _section(config, "problem"),
+        airfoil_config=_section(config, "airfoils"),
+        geometry_config=_section(config, "geometry"),
         turbulence_config=_optional_section(config, "turbulence"),
         observer_batch_size=simulation_config.get("observer_batch_size"),
         environment=environment,
@@ -223,10 +248,41 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
     output_dir.mkdir(parents=True, exist_ok=True)
     filename_prefix = str(options.get("filename_prefix", "run"))
     print(f"Optimization output: {output_dir}")
+    print(f"Problem dimensionality: {problem.dim}", flush=True)
+    if problem.rpm_bounds is not None:
+        print(
+            "Inner RPM search: "
+            f"{problem.rpm_bounds[0]:.0f} to {problem.rpm_bounds[1]:.0f} RPM, "
+            f"tolerance {problem.rpm_search_tolerance:g} RPM"
+        )
+    print(
+        "Material: "
+        f"density {problem.material_density:.1f} kg/m^3, "
+        f"allowable stress {problem.material_strength:.1f} MPa"
+    )
+    if problem.reference_planform_area is not None:
+        print(
+            "Nominal-span reference planform area: "
+            f"{problem.reference_planform_area:.10f} m^2 per blade"
+        )
+        if problem.parametrization == "apc_bezier":
+            print(
+                "Tip radius: derived from candidate c/R to preserve the "
+                "reference planform area"
+            )
+            print(
+                "Hub radius: scaled with candidate tip radius at fixed "
+                f"r_hub/R = {problem.hub_to_tip_ratio:.6f}"
+            )
+        print(
+            "Reference twist envelope: "
+            f"{problem.reference_twist_bounds[0]:.4f} to "
+            f"{problem.reference_twist_bounds[1]:.4f} deg"
+        )
 
     live_plotter = _build_live_plotter(
         _optional_section(config, "plotting"),
-        problem,
+        output_dir,
     )
     results: list[dict[str, Any]] = []
     try:
@@ -253,6 +309,47 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
                 "G": _to_numpy(getattr(res, "G", None)),
                 "hv_history": callback.hv_history,
                 "points_history": callback.points_history,
+                "design_space": {
+                    "shape_dim": problem.shape_dim,
+                    "dim": problem.dim,
+                    "rpm_index": problem.rpm_index,
+                    "r_tip_index": problem.r_tip_index,
+                    "radius_mode": (
+                        "derived_from_c_over_R_and_planform_area"
+                        if problem.parametrization == "apc_bezier"
+                        else (
+                            "optimized"
+                            if problem.r_tip_bounds is not None
+                            else "fixed"
+                        )
+                    ),
+                    "rpm_bounds": problem.rpm_bounds,
+                    "rpm_search_tolerance": problem.rpm_search_tolerance,
+                    "rpm_search_max_iterations": (
+                        problem.rpm_search_max_iterations
+                    ),
+                    "r_tip_bounds": problem.r_tip_bounds,
+                    "hub_to_tip_ratio": problem.hub_to_tip_ratio,
+                    "hub_radius_mode": (
+                        "proportional_to_tip_radius"
+                        if problem.parametrization == "apc_bezier"
+                        else "fixed"
+                    ),
+                    "material_density": problem.material_density,
+                    "material_strength": problem.material_strength,
+                    "n_downward_hemisphere_observers": (
+                        problem.n_downward_hemisphere_observers
+                    ),
+                    "sphere_radius": problem.sphere_radius,
+                    "n_observers_per_side": problem.n_observers_per_side,
+                    "acoustic_area_size": problem.size,
+                    "contour_level": problem.contour_level,
+                    "downwards_surface_weight": (
+                        problem.downwards_surface_weight
+                    ),
+                    "reference_planform_area": problem.reference_planform_area,
+                    "reference_twist_bounds": problem.reference_twist_bounds,
+                },
             }
             results.append(run_result)
 
@@ -294,6 +391,8 @@ def _build_simulation(config: Mapping[str, Any], device: str) -> Simulation:
 def _build_problem(
     config: Mapping[str, Any],
     *,
+    airfoil_config: Mapping[str, Any],
+    geometry_config: Mapping[str, Any],
     turbulence_config: Mapping[str, Any],
     observer_batch_size: Any,
     environment: Environment,
@@ -302,11 +401,31 @@ def _build_problem(
     config_dir: Path,
 ) -> ProblemOutputs:
     problem_config = dict(config)
+    problem_config.update(geometry_config)
     problem_config.update(turbulence_config)
+    airfoil_settings = dict(airfoil_config)
+    problem_config["n_airfoils"] = _required(
+        airfoil_settings, "n_airfoils"
+    )
+    problem_config["airfoil_interpolation"] = _required(
+        airfoil_settings, "interpolation"
+    )
+    unknown_airfoil_options = set(airfoil_settings) - {
+        "n_airfoils", "interpolation"
+    }
+    if unknown_airfoil_options:
+        unknown = ", ".join(sorted(unknown_airfoil_options))
+        raise ValueError(f"Unknown [airfoils] config option(s): {unknown}")
     if observer_batch_size is not None:
         problem_config["observer_batch_size"] = observer_batch_size
 
     parametrization_kwargs = dict(problem_config.get("parametrization_kwargs", {}))
+    reference_blade_path = parametrization_kwargs.get("reference_blade_path")
+    if reference_blade_path:
+        parametrization_kwargs["reference_blade_path"] = _resolve_path(
+            reference_blade_path,
+            config_dir,
+        )
     problem_config["parametrization_kwargs"] = parametrization_kwargs
 
     pca_path = problem_config.get("pca_path")
@@ -354,46 +473,37 @@ def _build_algorithm(config: Mapping[str, Any]) -> Any:
 
 def _build_live_plotter(
     config: Mapping[str, Any],
-    problem: ProblemOutputs,
+    output_dir: Path,
 ) -> Any | None:
     settings = dict(config)
     enabled = settings.pop("enabled", False)
     if not isinstance(enabled, bool):
         raise ValueError("[plotting].enabled must be true or false.")
 
-    pause = float(settings.pop("pause", 0.001))
     airfoil_points = int(settings.pop("airfoil_points", 100))
+    filename = str(settings.pop("filename", "optimization_progress.png"))
     if settings:
         unknown = ", ".join(sorted(settings))
         raise ValueError(f"Unknown plotting config option(s): {unknown}")
     if not enabled:
         return None
-    if pause < 0.0:
-        raise ValueError("[plotting].pause must be non-negative.")
     if airfoil_points < 8:
         raise ValueError("[plotting].airfoil_points must be at least 8.")
+    if not filename or Path(filename).name != filename:
+        raise ValueError("[plotting].filename must be a plain filename.")
 
     try:
         from .LivePlotting import LiveOptimizationPlotter
 
         plotter = LiveOptimizationPlotter(
-            contour_level=problem.contour_level,
-            pause=pause,
+            output_path=output_dir / filename,
             airfoil_points=airfoil_points,
         )
     except Exception as exc:
         print(f"Live plotting could not be initialized: {exc}")
         return None
-    if plotter.is_interactive:
-        print(f"Live plotting backend: {plotter.backend}")
-        return plotter
-
-    print(
-        "Live plotting disabled because Matplotlib backend "
-        f"'{plotter.backend}' is non-interactive."
-    )
-    plotter.close()
-    return None
+    print(f"Optimization progress image: {plotter.output_path}")
+    return plotter
 
 
 def _seeds_for_runs(value: Any, n_runs: int) -> list[Any]:

@@ -7,8 +7,6 @@ import pickle
 import numpy as np
 import torch
 
-from PropGen.DictGenerator import generate_blade_dict
-
 
 class ProblemLike(Protocol):
     """Protocol for problem objects exposing blade geometry inputs."""
@@ -18,8 +16,15 @@ class ProblemLike(Protocol):
     r_tip: float
     parametrization: str
     parametrization_kwargs: dict[str, Any]
+    n_airfoils: int
+    airfoil_interpolation: str
     n_sections: int
     n_blades: int
+    dim: int
+
+    def generate_blade_dicts(self, x: Any) -> list[dict[str, Any]]:
+        """Reconstruct blade dictionaries from full optimization vectors."""
+        ...
 
 
 def export_blades_after_run(
@@ -34,7 +39,7 @@ def export_blades_after_run(
 
     Args:
         pkl_path: Path to the run pickle produced by the optimizer.
-        problem: Object exposing gan, r_hub, and r_tip attributes.
+        problem: Object that can reconstruct geometries from full design vectors.
         checkpoint: Optional checkpoint to persist alongside the blades.
 
     Returns:
@@ -54,6 +59,21 @@ def export_blades_after_run(
     if x_data is None:
         raise ValueError('Run pickle does not contain an "X" array.')
 
+    x_array = _as_numpy(x_data)
+    if x_array.ndim != 2:
+        raise ValueError(
+            f'Run pickle "X" must be two-dimensional; got shape {x_array.shape}.'
+        )
+    expected_parameter_count = int(problem.dim)
+    if x_array.shape[1] != expected_parameter_count:
+        raise ValueError(
+            'Run pickle parameter count does not match the reconstruction '
+            f'problem: X has {x_array.shape[1]} columns, but the problem expects '
+            f'{expected_parameter_count}. Check n_airfoils, GAN latent/noise '
+            'dimensions, parametrization, parametrization_kwargs, and whether '
+            'RPM/tip-radius bounds are enabled.'
+        )
+
     if checkpoint is None:
         checkpoint = run_data.get("checkpoint")
 
@@ -64,21 +84,7 @@ def export_blades_after_run(
     if checkpoint is not None:
         torch.save(checkpoint, output_dir / 'checkpoint.pth')
 
-    generated_blades = generate_blade_dict(
-        x=_as_numpy(x_data),
-        parametrization=problem.parametrization,
-        gan=problem.gan,
-        r_hub=problem.r_hub,
-        r_tip=problem.r_tip,
-        n_sections=problem.n_sections,
-        n_blades=problem.n_blades,
-        parametrization_kwargs=problem.parametrization_kwargs,
-    )
-    blade_dicts = (
-        generated_blades
-        if isinstance(generated_blades, list)
-        else [generated_blades]
-    )
+    blade_dicts = problem.generate_blade_dicts(x_array)
     for idx, blade_dict in enumerate(blade_dicts):
         blade_path = output_dir / f'Pareto{idx + 1}.pkl'
         with blade_path.open('wb') as handle:

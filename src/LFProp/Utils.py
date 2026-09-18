@@ -9,6 +9,79 @@ ArrayLike = Union[NDArray[np.floating], Sequence[float]]
 DEFAULT_NURBS_CONTROL_POINTS = 5
 
 
+def fibonacci_downward_hemisphere(
+    radius: float,
+    n_points: int,
+) -> NDArray[np.float64]:
+    """Return equal-weight points on the downward ``y < 0`` hemisphere.
+
+    The points are deterministic and centered at the origin.  Used with equal
+    weights, they approximate a surface integral with weight
+    ``2 * pi * radius**2 / n_points`` per observer.
+    """
+
+    radius = float(radius)
+    n_points = int(n_points)
+    if not np.isfinite(radius) or radius <= 0.0:
+        raise ValueError("sphere radius must be finite and positive.")
+    if n_points < 2:
+        raise ValueError("n_points must be at least 2.")
+
+    indices = np.arange(n_points, dtype=float)
+    downward_coordinate = -(indices + 0.5) / n_points
+    radial = np.sqrt(
+        np.maximum(0.0, 1.0 - downward_coordinate**2)
+    )
+    golden_angle = np.pi * (3.0 - np.sqrt(5.0))
+    azimuth = golden_angle * indices
+    return radius * np.column_stack(
+        (
+            radial * np.cos(azimuth),
+            downward_coordinate,
+            radial * np.sin(azimuth),
+        )
+    )
+
+
+def get_downward_hemisphere_acoustic_intensity(
+    mean_square_pressure: ArrayLike,
+    radius: float,
+    density: float,
+    speed_of_sound: float,
+) -> float:
+    r"""Evaluate the downward-hemisphere contribution to acoustic intensity.
+
+    ``mean_square_pressure`` must contain equal-area samples on the sphere,
+    such as the output from :func:`fibonacci_downward_hemisphere`.  The surface
+    integral covers only ``y < 0``, while the normalization retains the
+    requested full-sphere denominator ``4*pi*r^2*rho*c``.
+    """
+
+    pressure_squared = np.asarray(mean_square_pressure, dtype=float)
+    radius = float(radius)
+    density = float(density)
+    speed_of_sound = float(speed_of_sound)
+    if pressure_squared.ndim != 1 or pressure_squared.size == 0:
+        raise ValueError("mean_square_pressure must be a non-empty vector.")
+    if not np.all(np.isfinite(pressure_squared)) or np.any(
+        pressure_squared < 0.0
+    ):
+        raise ValueError("mean_square_pressure must be finite and non-negative.")
+    for name, value in (
+        ("radius", radius),
+        ("density", density),
+        ("speed_of_sound", speed_of_sound),
+    ):
+        if not np.isfinite(value) or value <= 0.0:
+            raise ValueError(f"{name} must be finite and positive.")
+
+    surface_element = 2.0 * np.pi * radius**2 / pressure_squared.size
+    surface_integral = float(np.sum(pressure_squared) * surface_element)
+    return surface_integral / (
+        4.0 * np.pi * radius**2 * density * speed_of_sound
+    )
+
+
 def get_oaspl_contour_area(
     oaspl_grid: ArrayLike,
     target_level: float,
@@ -82,24 +155,56 @@ def get_oaspl_contour_area(
     return weighted_area
 
 
+def get_weighted_mean_oaspl(
+    oaspl_grid: ArrayLike,
+    size: float,
+    weight_below: float,
+) -> float:
+    """Return the spatial mean OASPL, averaging acoustic energy over area."""
+
+    levels_db = np.asarray(oaspl_grid, dtype=float)
+    if levels_db.ndim != 2:
+        raise ValueError("oaspl_grid must be a two-dimensional array.")
+    if not np.all(np.isfinite(levels_db)):
+        raise ValueError("oaspl_grid must contain only finite values.")
+
+    ny, nx = levels_db.shape
+    x = np.linspace(-size, size, nx)
+    y = np.linspace(-size, size, ny)
+    weights = np.where(y < 0.0, weight_below, 1.0)[:, np.newaxis]
+    power_ratio = np.power(10.0, levels_db / 10.0)
+
+    weighted_power = np.trapezoid(
+        np.trapezoid(power_ratio * weights, x=x, axis=1),
+        x=y,
+    )
+    weighted_area = np.trapezoid(
+        np.trapezoid(np.broadcast_to(weights, levels_db.shape), x=x, axis=1),
+        x=y,
+    )
+    return float(10.0 * np.log10(weighted_power / weighted_area))
+
+
 def generate_bounds(
     parametrization: str,
     latent_dim: int,
     noise_dim: int = 0,
     *,
+    n_airfoils: int = 2,
     latent_bounds: ArrayLike = (0.0, 1.0),
     **parametrization_kwargs,
 ) -> NDArray[np.floating]:
     """Generate parameter bounds for optimization by parametrization mode.
 
-    The GAN dimensions are always at the beginning in this order:
-    [root_c(latent_dim), root_z(noise_dim), tip_c(latent_dim), tip_z(noise_dim)],
-    followed by parametrization-specific bounds.
+    The GAN dimensions are always first, grouped by spanwise anchor as
+    ``[c_0, z_0, ..., c_n, z_n]``, followed by geometry-specific bounds.
 
     Args:
-        parametrization: Parametrization mode ('parametric', 'pca', or 'nurbs').
+        parametrization: Parametrization mode (``parametric``, ``pca``,
+            ``nurbs``, ``area_spline``, or ``apc_bezier``).
         latent_dim: Latent dimension used by the GAN for airfoil generation.
         noise_dim: Noise dimension used by the GAN for airfoil generation.
+        n_airfoils: Number of independently parametrized GAN anchors.
         latent_bounds: Bounds used by the GAN for each latent dimension.
         **parametrization_kwargs: Parametrization-specific keyword arguments.
 
@@ -120,14 +225,26 @@ def generate_bounds(
             twist_nurbs_bounds (tuple): Bounds for twist control points (default: (10, 60)).
             chord_nurbs_bounds (tuple): Bounds for chord control points (default: (1e-3, 3e-2)).
 
+        For 'area_spline':
+            n_spline_control_points (int): Number of B-spline control points
+                for both chord and twist (default: 6). Chord uses one peak
+                selector plus one positive ratio per neighboring pair. Twist
+                uses normalized root/tip controls plus positive spanwise drops.
+                Both use one optimizer variable per control point.
+
+        For 'apc_bezier':
+            Eleven chord variables define a positive, single-peaked degree-9
+            Bezier curve for ``c/R``. Four twist variables define a decreasing
+            inverse-power law. Physical bounds are inferred from the local APC
+            corpus; the configured peak ``c/R`` upper bound may deliberately
+            extend beyond the catalogue population.
+
         For GAN noise (all modes):
             z_bounds (tuple): Bounds for noise dimensions (default: (-1.5, 1.5)).
 
     Returns:
         Array of shape (n_params, 2) with lower/upper bounds for each parameter.
-        For parametric mode: (2 * latent_dim + 2 * noise_dim + 7, 2).
-        For pca mode: (2 * latent_dim + 2 * noise_dim + 2 * n_pca_components, 2).
-        For nurbs mode: (2 * latent_dim + 2 * noise_dim + 2 * n_nurbs_control_points, 2).
+        All modes start with ``n_airfoils * (latent_dim + noise_dim)`` rows.
     """
     normalized_parametrization = parametrization.strip().lower()
     latent_bounds_array = np.asarray(latent_bounds, dtype=float)
@@ -138,50 +255,51 @@ def generate_bounds(
     if latent_bounds_array[0] > latent_bounds_array[1]:
         raise ValueError("latent_bounds lower value must not exceed its upper value.")
 
-    n_gan_params = 2 * latent_dim + 2 * noise_dim
+    if (
+        isinstance(n_airfoils, (bool, np.bool_))
+        or not isinstance(n_airfoils, (int, np.integer))
+        or n_airfoils < 1
+    ):
+        raise ValueError(
+            "n_airfoils must be an integer greater than or equal to 1."
+        )
+    n_airfoil_params = n_airfoils * (latent_dim + noise_dim)
     z_bounds = parametrization_kwargs.get('z_bounds', (-1.5, 1.5))
 
-    def _set_gan_bounds(bounds_array: NDArray[np.floating]) -> None:
+    def _set_airfoil_bounds(bounds_array: NDArray[np.floating]) -> None:
         offset = 0
-        bounds_array[offset:offset + latent_dim] = latent_bounds_array
-        offset += latent_dim
-
-        if noise_dim > 0:
-            bounds_array[offset:offset + noise_dim] = z_bounds
-            offset += noise_dim
-
-        bounds_array[offset:offset + latent_dim] = latent_bounds_array
-        offset += latent_dim
-
-        if noise_dim > 0:
-            bounds_array[offset:offset + noise_dim] = z_bounds
+        for _ in range(n_airfoils):
+            bounds_array[offset:offset + latent_dim] = latent_bounds_array
+            offset += latent_dim
+            if noise_dim > 0:
+                bounds_array[offset:offset + noise_dim] = z_bounds
+                offset += noise_dim
     
     if normalized_parametrization == 'parametric':
-        # GAN parameters + 7 geometric parameters
+        # Airfoil parameters + 7 geometric parameters
         twist_root_bounds = parametrization_kwargs.get('twist_root_bounds', (20, 60))
         twist_tip_bounds = parametrization_kwargs.get('twist_tip_bounds', (1, 20))
         chord_root_bounds = parametrization_kwargs.get('chord_root_bounds', (0.01, 0.03))
         chord_tip_bounds = parametrization_kwargs.get('chord_tip_bounds', (0.002, 0.01))
         
-        n_params = n_gan_params + 7
+        n_params = n_airfoil_params + 7
         bounds = np.zeros((n_params, 2))
         
-        # GAN latent/noise dimensions
-        _set_gan_bounds(bounds)
+        _set_airfoil_bounds(bounds)
         
         # Geometric parameters
-        bounds[n_gan_params + 0] = chord_root_bounds
-        bounds[n_gan_params + 1] = (1, 50)
-        bounds[n_gan_params + 2] = chord_tip_bounds
-        bounds[n_gan_params + 3] = (-0.005, 0.02)
-        bounds[n_gan_params + 4] = twist_root_bounds
-        bounds[n_gan_params + 5] = (0.1, 10)
-        bounds[n_gan_params + 6] = twist_tip_bounds
+        bounds[n_airfoil_params + 0] = chord_root_bounds
+        bounds[n_airfoil_params + 1] = (1, 50)
+        bounds[n_airfoil_params + 2] = chord_tip_bounds
+        bounds[n_airfoil_params + 3] = (-0.005, 0.02)
+        bounds[n_airfoil_params + 4] = twist_root_bounds
+        bounds[n_airfoil_params + 5] = (0.1, 10)
+        bounds[n_airfoil_params + 6] = twist_tip_bounds
         
         return bounds
 
     if normalized_parametrization == 'pca':
-        # GAN parameters + PCA parameters (chord + twist)
+        # Airfoil parameters + PCA parameters (chord + twist)
         pca_path = parametrization_kwargs.get('pca_path')
         n_pca_components = parametrization_kwargs.get('n_pca_components', 3)
         
@@ -192,28 +310,27 @@ def generate_bounds(
         chord_bounds_pca = pca_data['chord_bounds']  # shape (2, n_components)
         twist_bounds_pca = pca_data['twist_bounds']  # shape (2, n_components)
         
-        n_params = n_gan_params + 2 * n_pca_components
+        n_params = n_airfoil_params + 2 * n_pca_components
         bounds = np.zeros((n_params, 2))
         
-        # GAN latent/noise dimensions
-        _set_gan_bounds(bounds)
+        _set_airfoil_bounds(bounds)
         
         # PCA components for chord
         bounds[
-            n_gan_params:n_gan_params + n_pca_components, 0
+            n_airfoil_params:n_airfoil_params + n_pca_components, 0
         ] = chord_bounds_pca[0, :n_pca_components]
         bounds[
-            n_gan_params:n_gan_params + n_pca_components, 1
+            n_airfoil_params:n_airfoil_params + n_pca_components, 1
         ] = chord_bounds_pca[1, :n_pca_components]
         
         # PCA components for twist
         bounds[
-            n_gan_params + n_pca_components:n_gan_params
+            n_airfoil_params + n_pca_components:n_airfoil_params
             + 2 * n_pca_components,
             0,
         ] = twist_bounds_pca[0, :n_pca_components]
         bounds[
-            n_gan_params + n_pca_components:n_gan_params
+            n_airfoil_params + n_pca_components:n_airfoil_params
             + 2 * n_pca_components,
             1,
         ] = twist_bounds_pca[1, :n_pca_components]
@@ -221,7 +338,7 @@ def generate_bounds(
         return bounds
 
     if normalized_parametrization == 'nurbs':
-        # GAN parameters + NURBS control points (chord + twist)
+        # Airfoil parameters + NURBS control points (chord + twist)
         n_nurbs_control_points = parametrization_kwargs.get(
             'n_nurbs_control_points',
             DEFAULT_NURBS_CONTROL_POINTS,
@@ -235,26 +352,168 @@ def generate_bounds(
         twist_nurbs_bounds = parametrization_kwargs.get('twist_nurbs_bounds', (10, 60))
         chord_nurbs_bounds = parametrization_kwargs.get('chord_nurbs_bounds', (1e-3, 3e-2))
         
-        n_params = n_gan_params + 2 * n_nurbs_control_points
+        n_params = n_airfoil_params + 2 * n_nurbs_control_points
         bounds = np.zeros((n_params, 2))
         
-        # GAN latent/noise dimensions
-        _set_gan_bounds(bounds)
+        _set_airfoil_bounds(bounds)
         
         # Chord control points
         bounds[
-            n_gan_params:n_gan_params + n_nurbs_control_points
+            n_airfoil_params:n_airfoil_params + n_nurbs_control_points
         ] = chord_nurbs_bounds
         
         # Twist control points
         bounds[
-            n_gan_params + n_nurbs_control_points:n_gan_params
+            n_airfoil_params + n_nurbs_control_points:n_airfoil_params
             + 2 * n_nurbs_control_points
         ] = twist_nurbs_bounds
         
         return bounds
 
+    if normalized_parametrization == 'area_spline':
+        n_spline_control_points = parametrization_kwargs.get(
+            'n_spline_control_points',
+            6,
+        )
+        if (
+            isinstance(n_spline_control_points, (bool, np.bool_))
+            or not isinstance(n_spline_control_points, (int, np.integer))
+            or n_spline_control_points < 3
+        ):
+            raise ValueError(
+                "n_spline_control_points must be an integer of at least 3."
+            )
+
+        # Chord controls are positive and single-peaked; twist controls decrease
+        # monotonically. Their normalized variables do not impose physical
+        # pointwise bounds, and chord scale is fixed later by planform area.
+        n_params = n_airfoil_params + 2 * n_spline_control_points
+        bounds = np.zeros((n_params, 2))
+        _set_airfoil_bounds(bounds)
+        bounds[n_airfoil_params:] = (0.0, 1.0)
+        return bounds
+
+    if normalized_parametrization == 'apc_bezier':
+        n_bezier_control_points = parametrization_kwargs.get(
+            'n_bezier_control_points',
+            10,
+        )
+        if (
+            isinstance(n_bezier_control_points, (bool, np.bool_))
+            or not isinstance(n_bezier_control_points, (int, np.integer))
+            or n_bezier_control_points != 10
+        ):
+            raise ValueError(
+                "n_bezier_control_points must be 10 for the APC-inferred "
+                "degree-9 parametrization."
+            )
+
+        inferred_bounds = (
+            parametrization_kwargs.get(
+                'chord_peak_fraction_bounds',
+                (1.0 / 9.0, 5.0 / 9.0),
+            ),
+            parametrization_kwargs.get(
+                'chord_peak_over_radius_bounds',
+                (0.16370313, 1.25419788),
+            ),
+            parametrization_kwargs.get(
+                'chord_root_peak_ratio_bounds',
+                (0.51396218, 1.0),
+            ),
+            parametrization_kwargs.get(
+                'chord_tip_peak_ratio_bounds',
+                (0.07384148, 0.19442740),
+            ),
+        )
+        twist_bounds = (
+            parametrization_kwargs.get(
+                'twist_root_bounds',
+                (24.4765, 53.1006),
+            ),
+            parametrization_kwargs.get(
+                'twist_tip_bounds',
+                (5.6191, 19.1600),
+            ),
+            parametrization_kwargs.get(
+                'twist_exponent_bounds',
+                (0.05, 7.66838106),
+            ),
+            parametrization_kwargs.get(
+                'twist_offset_bounds',
+                (0.13449954, 2.0),
+            ),
+        )
+        named_bounds = (
+            ('chord_peak_fraction_bounds', inferred_bounds[0]),
+            ('chord_peak_over_radius_bounds', inferred_bounds[1]),
+            ('chord_root_peak_ratio_bounds', inferred_bounds[2]),
+            ('chord_tip_peak_ratio_bounds', inferred_bounds[3]),
+            ('twist_root_bounds', twist_bounds[0]),
+            ('twist_tip_bounds', twist_bounds[1]),
+            ('twist_exponent_bounds', twist_bounds[2]),
+            ('twist_offset_bounds', twist_bounds[3]),
+        )
+        validated = {}
+        for name, values in named_bounds:
+            pair = np.asarray(values, dtype=float)
+            if (
+                pair.shape != (2,)
+                or not np.all(np.isfinite(pair))
+                or pair[0] >= pair[1]
+            ):
+                raise ValueError(
+                    f"{name} must contain two finite, strictly increasing values."
+                )
+            validated[name] = pair
+        if validated['chord_peak_fraction_bounds'][0] < 1.0 / 9.0 or (
+            validated['chord_peak_fraction_bounds'][1] > 5.0 / 9.0
+        ):
+            raise ValueError(
+                "chord_peak_fraction_bounds must remain within [1/9, 5/9]."
+            )
+        for name in (
+            'chord_peak_over_radius_bounds',
+            'chord_root_peak_ratio_bounds',
+            'chord_tip_peak_ratio_bounds',
+        ):
+            if validated[name][0] <= 0.0:
+                raise ValueError(f"{name} must be positive.")
+        for name in (
+            'chord_root_peak_ratio_bounds',
+            'chord_tip_peak_ratio_bounds',
+        ):
+            if validated[name][1] > 1.0:
+                raise ValueError(f"{name} must lie within (0, 1].")
+        if validated['twist_tip_bounds'][1] >= validated['twist_root_bounds'][0]:
+            raise ValueError(
+                "twist_tip_bounds must remain strictly below twist_root_bounds."
+            )
+        if validated['twist_exponent_bounds'][0] <= 0.0:
+            raise ValueError("twist_exponent_bounds must be positive.")
+        if validated['twist_offset_bounds'][0] < 0.0:
+            raise ValueError("twist_offset_bounds must be nonnegative.")
+
+        n_chord_variables = n_bezier_control_points + 1
+        n_twist_variables = 4
+        n_params = n_airfoil_params + n_chord_variables + n_twist_variables
+        bounds = np.zeros((n_params, 2))
+        _set_airfoil_bounds(bounds)
+        offset = n_airfoil_params
+        bounds[offset] = validated['chord_peak_fraction_bounds']
+        bounds[offset + 1] = validated['chord_peak_over_radius_bounds']
+        bounds[offset + 2] = validated['chord_root_peak_ratio_bounds']
+        bounds[offset + 3] = validated['chord_tip_peak_ratio_bounds']
+        bounds[offset + 4:offset + n_chord_variables] = (0.0, 1.0)
+        offset += n_chord_variables
+        bounds[offset] = validated['twist_root_bounds']
+        bounds[offset + 1] = validated['twist_tip_bounds']
+        bounds[offset + 2] = validated['twist_exponent_bounds']
+        bounds[offset + 3] = validated['twist_offset_bounds']
+        return bounds
+
     raise ValueError(
         f'Unknown parametrization mode: {parametrization}. '
-        'Must be "parametric", "pca", or "nurbs".'
+        'Must be "parametric", "pca", "nurbs", "area_spline", or '
+        '"apc_bezier".'
     )

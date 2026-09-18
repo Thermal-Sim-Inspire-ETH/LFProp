@@ -2,8 +2,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
+import matplotlib
+
+matplotlib.use("Agg", force=True)
 import matplotlib.pyplot as plt
 import numpy as np
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
@@ -13,15 +17,48 @@ from PropGen.Utils.HubGeometry import HUB_GEOMETRY_TYPES
 from .ProblemOutputs import CandidateEvaluation
 
 
-_NON_INTERACTIVE_BACKENDS = {
-    "agg",
-    "cairo",
-    "pdf",
-    "pgf",
-    "ps",
-    "svg",
-    "template",
-}
+_OBJECTIVE_INTENSITY_MAX = 1.0e-4
+_OBJECTIVE_INTENSITY_MIN_SPAN = 1.0e-6
+_OBJECTIVE_AXIS_HEADROOM = 1.12
+
+
+def build_optimized_blade_section_mesh_numpy(
+    blade_dict: Mapping[str, Any],
+    *,
+    airfoil_points: int | None = None,
+    span_interpolation_factor: int = 1,
+    verbose: bool = False,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Build a display mesh restricted to the stored optimized stations.
+
+    PropGen adds construction sections from the axis to the first stored
+    station so exported solids can intersect a hub. Those sections are not
+    optimization variables and are intentionally removed from this mesh.
+    """
+    radii = np.asarray(blade_dict["r"], dtype=float)
+    if (
+        radii.ndim != 1
+        or radii.size < 2
+        or not np.all(np.isfinite(radii))
+        or np.any(np.diff(radii) <= 0.0)
+    ):
+        raise ValueError("blade_dict['r'] must be finite and increasing.")
+
+    mesh = build_blade_section_mesh_numpy(
+        dict(blade_dict),
+        airfoil_points=airfoil_points,
+        span_interpolation_factor=span_interpolation_factor,
+        verbose=verbose,
+    )
+    span_positions = np.mean(mesh[1], axis=0)
+    tolerance = max(1.0e-12, 1.0e-9 * abs(float(radii[-1])))
+    optimized = (
+        (span_positions >= float(radii[0]) - tolerance)
+        & (span_positions <= float(radii[-1]) + tolerance)
+    )
+    if np.count_nonzero(optimized) < 2:
+        raise ValueError("Optimized-span mesh contains fewer than two sections.")
+    return tuple(values[:, optimized] for values in mesh)
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,8 +66,10 @@ class _ObjectivePoint:
     """Lightweight history record that does not retain blade geometry."""
 
     figure_of_merit: float
-    contour_area: float
+    acoustic_intensity: float
     feasible: bool
+    violates_thrust: bool
+    violates_stress: bool
     error: str | None
     run_index: int | None
     generation: int | None
@@ -39,8 +78,10 @@ class _ObjectivePoint:
     def from_event(cls, event: CandidateEvaluation) -> _ObjectivePoint:
         return cls(
             figure_of_merit=event.figure_of_merit,
-            contour_area=event.contour_area,
+            acoustic_intensity=event.acoustic_intensity,
             feasible=event.feasible,
+            violates_thrust=event.violates_thrust,
+            violates_stress=event.violates_stress,
             error=event.error,
             run_index=event.run_index,
             generation=event.generation,
@@ -48,39 +89,34 @@ class _ObjectivePoint:
 
 
 class LiveOptimizationPlotter:
-    """Update objective-space and propeller-geometry views per evaluation."""
+    """Overwrite a headless optimization-progress image per evaluation."""
 
     def __init__(
         self,
         *,
-        contour_level: float,
-        pause: float = 0.001,
+        output_path: str | Path,
         airfoil_points: int = 100,
     ) -> None:
-        if pause < 0.0:
-            raise ValueError("plotting pause must be non-negative.")
         if airfoil_points < 8:
             raise ValueError("plotting airfoil_points must be at least 8.")
 
-        self.contour_level = float(contour_level)
-        self.pause = float(pause)
+        self.output_path = Path(output_path).resolve()
+        self.output_path.parent.mkdir(parents=True, exist_ok=True)
         self.airfoil_points = int(airfoil_points)
-        self.backend = str(plt.get_backend())
-        self.is_interactive = _is_interactive_backend(self.backend)
-        self._was_interactive = plt.isinteractive()
         self.events: list[_ObjectivePoint] = []
         self.run_index: int | None = None
         self._closed = False
 
-        self.figure = plt.figure(figsize=(12.0, 5.5), layout="constrained")
-        self.objective_axis = self.figure.add_subplot(1, 2, 1)
-        self.geometry_axis = self.figure.add_subplot(1, 2, 2, projection="3d")
-        self.figure.canvas.mpl_connect("close_event", self._on_close)
+        self.figure = plt.figure(figsize=(14.0, 8.0), layout="constrained")
+        grid = self.figure.add_gridspec(2, 2)
+        self.objective_axis = self.figure.add_subplot(grid[0, 0])
+        self.geometry_axis = self.figure.add_subplot(
+            grid[0, 1],
+            projection="3d",
+        )
+        self.chord_axis = self.figure.add_subplot(grid[1, 0])
+        self.twist_axis = self.figure.add_subplot(grid[1, 1])
         self.reset()
-
-        if self.is_interactive:
-            plt.ion()
-            plt.show(block=False)
 
     def reset(self, run_index: int | None = None) -> None:
         """Clear accumulated points before a new optimization run."""
@@ -90,6 +126,7 @@ class LiveOptimizationPlotter:
         self.events.clear()
         self._draw_objective_space(current=None)
         self._prepare_empty_geometry_axis()
+        self._prepare_empty_distribution_axes()
         self._refresh()
 
     def update(self, event: CandidateEvaluation) -> None:
@@ -108,18 +145,21 @@ class LiveOptimizationPlotter:
             self._draw_propeller(event)
         except Exception as exc:
             self._draw_geometry_error(event, exc)
+        try:
+            self._draw_spanwise_distributions(event)
+        except Exception as exc:
+            self._draw_distribution_error(exc)
         self._refresh()
 
     def close(self) -> None:
-        """Close the live figure and ignore subsequent updates."""
+        """Close the headless figure and ignore subsequent updates."""
         self._closed = True
         if plt.fignum_exists(self.figure.number):
             plt.close(self.figure)
-        self._restore_interactive_state()
 
     def finish(self) -> None:
-        """Restore Matplotlib state while leaving the final frame visible."""
-        self._restore_interactive_state()
+        """Close the figure after preserving the last written frame."""
+        self.close()
 
     def _draw_objective_space(
         self,
@@ -130,7 +170,21 @@ class LiveOptimizationPlotter:
 
         successful = [event for event in self.events if event.error is None]
         feasible = [event for event in successful if event.feasible]
-        infeasible = [event for event in successful if not event.feasible]
+        thrust_infeasible = [
+            event
+            for event in successful
+            if event.violates_thrust and not event.violates_stress
+        ]
+        stress_infeasible = [
+            event
+            for event in successful
+            if event.violates_stress and not event.violates_thrust
+        ]
+        both_infeasible = [
+            event
+            for event in successful
+            if event.violates_thrust and event.violates_stress
+        ]
         failed = [event for event in self.events if event.error is not None]
 
         self._scatter_events(
@@ -143,27 +197,43 @@ class LiveOptimizationPlotter:
         )
         self._scatter_events(
             axis,
-            infeasible,
+            thrust_infeasible,
             color="tab:orange",
-            marker="x",
-            label="Infeasible",
-            alpha=0.55,
+            marker="v",
+            label="Thrust violation",
+            alpha=0.65,
+        )
+        self._scatter_events(
+            axis,
+            stress_infeasible,
+            color="tab:purple",
+            marker="s",
+            label="Stress violation",
+            alpha=0.65,
+        )
+        self._scatter_events(
+            axis,
+            both_infeasible,
+            color="tab:red",
+            marker="X",
+            label="Thrust + stress violations",
+            alpha=0.7,
         )
         self._scatter_events(
             axis,
             failed,
-            color="tab:red",
-            marker="X",
-            label="Failed",
+            color="0.35",
+            marker="x",
+            label="Failed evaluation",
             alpha=0.75,
         )
 
         pareto = _pareto_front(feasible)
         if pareto:
-            pareto_area = [event.contour_area for event in pareto]
+            pareto_noise = [event.acoustic_intensity for event in pareto]
             pareto_fom = [event.figure_of_merit for event in pareto]
             axis.plot(
-                pareto_area,
+                pareto_noise,
                 pareto_fom,
                 color="tab:blue",
                 linewidth=1.4,
@@ -171,7 +241,7 @@ class LiveOptimizationPlotter:
                 zorder=3,
             )
             axis.scatter(
-                pareto_area,
+                pareto_noise,
                 pareto_fom,
                 s=34,
                 color="tab:blue",
@@ -183,16 +253,11 @@ class LiveOptimizationPlotter:
             )
 
         if current is not None:
-            color = (
-                "tab:red"
-                if current.error is not None
-                else "tab:green" if current.feasible else "tab:orange"
-            )
             axis.scatter(
-                [current.contour_area],
+                [current.acoustic_intensity],
                 [current.figure_of_merit],
                 s=155,
-                color=color,
+                color=_constraint_color(current),
                 marker="*" if current.error is None else "X",
                 edgecolors="black",
                 linewidths=0.9,
@@ -214,15 +279,31 @@ class LiveOptimizationPlotter:
             xytext=(0.98, 0.03),
             arrowprops={"arrowstyle": "->", "color": "black", "lw": 1.3},
         )
-        axis.set_xlabel(
-            f"Contour Area @ {self.contour_level:g} dB(A) [m$^2$]"
-        )
+        axis.set_xlabel(r"$I_{a,\mathrm{down}}$ [W/m$^2$]")
         axis.set_ylabel("FoM [-]")
         axis.set_title(_objective_title(current, self.run_index))
         axis.grid(True, linestyle=":", alpha=0.65)
         axis.spines[["top", "right"]].set_visible(False)
         axis.tick_params(top=False, right=False, which="both")
         axis.margins(x=0.12, y=0.12)
+        finite_intensities = [
+            event.acoustic_intensity
+            for event in successful
+            if np.isfinite(event.acoustic_intensity)
+            and event.acoustic_intensity >= 0.0
+        ]
+        if finite_intensities:
+            intensity_upper = min(
+                _OBJECTIVE_INTENSITY_MAX,
+                max(
+                    _OBJECTIVE_INTENSITY_MIN_SPAN,
+                    _OBJECTIVE_AXIS_HEADROOM * max(finite_intensities),
+                ),
+            )
+        else:
+            intensity_upper = _OBJECTIVE_INTENSITY_MAX
+        axis.set_xlim(0.0, intensity_upper)
+        axis.set_ylim(0.0, 1.0)
 
         handles, labels = axis.get_legend_handles_labels()
         if handles:
@@ -244,7 +325,7 @@ class LiveOptimizationPlotter:
         if not events:
             return
         axis.scatter(
-            [event.contour_area for event in events],
+            [event.acoustic_intensity for event in events],
             [event.figure_of_merit for event in events],
             s=28,
             linewidths=0.9,
@@ -261,55 +342,122 @@ class LiveOptimizationPlotter:
             title += f" - run {self.run_index}"
         axis.set_title(title)
 
+    def _prepare_empty_distribution_axes(self) -> None:
+        for axis, title, ylabel in (
+            (self.chord_axis, "Chord distribution", "Chord [mm]"),
+            (self.twist_axis, "Twist distribution", "Twist [deg]"),
+        ):
+            axis.clear()
+            axis.set_xlim(0.0, 1.0)
+            axis.set_xlabel("Radial position $r/R$ [-]")
+            axis.set_ylabel(ylabel)
+            axis.set_title(title)
+            axis.grid(True, linestyle=":", alpha=0.65)
+            axis.spines[["top", "right"]].set_visible(False)
+            axis.tick_params(top=False, right=False, which="both")
+
+    def _draw_spanwise_distributions(
+        self,
+        event: CandidateEvaluation,
+    ) -> None:
+        radii = np.asarray(event.geometry["r"], dtype=float)
+        chord = np.asarray(event.geometry["chord"], dtype=float)
+        twist = np.asarray(event.geometry["twist"], dtype=float)
+        if (
+            radii.ndim != 1
+            or radii.size < 2
+            or chord.shape != radii.shape
+            or twist.shape != radii.shape
+        ):
+            raise ValueError("r, chord, and twist must be matching 1D arrays.")
+        if not all(np.all(np.isfinite(values)) for values in (radii, chord, twist)):
+            raise ValueError("r, chord, and twist must contain finite values.")
+        if not np.isfinite(event.tip_radius) or event.tip_radius <= 0.0:
+            raise ValueError("tip radius must be finite and positive.")
+
+        radial_position = radii / event.tip_radius
+        color = _constraint_color(event)
+        distributions = (
+            (self.chord_axis, 1e3 * chord, "Chord distribution", "Chord [mm]"),
+            (self.twist_axis, twist, "Twist distribution", "Twist [deg]"),
+        )
+        for axis, values, title, ylabel in distributions:
+            axis.clear()
+            axis.plot(
+                radial_position,
+                values,
+                color=color,
+                linewidth=2.0,
+                marker="o",
+                markersize=2.8,
+                markeredgewidth=0.0,
+            )
+            axis.set_xlim(0.0, 1.0)
+            axis.set_xlabel("Radial position $r/R$ [-]")
+            axis.set_ylabel(ylabel)
+            axis.set_title(title)
+            axis.grid(True, linestyle=":", alpha=0.65)
+            axis.spines[["top", "right"]].set_visible(False)
+            axis.tick_params(top=False, right=False, which="both")
+            axis.margins(y=0.12)
+
+        self.chord_axis.set_ylim(bottom=0.0)
+
+    def _draw_distribution_error(self, error: Exception) -> None:
+        self._prepare_empty_distribution_axes()
+        message = f"Distribution unavailable\n{type(error).__name__}: {error}"
+        if len(message) > 180:
+            message = message[:177] + "..."
+        for axis in (self.chord_axis, self.twist_axis):
+            axis.text(
+                0.5,
+                0.5,
+                message,
+                transform=axis.transAxes,
+                ha="center",
+                va="center",
+                color="tab:red",
+                wrap=True,
+            )
+
     def _draw_propeller(self, event: CandidateEvaluation) -> None:
         axis = self.geometry_axis
         axis.clear()
 
-        x_mesh, y_mesh, z_mesh = build_blade_section_mesh_numpy(
+        x_mesh, y_mesh, z_mesh = build_optimized_blade_section_mesh_numpy(
             dict(event.geometry),
             airfoil_points=self.airfoil_points,
             span_interpolation_factor=1,
             verbose=False,
         )
 
-        n_blades = int(event.geometry["n_blades"])
-        colors = plt.colormaps["Blues"](
-            np.linspace(0.55, 0.85, max(n_blades, 2))
+        blade_color = plt.colormaps["Blues"](0.72)
+        radial_extent = max(
+            float(np.max(np.abs(x_mesh))),
+            float(np.max(np.abs(y_mesh))),
         )
-        radial_extent = 0.0
-        for blade_index in range(n_blades):
-            angle = 2.0 * np.pi * blade_index / n_blades
-            cos_angle = np.cos(angle)
-            sin_angle = np.sin(angle)
-            x_rotated = cos_angle * x_mesh - sin_angle * y_mesh
-            y_rotated = sin_angle * x_mesh + cos_angle * y_mesh
-            radial_extent = max(
-                radial_extent,
-                float(np.max(np.abs(x_rotated))),
-                float(np.max(np.abs(y_rotated))),
-            )
-            axis.plot_surface(
-                x_rotated,
-                y_rotated,
-                z_mesh,
-                color=colors[blade_index],
-                linewidth=0.0,
-                antialiased=True,
-                shade=True,
-                alpha=0.92,
-            )
-            self._draw_blade_cap(
-                x_rotated[:, 0],
-                y_rotated[:, 0],
-                z_mesh[:, 0],
-                colors[blade_index],
-            )
-            self._draw_blade_cap(
-                x_rotated[:, -1],
-                y_rotated[:, -1],
-                z_mesh[:, -1],
-                colors[blade_index],
-            )
+        axis.plot_surface(
+            x_mesh,
+            y_mesh,
+            z_mesh,
+            color=blade_color,
+            linewidth=0.0,
+            antialiased=True,
+            shade=True,
+            alpha=0.92,
+        )
+        self._draw_blade_cap(
+            x_mesh[:, 0],
+            y_mesh[:, 0],
+            z_mesh[:, 0],
+            blade_color,
+        )
+        self._draw_blade_cap(
+            x_mesh[:, -1],
+            y_mesh[:, -1],
+            z_mesh[:, -1],
+            blade_color,
+        )
 
         hub_radius, hub_half_height = _hub_dimensions(event.geometry)
         self._draw_hub(hub_radius, hub_half_height)
@@ -401,28 +549,7 @@ class LiveOptimizationPlotter:
             )
 
     def _refresh(self) -> None:
-        self.figure.canvas.draw_idle()
-        if self.is_interactive:
-            self.figure.canvas.flush_events()
-            if self.pause > 0.0:
-                plt.pause(self.pause)
-        else:
-            self.figure.canvas.draw()
-
-    def _on_close(self, _event: Any) -> None:
-        self._closed = True
-        self._restore_interactive_state()
-
-    def _restore_interactive_state(self) -> None:
-        if self.is_interactive and not self._was_interactive:
-            plt.ioff()
-
-
-def _is_interactive_backend(backend: str) -> bool:
-    normalized = backend.lower()
-    if "inline" in normalized:
-        return False
-    return normalized not in _NON_INTERACTIVE_BACKENDS
+        self.figure.savefig(self.output_path, dpi=150)
 
 
 def _pareto_front(
@@ -431,14 +558,15 @@ def _pareto_front(
     finite = [
         event
         for event in events
-        if np.isfinite(event.contour_area) and np.isfinite(event.figure_of_merit)
+        if np.isfinite(event.acoustic_intensity)
+        and np.isfinite(event.figure_of_merit)
     ]
     if not finite:
         return []
 
-    area = np.asarray([event.contour_area for event in finite])
+    noise = np.asarray([event.acoustic_intensity for event in finite])
     fom = np.asarray([event.figure_of_merit for event in finite])
-    order = np.lexsort((-fom, area))
+    order = np.lexsort((-fom, noise))
     front_indices: list[int] = []
     best_fom = -np.inf
     for index in order:
@@ -484,9 +612,35 @@ def _geometry_title(event: CandidateEvaluation) -> str:
     if event.error is not None:
         metrics = "failed evaluation"
     else:
-        status = "feasible" if event.feasible else "infeasible"
+        status = _constraint_status(event)
         metrics = (
             f"FoM {event.figure_of_merit:.4f} | "
-            f"area {event.contour_area:.4f} m$^2$ | {status}"
+            r"$I_{a,\mathrm{down}}$ "
+            f"{event.acoustic_intensity:.3e} W/m$^2$ | {status}\n"
+            f"{event.rpm:.0f} RPM | radius {event.tip_radius:.4f} m"
         )
     return f"Processed propeller - {', '.join(context)}\n{metrics}"
+
+
+def _constraint_status(event: CandidateEvaluation | _ObjectivePoint) -> str:
+    if event.error is not None:
+        return "failed evaluation"
+    if event.feasible:
+        return "feasible"
+    if event.violates_thrust and event.violates_stress:
+        return "thrust + stress violations"
+    if event.violates_thrust:
+        return "thrust violation"
+    if event.violates_stress:
+        return "stress violation"
+    return "infeasible"
+
+
+def _constraint_color(event: CandidateEvaluation | _ObjectivePoint) -> str:
+    status = _constraint_status(event)
+    return {
+        "feasible": "tab:blue",
+        "thrust violation": "tab:orange",
+        "stress violation": "tab:purple",
+        "thrust + stress violations": "tab:red",
+    }.get(status, "0.35")
