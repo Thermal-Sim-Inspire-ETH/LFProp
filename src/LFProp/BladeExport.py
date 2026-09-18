@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+import pickle
 from pathlib import Path
 from typing import Any, Protocol
-import pickle
 
 import numpy as np
 import torch
@@ -47,9 +47,9 @@ def export_blades_after_run(
     """
     pkl_path = Path(pkl_path)
     if not pkl_path.is_file():
-        raise FileNotFoundError(f'Run pickle not found: {pkl_path}')
+        raise FileNotFoundError(f"Run pickle not found: {pkl_path}")
 
-    with pkl_path.open('rb') as handle:
+    with pkl_path.open("rb") as handle:
         run_data = pickle.load(handle)
 
     if not isinstance(run_data, dict):
@@ -67,11 +67,11 @@ def export_blades_after_run(
     expected_parameter_count = int(problem.dim)
     if x_array.shape[1] != expected_parameter_count:
         raise ValueError(
-            'Run pickle parameter count does not match the reconstruction '
-            f'problem: X has {x_array.shape[1]} columns, but the problem expects '
-            f'{expected_parameter_count}. Check n_airfoils, GAN latent/noise '
-            'dimensions, parametrization, parametrization_kwargs, and whether '
-            'RPM/tip-radius bounds are enabled.'
+            "Run pickle parameter count does not match the reconstruction "
+            f"problem: X has {x_array.shape[1]} columns, but the problem expects "
+            f"{expected_parameter_count}. Check n_airfoils, GAN latent/noise "
+            "dimensions, parametrization, parametrization_kwargs, and whether "
+            "RPM/tip-radius bounds are enabled."
         )
 
     if checkpoint is None:
@@ -82,12 +82,12 @@ def export_blades_after_run(
     output_dir.mkdir(parents=True, exist_ok=True)
 
     if checkpoint is not None:
-        torch.save(checkpoint, output_dir / 'checkpoint.pth')
+        torch.save(checkpoint, output_dir / "checkpoint.pth")
 
     blade_dicts = problem.generate_blade_dicts(x_array)
     for idx, blade_dict in enumerate(blade_dicts):
-        blade_path = output_dir / f'Pareto{idx + 1}.pkl'
-        with blade_path.open('wb') as handle:
+        blade_path = output_dir / f"Pareto{idx + 1}.pkl"
+        with blade_path.open("wb") as handle:
             pickle.dump(blade_dict, handle, protocol=pickle.HIGHEST_PROTOCOL)
     print(output_dir)
     return output_dir

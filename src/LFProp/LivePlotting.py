@@ -16,7 +16,6 @@ from PropGen.Utils.HubGeometry import HUB_GEOMETRY_TYPES
 
 from .ProblemOutputs import CandidateEvaluation
 
-
 _OBJECTIVE_INTENSITY_MAX = 1.0e-4
 _OBJECTIVE_INTENSITY_MIN_SPAN = 1.0e-6
 _OBJECTIVE_AXIS_HEADROOM = 1.12
@@ -52,9 +51,8 @@ def build_optimized_blade_section_mesh_numpy(
     )
     span_positions = np.mean(mesh[1], axis=0)
     tolerance = max(1.0e-12, 1.0e-9 * abs(float(radii[-1])))
-    optimized = (
-        (span_positions >= float(radii[0]) - tolerance)
-        & (span_positions <= float(radii[-1]) + tolerance)
+    optimized = (span_positions >= float(radii[0]) - tolerance) & (
+        span_positions <= float(radii[-1]) + tolerance
     )
     if np.count_nonzero(optimized) < 2:
         raise ValueError("Optimized-span mesh contains fewer than two sections.")
@@ -289,8 +287,7 @@ class LiveOptimizationPlotter:
         finite_intensities = [
             event.acoustic_intensity
             for event in successful
-            if np.isfinite(event.acoustic_intensity)
-            and event.acoustic_intensity >= 0.0
+            if np.isfinite(event.acoustic_intensity) and event.acoustic_intensity >= 0.0
         ]
         if finite_intensities:
             intensity_upper = min(
@@ -558,8 +555,7 @@ def _pareto_front(
     finite = [
         event
         for event in events
-        if np.isfinite(event.acoustic_intensity)
-        and np.isfinite(event.figure_of_merit)
+        if np.isfinite(event.acoustic_intensity) and np.isfinite(event.figure_of_merit)
     ]
     if not finite:
         return []
@@ -577,9 +573,7 @@ def _pareto_front(
 
 
 def _hub_dimensions(geometry: Mapping[str, Any]) -> tuple[float, float]:
-    hub_geometry = HUB_GEOMETRY_TYPES.get(
-        str(geometry.get("hub_geometry_key", ""))
-    )
+    hub_geometry = HUB_GEOMETRY_TYPES.get(str(geometry.get("hub_geometry_key", "")))
     if hub_geometry is not None:
         outer_radius_in, _, thickness_in = hub_geometry
         return (

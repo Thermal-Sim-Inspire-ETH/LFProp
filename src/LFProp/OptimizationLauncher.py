@@ -2,14 +2,14 @@ from __future__ import annotations
 
 import copy
 import pickle
-from pathlib import Path
-from typing import Any, Mapping, Sequence
 import tomllib
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 import torch
 from botorch.utils.multi_objective.hypervolume import Hypervolume
-from FastBEMT import Environment, Simulation
 from PropGen.GAN.GAN import GAN
 from pymoo.algorithms.moo.nsga2 import NSGA2
 from pymoo.algorithms.moo.sms import SMSEMOA
@@ -17,6 +17,8 @@ from pymoo.constraints.eps import AdaptiveEpsilonConstraintHandling
 from pymoo.core.problem import Problem
 from pymoo.optimize import minimize
 from pymoo.termination import get_termination
+
+from FastBEMT import Environment, Simulation
 
 from .ProblemOutputs import ProblemOutputs
 
@@ -48,9 +50,7 @@ class PymooProblemAdapter(Problem):
     ) -> None:
         algorithm = kwargs.get("algorithm")
         generation_value = getattr(algorithm, "n_gen", None)
-        generation = (
-            None if generation_value is None else int(generation_value)
-        )
+        generation = None if generation_value is None else int(generation_value)
         evaluation_start = self.evaluation_count + 1
 
         x_torch = torch.as_tensor(X, dtype=torch.float64)
@@ -135,8 +135,7 @@ class RuntimeCallback:
         self.points_history.append({"F": F, "G": G})
 
         print(
-            f"Generation {n_gen}: "
-            f"epsilon = {epsilon_value:.3f}, eta = {eta_value:.3f}"
+            f"Generation {n_gen}: epsilon = {epsilon_value:.3f}, eta = {eta_value:.3f}"
         )
         print(f"Hypervolume = {hv_value}")
 
@@ -186,9 +185,9 @@ class RuntimeCallback:
             if n_gen_max <= 1:
                 current_progress = 0.0
             else:
-                current_progress = (
-                    int(getattr(algorithm, "n_gen", 1)) - 1
-                ) / (n_gen_max - 1)
+                current_progress = (int(getattr(algorithm, "n_gen", 1)) - 1) / (
+                    n_gen_max - 1
+                )
 
         current_progress = min(max(float(current_progress), 0.0), 1.0)
         if start_progress >= 1.0 or current_progress <= start_progress:
@@ -318,16 +317,12 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
                         "derived_from_c_over_R_and_planform_area"
                         if problem.parametrization == "apc_bezier"
                         else (
-                            "optimized"
-                            if problem.r_tip_bounds is not None
-                            else "fixed"
+                            "optimized" if problem.r_tip_bounds is not None else "fixed"
                         )
                     ),
                     "rpm_bounds": problem.rpm_bounds,
                     "rpm_search_tolerance": problem.rpm_search_tolerance,
-                    "rpm_search_max_iterations": (
-                        problem.rpm_search_max_iterations
-                    ),
+                    "rpm_search_max_iterations": (problem.rpm_search_max_iterations),
                     "r_tip_bounds": problem.r_tip_bounds,
                     "hub_to_tip_ratio": problem.hub_to_tip_ratio,
                     "hub_radius_mode": (
@@ -344,9 +339,7 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
                     "n_observers_per_side": problem.n_observers_per_side,
                     "acoustic_area_size": problem.size,
                     "contour_level": problem.contour_level,
-                    "downwards_surface_weight": (
-                        problem.downwards_surface_weight
-                    ),
+                    "downwards_surface_weight": (problem.downwards_surface_weight),
                     "reference_planform_area": problem.reference_planform_area,
                     "reference_twist_bounds": problem.reference_twist_bounds,
                 },
@@ -404,15 +397,11 @@ def _build_problem(
     problem_config.update(geometry_config)
     problem_config.update(turbulence_config)
     airfoil_settings = dict(airfoil_config)
-    problem_config["n_airfoils"] = _required(
-        airfoil_settings, "n_airfoils"
-    )
+    problem_config["n_airfoils"] = _required(airfoil_settings, "n_airfoils")
     problem_config["airfoil_interpolation"] = _required(
         airfoil_settings, "interpolation"
     )
-    unknown_airfoil_options = set(airfoil_settings) - {
-        "n_airfoils", "interpolation"
-    }
+    unknown_airfoil_options = set(airfoil_settings) - {"n_airfoils", "interpolation"}
     if unknown_airfoil_options:
         unknown = ", ".join(sorted(unknown_airfoil_options))
         raise ValueError(f"Unknown [airfoils] config option(s): {unknown}")
@@ -458,9 +447,7 @@ def _build_algorithm(config: Mapping[str, Any]) -> Any:
     elif name in {"sms_emoa", "smsemoa"}:
         algorithm = SMSEMOA(**options)
     else:
-        raise ValueError(
-            f"Unknown algorithm name: {name}. Use 'nsga2' or 'sms_emoa'."
-        )
+        raise ValueError(f"Unknown algorithm name: {name}. Use 'nsga2' or 'sms_emoa'.")
 
     if adaptive_epsilon:
         algorithm = AdaptiveEpsilonConstraintHandling(
