@@ -10,6 +10,8 @@ _EXPORTS = {
     "BEMTPerformance": (".aerodynamics", "BEMTPerformance"),
     "BPM": (".aeroacoustics.bpm", "BPM"),
     "BladeStressCalculator": (".stress", "BladeStressCalculator"),
+    "BladeDeformationResult": (".stress", "BladeDeformationResult"),
+    "BladeStressResult": (".stress", "BladeStressResult"),
     "Environment": (".environment", "Environment"),
     "F1A": (".aeroacoustics.f1a", "F1A"),
     "Kinematics": (".kinematics", "Kinematics"),

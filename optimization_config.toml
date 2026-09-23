@@ -2,13 +2,12 @@
 # Relative paths are resolved from this file's directory.
 
 [gan]
-latent_dim = 32
+latent_dim = 4
 noise_dim = 0
 bezier_degree = 31
 n_points = 500
-checkpoint = "checkpoint_50000.pth"
-# Original notebook path:
-# checkpoint = "N:/Teams/Groups/ThermalSim/Projects/Public/BAZL Propeller/AirfoilGAN Models/Large dataset/large500_latentdim32_noisedim0/checkpoint_50000.pth"
+# checkpoint = "/media/inspire-data/Teams/Groups/ThermalSim/Projects/Public/BAZL Propeller/AirfoilGAN Models/Large dataset/large500_latentdim4_noisedim0/checkpoint_50000.pth"
+checkpoint = 'N:/Teams/Groups/ThermalSim/Projects/Public/BAZL Propeller/AirfoilGAN Models/Large dataset/large500_latentdim4_noisedim0/checkpoint_50000.pth'
 
 [airfoils]
 n_airfoils = 1
@@ -23,8 +22,8 @@ p_ref = 2e-5
 
 [simulation]
 revolutions = 1
-timesteps_per_revolution = 360
-observer_batch_size = 75
+timesteps_per_revolution = 72
+observer_batch_size = 1000
 device = "auto"
 
 [geometry]
@@ -74,12 +73,12 @@ chord_peak_fraction_bounds = [0.1111111111111111, 0.5555555555555556]
 # APC peak c/R has p05=0.16370313 and p95=0.31354947. Keep the APC p05 lower
 # bound but allow four times the APC p95 to explore short, very wide blades.
 chord_peak_over_radius_bounds = [0.16370313, 1.25419788]
-chord_root_peak_ratio_bounds = [0.51396218, 1.0]
-chord_tip_peak_ratio_bounds = [0.07384148, 0.19442740]
+chord_root_peak_ratio_bounds = [0.01, 1.0]
+chord_tip_peak_ratio_bounds = [0.01, 1.0]
 # Widen the corpus-derived envelope to admit twists from 0 to 60 degrees while
 # keeping root and tip ranges disjoint, so every generated law decreases.
-twist_root_bounds = [24.4765, 60.0]
-twist_tip_bounds = [0.0, 19.1600]
+twist_root_bounds = [20, 60.0]
+twist_tip_bounds = [0.0, 19.99999999]
 twist_exponent_bounds = [0.05, 7.66838106]
 twist_offset_bounds = [0.13449954, 2.0]
 # Each candidate first selects c/R. LFProp then solves for its tip radius and

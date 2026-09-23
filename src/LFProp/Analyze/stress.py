@@ -1,6 +1,9 @@
+"""Three-dimensional beam-resultant stress analysis for propeller blades."""
+
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -11,8 +14,65 @@ if TYPE_CHECKING:
     from .aerodynamics import BEMT
 
 
+@dataclass(frozen=True, slots=True)
+class BladeStressResult:
+    """Section stresses and internal resultants for one operating point.
+
+    Arrays use the stored radial-station order. Normal and shear stresses have
+    one value per airfoil boundary point. Vectors use structural coordinates:
+    tangential ``x``, radial ``y``, and propeller-axis ``z``.
+    """
+
+    centrifugal_stress: np.ndarray
+    axial_stress: np.ndarray
+    bending_stress: np.ndarray
+    normal_stress: np.ndarray
+    torsional_shear_stress: np.ndarray
+    von_mises_stress: np.ndarray
+    internal_force: np.ndarray
+    internal_moment: np.ndarray
+    section_centroids: np.ndarray
+    quarter_chords: np.ndarray
+
+
+@dataclass(frozen=True, slots=True)
+class BladeDeformationResult:
+    """Small static deformation of the blade reference line.
+
+    ``displacement`` and ``rotation`` contain one global vector per stored
+    radial station. The displacement components are tangential, radial, and
+    axial. Rotations are small rotation vectors about those same axes.
+    """
+
+    displacement: np.ndarray
+    rotation: np.ndarray
+    deformed_centroids: np.ndarray
+
+
+@dataclass(frozen=True, slots=True)
+class _SectionGeometry:
+    profiles: tuple[np.ndarray, ...]
+    centroids: np.ndarray
+    quarter_chords: np.ndarray
+    areas: np.ndarray
+    i_xx: np.ndarray
+    i_zz: np.ndarray
+    i_xz: np.ndarray
+
+
 class BladeStressCalculator:
-    """Propeller blade stress analysis."""
+    """Evaluate normal and torsional stress in a solid propeller blade.
+
+    The blade is treated as a small-deflection beam cut by the stored radial
+    section planes. Centrifugal body forces act at segment centers of mass;
+    aerodynamic thrust and tangential force act at section quarter chord.
+    Sweep and rake enter through the full three-dimensional moment arm.
+
+    Saint-Venant torsion is approximated with the equivalent ellipse that has
+    the section's area and principal second moments. This is exact for an
+    ellipse and provides a documented engineering approximation for a solid
+    airfoil. It is not a thin-wall or composite-laminate torsion model.
+    """
 
     def __init__(self, propeller: Propeller) -> None:
         self.propeller = propeller
@@ -23,69 +83,149 @@ class BladeStressCalculator:
         material_density: float,
         angular_velocity: float,
     ) -> np.ndarray:
-        """Return centrifugal stress at each section in Pa.
+        """Return corrected centrifugal axial stress at each section in Pa.
 
-        Args:
-            material_density: Blade-material density in kg/m^3.
-            angular_velocity: Propeller angular velocity in rad/s.
+        The full outboard centrifugal force is divided by the area of the
+        section carrying that force. Sweep/rake bending is included by
+        :meth:`compute_full_stress`.
         """
-        r = np.asarray(self.geometry["r"])
-        cross_section = np.asarray(self.geometry["cross_section"])
-
-        dr = r[1:] - r[:-1]
-        r_mean = 0.5 * (r[1:] + r[:-1])
-        area_average = 0.5 * (cross_section[:-1] + cross_section[1:])
-
-        centrifugal_load = (
-            material_density * angular_velocity**2 * r_mean * area_average * dr
+        sections = self._section_geometry()
+        _, forces = self._centrifugal_segment_loads(
+            sections,
+            material_density,
+            angular_velocity,
         )
-        load_per_area = centrifugal_load / cross_section[:-1]
-
-        stresses = np.zeros_like(cross_section)
-        stresses[:-1] = np.cumsum(load_per_area[::-1])[::-1]
-        return stresses
+        stress = np.zeros(len(sections.profiles), dtype=float)
+        for index in range(len(stress) - 1):
+            stress[index] = np.sum(forces[index:, 1]) / sections.areas[index]
+        return stress
 
     def compute_bending_stress(
         self,
         section_thrust: Iterable[float],
         section_torque: Iterable[float],
+        section_pitching_moment: Iterable[float] | None = None,
     ) -> np.ndarray:
-        """Return bending stress over each section airfoil polygon in Pa.
+        """Return aerodynamic bending stress over each airfoil polygon.
 
-        Args:
-            section_thrust: Per-blade thrust load at each radial section in N.
-            section_torque: Per-blade torque load at each radial section in N m.
+        Inputs are per-blade strip loads. Thrust acts axially, torque is
+        converted to tangential force, and pitching moment acts about the
+        radial axis at quarter chord.
         """
-        r = np.asarray(self.geometry["r"])
-        section_thrust = np.asarray(section_thrust)
-        section_torque = np.asarray(section_torque)
-        n_sections = len(self.geometry["airfoils"])
-
-        drag_load = np.divide(
+        sections = self._section_geometry()
+        aerodynamic_forces, pitching_moments = self._aerodynamic_loads(
+            section_thrust,
             section_torque,
-            r,
-            out=np.zeros_like(section_torque),
-            where=r != 0,
+            section_pitching_moment,
         )
-        bending_moments_x = self._outboard_bending_moment(section_thrust, r)
-        bending_moments_z = self._outboard_bending_moment(drag_load, r)
+        _, moments = self._accumulate_resultants(
+            sections,
+            np.empty((0, 3)),
+            np.empty((0, 3)),
+            aerodynamic_forces,
+            pitching_moments,
+        )
+        return self._bending_normal_stress(sections, moments)
 
-        stresses = []
-        for section_index in range(n_sections):
-            airfoil = self.geometry["airfoils"][section_index]
-            chord = self.geometry["chord"][section_index]
-            x_coords = airfoil[:, 0] * chord
-            z_coords = airfoil[:, 1] * chord
-            i_xx, i_zz, i_xz = self._compute_moment_of_inertia(x_coords, z_coords)
+    def compute_full_stress(
+        self,
+        material_density: float,
+        bemt: BEMT,
+        rpm: float | None = None,
+        v_inf: float | None = None,
+    ) -> BladeStressResult:
+        """Return sweep/rake-aware normal, torsional, and von Mises stress."""
+        operating_rpm, operating_v_inf = bemt.resolve_operating_point(rpm, v_inf)
+        solution = bemt.solution_for(operating_rpm, operating_v_inf)
+        angular_velocity = 2.0 * np.pi * operating_rpm / 60.0
+        sections = self._section_geometry()
 
-            m_x = -bending_moments_x[section_index]
-            m_z = bending_moments_z[section_index]
-            denominator = i_xx * i_zz - i_xz**2
-            stresses.append(
-                -(m_z * i_xx + m_x * i_xz) / denominator * x_coords
-                + (m_x * i_zz + m_z * i_xz) / denominator * z_coords
+        aerodynamic_mask = self.propeller.aerodynamic_section_mask
+        n_blades = self.propeller.n_blades
+        thrust = (
+            np.nan_to_num(
+                np.where(
+                    aerodynamic_mask,
+                    solution["section_thrust"].to_numpy(),
+                    0.0,
+                ),
+                nan=0.0,
             )
-        return np.array(stresses)
+            / n_blades
+        )
+        torque = (
+            np.nan_to_num(
+                np.where(
+                    aerodynamic_mask,
+                    solution["section_torque"].to_numpy(),
+                    0.0,
+                ),
+                nan=0.0,
+            )
+            / n_blades
+        )
+        if "section_pitching_moment" in solution:
+            pitching_moment = (
+                np.nan_to_num(
+                    np.where(
+                        aerodynamic_mask,
+                        solution["section_pitching_moment"].to_numpy(),
+                        0.0,
+                    ),
+                    nan=0.0,
+                )
+                / n_blades
+            )
+        else:
+            pitching_moment = np.zeros_like(thrust)
+
+        aerodynamic_forces, pitching_moments = self._aerodynamic_loads(
+            thrust,
+            torque,
+            pitching_moment,
+        )
+        centrifugal_positions, centrifugal_forces = self._centrifugal_segment_loads(
+            sections,
+            material_density,
+            angular_velocity,
+        )
+        internal_force, internal_moment = self._accumulate_resultants(
+            sections,
+            centrifugal_positions,
+            centrifugal_forces,
+            aerodynamic_forces,
+            pitching_moments,
+        )
+
+        centrifugal_stress = self.compute_centrifugal_stress(
+            material_density,
+            angular_velocity,
+        )
+        axial_stress = np.divide(
+            internal_force[:, 1],
+            sections.areas,
+            out=np.zeros_like(sections.areas),
+            where=sections.areas > 0.0,
+        )
+        bending_stress = self._bending_normal_stress(sections, internal_moment)
+        normal_stress = axial_stress[:, None] + bending_stress
+        torsional_shear_stress = self._torsional_shear_stress(
+            sections,
+            internal_moment[:, 1],
+        )
+        von_mises_stress = np.sqrt(normal_stress**2 + 3.0 * torsional_shear_stress**2)
+        return BladeStressResult(
+            centrifugal_stress=centrifugal_stress,
+            axial_stress=axial_stress,
+            bending_stress=bending_stress,
+            normal_stress=normal_stress,
+            torsional_shear_stress=torsional_shear_stress,
+            von_mises_stress=von_mises_stress,
+            internal_force=internal_force,
+            internal_moment=internal_moment,
+            section_centroids=sections.centroids,
+            quarter_chords=sections.quarter_chords,
+        )
 
     def compute_stress(
         self,
@@ -94,97 +234,391 @@ class BladeStressCalculator:
         rpm: float | None = None,
         v_inf: float | None = None,
     ) -> tuple[np.ndarray, np.ndarray]:
-        """Compute centrifugal and bending stress for a BEMT operating point.
+        """Return corrected centrifugal and full 3D bending stress.
 
-        Args:
-            material_density: Blade-material density in kg/m^3.
-            bemt: Completed aerodynamic analysis for this propeller.
-            rpm: Rotational speed to select when ``bemt`` has multiple points.
-            v_inf: Freestream speed to select when ``bemt`` has multiple points.
-
-        Returns:
-            Centrifugal section stress and bending stress over each airfoil.
+        This compatibility wrapper preserves the original two-array API.
+        Use :meth:`compute_full_stress` for torsional shear, von Mises stress,
+        and internal resultants.
         """
-        operating_rpm, operating_v_inf = bemt.resolve_operating_point(rpm, v_inf)
-        solution = bemt.solution_for(operating_rpm, operating_v_inf)
-        angular_velocity = 2.0 * np.pi * operating_rpm / 60.0
-        n_blades = self.geometry["n_blades"]
-        aerodynamic_sections = self.propeller.aerodynamic_section_mask
-        section_thrust = np.where(
-            aerodynamic_sections,
-            solution["section_thrust"].to_numpy(),
-            0.0,
-        )
-        section_torque = np.where(
-            aerodynamic_sections,
-            solution["section_torque"].to_numpy(),
-            0.0,
-        )
+        result = self.compute_full_stress(material_density, bemt, rpm, v_inf)
+        return result.centrifugal_stress, result.bending_stress
 
-        centrifugal_stress = self.compute_centrifugal_stress(
+    def compute_static_deformation(
+        self,
+        material_density: float,
+        bemt: BEMT,
+        youngs_modulus: float,
+        shear_modulus: float,
+        rpm: float | None = None,
+        v_inf: float | None = None,
+        stress_result: BladeStressResult | None = None,
+    ) -> BladeDeformationResult:
+        """Return clamped-root Euler-Bernoulli deflection and twist.
+
+        The full sweep/rake-aware resultants from :meth:`compute_full_stress`
+        are integrated from the hub radius. Coupled bending uses the complete
+        centroidal inertia tensor, axial extension uses ``EA``, and twist uses
+        the Saint-Venant torsion constant of the section's equivalent ellipse.
+        Shear deformation and geometric/load redistribution are neglected.
+        """
+        if youngs_modulus <= 0.0 or shear_modulus <= 0.0:
+            raise ValueError("Elastic moduli must be positive.")
+
+        result = stress_result or self.compute_full_stress(
             material_density,
-            angular_velocity,
+            bemt,
+            rpm,
+            v_inf,
         )
-        bending_stress = self.compute_bending_stress(
-            section_thrust / n_blades,
-            section_torque / n_blades,
+        sections = self._section_geometry()
+        radius = np.asarray(self.geometry["r"], dtype=float)
+        section_count = len(radius)
+        if result.internal_force.shape != (section_count, 3):
+            raise ValueError("Stress result does not match the propeller geometry.")
+
+        determinant = sections.i_xx * sections.i_zz - sections.i_xz**2
+        valid_bending = determinant > np.finfo(float).tiny
+        curvature_x = np.zeros(section_count, dtype=float)
+        curvature_z = np.zeros(section_count, dtype=float)
+        moment_x = result.internal_moment[:, 0]
+        moment_z = result.internal_moment[:, 2]
+        curvature_x[valid_bending] = (
+            sections.i_zz[valid_bending] * moment_x[valid_bending]
+            + sections.i_xz[valid_bending] * moment_z[valid_bending]
+        ) / (youngs_modulus * determinant[valid_bending])
+        curvature_z[valid_bending] = (
+            sections.i_xz[valid_bending] * moment_x[valid_bending]
+            + sections.i_xx[valid_bending] * moment_z[valid_bending]
+        ) / (youngs_modulus * determinant[valid_bending])
+
+        axial_strain = np.divide(
+            result.internal_force[:, 1],
+            youngs_modulus * sections.areas,
+            out=np.zeros(section_count, dtype=float),
+            where=sections.areas > np.finfo(float).tiny,
         )
-        return centrifugal_stress, bending_stress
+        torsion_constant = self._equivalent_ellipse_torsion_constant(sections)
+        twist_rate = np.divide(
+            result.internal_moment[:, 1],
+            shear_modulus * torsion_constant,
+            out=np.zeros(section_count, dtype=float),
+            where=torsion_constant > np.finfo(float).tiny,
+        )
+
+        hub_radius = float(self.geometry.get("hub_radius", radius[0]))
+        clamp_index = min(
+            int(np.searchsorted(radius, hub_radius, side="left")), section_count - 1
+        )
+        displacement = np.zeros((section_count, 3), dtype=float)
+        slope_x = np.zeros(section_count, dtype=float)
+        slope_z = np.zeros(section_count, dtype=float)
+        twist = np.zeros(section_count, dtype=float)
+
+        for index in range(clamp_index, section_count - 1):
+            width = radius[index + 1] - radius[index]
+            slope_x[index + 1] = slope_x[index] - 0.5 * width * (
+                curvature_z[index] + curvature_z[index + 1]
+            )
+            slope_z[index + 1] = slope_z[index] + 0.5 * width * (
+                curvature_x[index] + curvature_x[index + 1]
+            )
+            twist[index + 1] = twist[index] + 0.5 * width * (
+                twist_rate[index] + twist_rate[index + 1]
+            )
+            displacement[index + 1, 0] = displacement[index, 0] + 0.5 * width * (
+                slope_x[index] + slope_x[index + 1]
+            )
+            displacement[index + 1, 1] = displacement[index, 1] + 0.5 * width * (
+                axial_strain[index] + axial_strain[index + 1]
+            )
+            displacement[index + 1, 2] = displacement[index, 2] + 0.5 * width * (
+                slope_z[index] + slope_z[index + 1]
+            )
+
+        rotation = np.column_stack((slope_z, twist, -slope_x))
+        return BladeDeformationResult(
+            displacement=displacement,
+            rotation=rotation,
+            deformed_centroids=sections.centroids + displacement,
+        )
+
+    def _section_geometry(self) -> _SectionGeometry:
+        profiles = []
+        centroids = []
+        quarter_chords = []
+        areas = []
+        i_xx = []
+        i_zz = []
+        i_xz = []
+
+        for index in range(len(self.geometry["r"])):
+            profile = self._physical_profile(index)
+            area, centroid_x, centroid_z, inertia_xx, inertia_zz, inertia_xz = (
+                self._polygon_properties(profile[:, 0], profile[:, 2])
+            )
+            profiles.append(profile)
+            centroids.append((centroid_x, self.geometry["r"][index], centroid_z))
+            quarter_chords.append(self._quarter_chord(index))
+            areas.append(area)
+            i_xx.append(inertia_xx)
+            i_zz.append(inertia_zz)
+            i_xz.append(inertia_xz)
+
+        return _SectionGeometry(
+            profiles=tuple(profiles),
+            centroids=np.asarray(centroids),
+            quarter_chords=np.asarray(quarter_chords),
+            areas=np.asarray(areas),
+            i_xx=np.asarray(i_xx),
+            i_zz=np.asarray(i_zz),
+            i_xz=np.asarray(i_xz),
+        )
+
+    def _physical_profile(self, index: int) -> np.ndarray:
+        airfoil = np.asarray(self.geometry["airfoils"][index], dtype=float)
+        chord = float(self.geometry["chord"][index])
+        theta = np.radians(float(self.geometry["twist"][index]))
+        x_local = airfoil[:, 0] * chord
+        z_local = airfoil[:, 1] * chord
+        x = (
+            -self.geometry["sweep"][index]
+            + np.cos(theta) * x_local
+            + np.sin(theta) * z_local
+        )
+        z = (
+            self.geometry["rake"][index]
+            - np.sin(theta) * x_local
+            + np.cos(theta) * z_local
+        )
+        return np.column_stack((x, np.full_like(x, self.geometry["r"][index]), z))
+
+    def _quarter_chord(self, index: int) -> np.ndarray:
+        chord = float(self.geometry["chord"][index])
+        theta = np.radians(float(self.geometry["twist"][index]))
+        x_local = 0.25 * chord
+        return np.asarray(
+            (
+                -self.geometry["sweep"][index] + np.cos(theta) * x_local,
+                self.geometry["r"][index],
+                self.geometry["rake"][index] - np.sin(theta) * x_local,
+            )
+        )
+
+    def _centrifugal_segment_loads(
+        self,
+        sections: _SectionGeometry,
+        material_density: float,
+        angular_velocity: float,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        radius = np.asarray(self.geometry["r"])
+        segment_width = np.diff(radius)
+        segment_area = 0.5 * (sections.areas[:-1] + sections.areas[1:])
+        segment_mass = material_density * segment_area * segment_width
+        positions = 0.5 * (sections.centroids[:-1] + sections.centroids[1:])
+        forces = np.zeros_like(positions)
+        forces[:, :2] = segment_mass[:, None] * angular_velocity**2 * positions[:, :2]
+        return positions, forces
+
+    def _aerodynamic_loads(
+        self,
+        section_thrust: Iterable[float],
+        section_torque: Iterable[float],
+        section_pitching_moment: Iterable[float] | None,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        radius = np.asarray(self.geometry["r"])
+        thrust = np.asarray(section_thrust, dtype=float)
+        torque = np.asarray(section_torque, dtype=float)
+        expected_shape = radius.shape
+        if thrust.shape != expected_shape or torque.shape != expected_shape:
+            raise ValueError("Section loads must match the radial geometry shape.")
+        pitching = (
+            np.zeros_like(radius)
+            if section_pitching_moment is None
+            else np.asarray(section_pitching_moment, dtype=float)
+        )
+        if pitching.shape != expected_shape:
+            raise ValueError("Section pitching moments must match the geometry.")
+
+        drag = np.divide(
+            torque,
+            radius,
+            out=np.zeros_like(torque),
+            where=radius != 0.0,
+        )
+        forces = np.column_stack((drag, np.zeros_like(radius), thrust))
+        moments = np.column_stack(
+            (np.zeros_like(radius), pitching, np.zeros_like(radius))
+        )
+        return forces, moments
 
     @staticmethod
-    def _outboard_bending_moment(
-        section_load: np.ndarray,
-        radius: np.ndarray,
+    def _accumulate_resultants(
+        sections: _SectionGeometry,
+        centrifugal_positions: np.ndarray,
+        centrifugal_forces: np.ndarray,
+        aerodynamic_forces: np.ndarray,
+        pitching_moments: np.ndarray,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        section_count = len(sections.profiles)
+        internal_force = np.zeros((section_count, 3), dtype=float)
+        internal_moment = np.zeros((section_count, 3), dtype=float)
+
+        for index in range(section_count):
+            reference = sections.centroids[index]
+            if index < len(centrifugal_forces):
+                forces = centrifugal_forces[index:]
+                arms = centrifugal_positions[index:] - reference
+                internal_force[index] += np.sum(forces, axis=0)
+                internal_moment[index] += np.sum(np.cross(arms, forces), axis=0)
+
+            weights = np.zeros(section_count, dtype=float)
+            weights[index] = 0.5
+            weights[index + 1 :] = 1.0
+            forces = aerodynamic_forces * weights[:, None]
+            arms = sections.quarter_chords - reference
+            internal_force[index] += np.sum(forces, axis=0)
+            internal_moment[index] += np.sum(np.cross(arms, forces), axis=0)
+            internal_moment[index] += np.sum(
+                pitching_moments * weights[:, None],
+                axis=0,
+            )
+
+        return internal_force, internal_moment
+
+    @staticmethod
+    def _bending_normal_stress(
+        sections: _SectionGeometry,
+        internal_moment: np.ndarray,
     ) -> np.ndarray:
-        """Return each section's bending moment from its outboard loads."""
-        cumulative_load = np.cumsum(section_load[::-1])[::-1]
-        cumulative_moment = np.cumsum((section_load * radius)[::-1])[::-1]
-        outboard_load = np.zeros_like(cumulative_load)
-        outboard_moment = np.zeros_like(cumulative_moment)
-        outboard_load[:-1] = cumulative_load[1:]
-        outboard_moment[:-1] = cumulative_moment[1:]
-        return outboard_moment - radius * outboard_load
+        stresses = []
+        for index, profile in enumerate(sections.profiles):
+            x = profile[:, 0] - sections.centroids[index, 0]
+            z = profile[:, 2] - sections.centroids[index, 2]
+            i_xx = sections.i_xx[index]
+            i_zz = sections.i_zz[index]
+            i_xz = sections.i_xz[index]
+            m_x = internal_moment[index, 0]
+            m_z = internal_moment[index, 2]
+            denominator = i_xx * i_zz - i_xz**2
+            if denominator <= np.finfo(float).tiny:
+                stresses.append(np.zeros_like(x))
+                continue
+            stresses.append(
+                -(m_z * i_xx + m_x * i_xz) / denominator * x
+                + (m_x * i_zz + m_z * i_xz) / denominator * z
+            )
+        return np.asarray(stresses)
 
     @staticmethod
-    def _compute_moment_of_inertia(
+    def _torsional_shear_stress(
+        sections: _SectionGeometry,
+        torsional_moment: np.ndarray,
+    ) -> np.ndarray:
+        stresses = []
+        for index, profile in enumerate(sections.profiles):
+            centered = np.column_stack(
+                (
+                    profile[:, 0] - sections.centroids[index, 0],
+                    profile[:, 2] - sections.centroids[index, 2],
+                )
+            )
+            semi_axes, eigenvectors = BladeStressCalculator._equivalent_ellipse(
+                sections,
+                index,
+            )
+            if semi_axes is None:
+                stresses.append(np.zeros(len(profile)))
+                continue
+            coordinates = centered @ eigenvectors
+            a, b = semi_axes
+            u = coordinates[:, 0]
+            v = coordinates[:, 1]
+            torque = torsional_moment[index]
+            tau_u = -2.0 * torque * v / (np.pi * a * b**3)
+            tau_v = 2.0 * torque * u / (np.pi * a**3 * b)
+            stresses.append(np.hypot(tau_u, tau_v))
+        return np.asarray(stresses)
+
+    @staticmethod
+    def _equivalent_ellipse(
+        sections: _SectionGeometry,
+        index: int,
+    ) -> tuple[np.ndarray | None, np.ndarray]:
+        """Return equivalent-ellipse semi-axes and principal directions."""
+        covariance = np.asarray(
+            (
+                (sections.i_zz[index], sections.i_xz[index]),
+                (sections.i_xz[index], sections.i_xx[index]),
+            )
+        )
+        eigenvalues, eigenvectors = np.linalg.eigh(covariance)
+        if sections.areas[index] <= np.finfo(float).tiny or np.any(
+            eigenvalues <= np.finfo(float).tiny
+        ):
+            return None, eigenvectors
+        return np.sqrt(4.0 * eigenvalues / sections.areas[index]), eigenvectors
+
+    @staticmethod
+    def _equivalent_ellipse_torsion_constant(
+        sections: _SectionGeometry,
+    ) -> np.ndarray:
+        """Return the Saint-Venant torsion constant of each equivalent ellipse."""
+        constants = np.zeros(len(sections.profiles), dtype=float)
+        for index in range(len(constants)):
+            semi_axes, _ = BladeStressCalculator._equivalent_ellipse(sections, index)
+            if semi_axes is None:
+                continue
+            a, b = semi_axes
+            constants[index] = np.pi * a**3 * b**3 / (a**2 + b**2)
+        return constants
+
+    @staticmethod
+    def _polygon_properties(
         x: np.ndarray,
-        y: np.ndarray,
-    ) -> tuple[float, float, float]:
-        """Compute polygon second moments of area in m^4."""
-        c_x, c_y = BladeStressCalculator._polygon_centroid(x, y)
-        x = x - c_x
-        y = y - c_y
-
+        z: np.ndarray,
+    ) -> tuple[float, float, float, float, float, float]:
+        """Return area, centroid, and centroidal second moments."""
+        x = np.asarray(x, dtype=float)
+        z = np.asarray(z, dtype=float)
         x_next = np.roll(x, -1)
-        y_next = np.roll(y, -1)
-        cross = x * y_next - x_next * y
-        i_xx = np.sum((y**2 + y * y_next + y_next**2) * cross)
-        i_zz = np.sum((x**2 + x * x_next + x_next**2) * cross)
-        i_xz = np.sum(
-            (x * y_next + 2.0 * x * y + 2.0 * x_next * y_next + x_next * y) * cross
-        )
+        z_next = np.roll(z, -1)
+        cross = x * z_next - x_next * z
+        signed_area = 0.5 * np.sum(cross)
+        if abs(signed_area) <= np.finfo(float).tiny:
+            raise ValueError("Airfoil polygon has zero area.")
+        orientation = np.sign(signed_area)
+        cross *= orientation
+        area = abs(signed_area)
+        centroid_x = np.sum((x + x_next) * cross) / (6.0 * area)
+        centroid_z = np.sum((z + z_next) * cross) / (6.0 * area)
 
-        return abs(i_xx / 12.0), abs(i_zz / 12.0), i_xz / 24.0
-
-    @staticmethod
-    def _polygon_centroid(x: np.ndarray, y: np.ndarray) -> tuple[float, float]:
-        """Compute a polygon centroid with the shoelace formula."""
-        x_current = x[:-1]
-        y_current = y[:-1]
-        x_next = x[1:]
-        y_next = y[1:]
-        cross = x_current * y_next - x_next * y_current
-        scale = 3.0 * np.sum(cross)
-        return (
-            float(np.sum((x_current + x_next) * cross) / scale),
-            float(np.sum((y_current + y_next) * cross) / scale),
+        x_centered = x - centroid_x
+        z_centered = z - centroid_z
+        x_next = np.roll(x_centered, -1)
+        z_next = np.roll(z_centered, -1)
+        cross = (x_centered * z_next - x_next * z_centered) * orientation
+        i_xx = np.sum((z_centered**2 + z_centered * z_next + z_next**2) * cross) / 12.0
+        i_zz = np.sum((x_centered**2 + x_centered * x_next + x_next**2) * cross) / 12.0
+        i_xz = (
+            np.sum(
+                (
+                    2.0 * x_centered * z_centered
+                    + x_centered * z_next
+                    + x_next * z_centered
+                    + 2.0 * x_next * z_next
+                )
+                * cross
+            )
+            / 24.0
         )
+        return area, centroid_x, centroid_z, i_xx, i_zz, i_xz
 
     def compute_propeller_mass(self, material_density: float) -> float:
         """Return total propeller mass in kg for a material density in kg/m^3."""
-        segment_volumes = np.asarray(self.geometry["cross_section"]) * np.asarray(
-            self.geometry["dr"]
+        segment_width = np.diff(np.asarray(self.geometry["r"]))
+        segment_area = 0.5 * (
+            np.asarray(self.geometry["cross_section"][:-1])
+            + np.asarray(self.geometry["cross_section"][1:])
         )
-        return float(
-            np.sum(segment_volumes) * material_density * self.geometry["n_blades"]
-        )
+        blade_volume = np.sum(segment_area * segment_width)
+        return float(blade_volume * material_density * self.geometry["n_blades"])

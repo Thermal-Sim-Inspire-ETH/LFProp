@@ -25,6 +25,15 @@ NEURALFOIL_CF_FIT_START_X_OVER_C: Final[float] = 0.859375
 NEURALFOIL_TE_X_OVER_C: Final[float] = 0.984375
 """Chordwise location of NeuralFoil's final boundary-layer station."""
 
+INFLOW_ROOT_SCAN_POINTS: Final[int] = 361
+"""Number of samples used to locate all physical BEMT inflow roots."""
+
+INFLOW_STABILITY_STEP_RAD: Final[float] = np.radians(0.01)
+"""Finite-difference step used by the fixed-point stability test."""
+
+INFLOW_CONFIDENCE_TOLERANCE: Final[float] = 0.02
+"""Confidence difference below which radial continuity breaks a tie."""
+
 _CF_DERIVATIVE_WEIGHTS: Final[npt.NDArray[np.float64]] = np.asarray(
     (416.0 / 35.0, -432.0 / 35.0, -128.0 / 7.0, -208.0 / 35.0, 864.0 / 35.0),
     dtype=np.float64,
@@ -87,11 +96,13 @@ class SectionSolution:
     inflow_angle: float
     section_thrust: float
     section_torque: float
+    section_pitching_moment: float
     angle_of_attack: float
     induced_velocity: float
     tangential_induction_factor: float
     normal_force_coefficient: float
     tangential_force_coefficient: float
+    pitching_moment_coefficient: float
     prandtl_loss_factor: float
     relative_velocity: float
     reynolds_number: float
@@ -104,6 +115,8 @@ class _CoefficientTable:
     alpha: npt.NDArray[np.float64]
     lift_coefficient: npt.NDArray[np.float64]
     drag_coefficient: npt.NDArray[np.float64]
+    pitching_moment_coefficient: npt.NDArray[np.float64]
+    analysis_confidence: npt.NDArray[np.float64]
 
 
 def derive_trailing_edge_skin_friction(
@@ -180,6 +193,7 @@ class SectionForces:
         self.ma = np.nan
         self.delta_star_upper = np.nan
         self.delta_star_lower = np.nan
+        self.pitching_moment_coefficient = np.nan
         self.boundary_layer_state: BoundaryLayerState | None = None
         self._build_prandtl_loss_table()
 
@@ -214,8 +228,37 @@ class SectionForces:
         reynolds_number: float,
         mach_number: float,
         model_size: str | None = None,
-    ) -> tuple[float, float]:
-        """Return lift and drag coefficients, using cached NeuralFoil tables."""
+    ) -> tuple[float, float, float]:
+        """Return lift, drag, and pitching-moment coefficients."""
+        table = self._coefficient_table(
+            reynolds_number,
+            mach_number,
+            model_size=model_size,
+        )
+        c_l = float(np.interp(alpha, table.alpha, table.lift_coefficient))
+        c_d = float(np.interp(alpha, table.alpha, table.drag_coefficient))
+        c_m = float(np.interp(alpha, table.alpha, table.pitching_moment_coefficient))
+
+        if np.isnan(c_l) or np.isnan(c_d) or np.isnan(c_m):
+            output = self._query_neuralfoil(
+                alpha=alpha,
+                Re=reynolds_number,
+                mach=mach_number,
+                model_size=model_size,
+            )
+            c_l = self._output_scalar(output, "CL")
+            c_d = self._output_scalar(output, "CD")
+            c_m = self._output_scalar(output, "CM")
+        return c_l, c_d, c_m
+
+    def _coefficient_table(
+        self,
+        reynolds_number: float,
+        mach_number: float,
+        *,
+        model_size: str | None = None,
+    ) -> _CoefficientTable:
+        """Return the cached NeuralFoil polar used by the BEMT residual."""
         reynolds_bin = round(reynolds_number, -3)
         mach_bin = round(mach_number, 0)
         selected_model_size = model_size or self.neuralfoil_config.model_size
@@ -233,22 +276,16 @@ class SectionForces:
                 alpha=np.asarray(alpha_grid, dtype=np.float64),
                 lift_coefficient=np.asarray(output["CL"], dtype=np.float64),
                 drag_coefficient=np.asarray(output["CD"], dtype=np.float64),
+                pitching_moment_coefficient=np.asarray(
+                    output["CM"],
+                    dtype=np.float64,
+                ),
+                analysis_confidence=np.asarray(
+                    output["analysis_confidence"],
+                    dtype=np.float64,
+                ),
             )
-
-        table = self._tables[key]
-        c_l = float(np.interp(alpha, table.alpha, table.lift_coefficient))
-        c_d = float(np.interp(alpha, table.alpha, table.drag_coefficient))
-
-        if np.isnan(c_l) or np.isnan(c_d):
-            output = self._query_neuralfoil(
-                alpha=alpha,
-                Re=reynolds_number,
-                mach=mach_number,
-                model_size=selected_model_size,
-            )
-            c_l = self._output_scalar(output, "CL")
-            c_d = self._output_scalar(output, "CD")
-        return c_l, c_d
+        return self._tables[key]
 
     def boundary_layer_characteristics(
         self,
@@ -273,6 +310,7 @@ class SectionForces:
         self.boundary_layer_state = state
         self.delta_star_upper = state.upper.displacement_thickness
         self.delta_star_lower = state.lower.displacement_thickness
+        self.pitching_moment_coefficient = self._output_scalar(output, "CM")
         return state
 
     def _query_neuralfoil(
@@ -354,7 +392,7 @@ class SectionForces:
     def section_parameters(self, phi: float) -> tuple[float, ...]:
         """Return aerodynamic state for an inflow angle."""
         alpha = np.degrees(self.theta - phi)
-        c_l, c_d = self.airfoil_coefficients(alpha, self.re, self.ma)
+        c_l, c_d, _ = self.airfoil_coefficients(alpha, self.re, self.ma)
 
         cos_phi = np.cos(phi)
         sin_phi = np.sin(phi)
@@ -416,29 +454,15 @@ class SectionForces:
             self.environment.rho * local_velocity * self.chord / self.environment.mu
         )
 
-        bracket = self._initial_phi_bracket(prev_phi)
         try:
-            result = scipy.optimize.root_scalar(
-                self.residual_function,
-                method="brentq",
-                xtol=1e-4,
-                bracket=bracket,
-            )
-        except ValueError:
-            result = scipy.optimize.root_scalar(
-                self.residual_function,
-                method="newton",
-                xtol=1e-4,
-                x0=np.mean(bracket),
-            )
-        if result.converged:
-            phi = float(result.root)
-        else:
+            phi = self._select_inflow_root(prev_phi)
+        except RuntimeError:
             warnings.warn(
                 f"Root finding did not converge at r = {self.r}",
                 RuntimeWarning,
                 stacklevel=2,
             )
+            bracket = self._initial_phi_bracket(prev_phi)
             phi = prev_phi if prev_phi is not None else float(np.mean(bracket))
         (
             alpha,
@@ -481,16 +505,27 @@ class SectionForces:
             * self.r**2
             * self.dr
         )
+        section_pitching_moment = (
+            self.n_blades
+            * 0.5
+            * self.environment.rho
+            * relative_velocity**2
+            * self.chord**2
+            * self.pitching_moment_coefficient
+            * self.dr
+        )
 
         return SectionSolution(
             inflow_angle=phi,
             section_thrust=float(section_thrust),
             section_torque=float(section_torque),
+            section_pitching_moment=float(section_pitching_moment),
             angle_of_attack=float(alpha),
             induced_velocity=float(induced_velocity),
             tangential_induction_factor=float(tangential_induction_factor),
             normal_force_coefficient=float(normal_force_coefficient),
             tangential_force_coefficient=float(tangential_force_coefficient),
+            pitching_moment_coefficient=float(self.pitching_moment_coefficient),
             prandtl_loss_factor=float(prandtl_loss_factor),
             relative_velocity=float(relative_velocity),
             reynolds_number=float(self.re),
@@ -498,14 +533,123 @@ class SectionForces:
             boundary_layer=boundary_layer,
         )
 
-    def _initial_phi_bracket(self, prev_phi: float | None) -> list[float]:
+    def _select_inflow_root(self, prev_phi: float | None) -> float:
+        """Select the most credible stable root of the BEMT residual."""
+        roots = self._candidate_inflow_roots()
+        if not roots:
+            return self._fallback_inflow_root(prev_phi)
+
+        stable_roots = [
+            root for root in roots if abs(self._fixed_point_slope(root)) < 1.0
+        ]
+        candidates = stable_roots or roots
+        confidence = np.asarray(
+            [self._inflow_root_confidence(root) for root in candidates]
+        )
+        finite_confidence = np.isfinite(confidence)
+        if not np.any(finite_confidence):
+            return self._nearest_inflow_root(candidates, prev_phi)
+
+        best_confidence = float(np.max(confidence[finite_confidence]))
+        credible = [
+            root
+            for root, score in zip(candidates, confidence, strict=True)
+            if np.isfinite(score)
+            and score >= best_confidence - INFLOW_CONFIDENCE_TOLERANCE
+        ]
+        return self._nearest_inflow_root(credible, prev_phi)
+
+    def _candidate_inflow_roots(self) -> list[float]:
+        """Locate every sign-changing residual root in the physical interval."""
+        phi_min, phi_max = self._physical_phi_bounds()
+        phi_grid = np.linspace(phi_min, phi_max, INFLOW_ROOT_SCAN_POINTS)
+        residual = np.asarray([self._safe_residual(phi) for phi in phi_grid])
+        roots: list[float] = []
+
+        for lower, upper, f_lower, f_upper in zip(
+            phi_grid[:-1],
+            phi_grid[1:],
+            residual[:-1],
+            residual[1:],
+            strict=True,
+        ):
+            if not np.isfinite(f_lower) or not np.isfinite(f_upper):
+                continue
+            if f_lower == 0.0:
+                root = float(lower)
+            elif f_lower * f_upper < 0.0:
+                result = scipy.optimize.root_scalar(
+                    self.residual_function,
+                    method="brentq",
+                    xtol=1e-6,
+                    bracket=[lower, upper],
+                )
+                if not result.converged:
+                    continue
+                root = float(result.root)
+            else:
+                continue
+
+            if not roots or abs(root - roots[-1]) > 1.0e-6:
+                roots.append(root)
+        return roots
+
+    def _fixed_point_slope(self, phi: float) -> float:
+        """Return the derivative of the local inflow fixed-point mapping."""
+
+        def mapping(query_phi: float) -> float:
+            *_, axial_velocity, tangential_velocity = self.section_parameters(query_phi)
+            return float(np.arctan2(axial_velocity, tangential_velocity))
+
+        step = INFLOW_STABILITY_STEP_RAD
+        return (mapping(phi + step) - mapping(phi - step)) / (2.0 * step)
+
+    def _inflow_root_confidence(self, phi: float) -> float:
+        """Interpolate NeuralFoil confidence at one candidate inflow root."""
+        alpha = np.degrees(self.theta - phi)
+        table = self._coefficient_table(self.re, self.ma)
+        return float(np.interp(alpha, table.alpha, table.analysis_confidence))
+
+    @staticmethod
+    def _nearest_inflow_root(
+        roots: list[float],
+        prev_phi: float | None,
+    ) -> float:
+        """Break equivalent-root ties by radial continuation."""
+        if prev_phi is None:
+            return float(roots[0])
+        return float(min(roots, key=lambda root: abs(root - prev_phi)))
+
+    def _fallback_inflow_root(self, prev_phi: float | None) -> float:
+        """Retain the historical local solve when root scanning finds none."""
+        bracket = self._initial_phi_bracket(prev_phi)
+        try:
+            result = scipy.optimize.root_scalar(
+                self.residual_function,
+                method="brentq",
+                xtol=1e-4,
+                bracket=bracket,
+            )
+        except ValueError:
+            result = scipy.optimize.root_scalar(
+                self.residual_function,
+                method="newton",
+                xtol=1e-4,
+                x0=np.mean(bracket),
+            )
+        if not result.converged:
+            raise RuntimeError("BEMT inflow root solve did not converge.")
+        return float(result.root)
+
+    def _physical_phi_bounds(self) -> tuple[float, float]:
+        """Return the signed physical inflow-angle interval."""
         residual_at_zero = self.residual_function(1.0e-6)
         if residual_at_zero > 0.0:
-            phi_min = np.radians(-89.9)
-            phi_max = np.radians(-0.1)
-        else:
-            phi_min = np.radians(0.1)
-            phi_max = np.radians(89.9)
+            return np.radians(-89.9), np.radians(-0.1)
+        return np.radians(0.1), np.radians(89.9)
+
+    def _initial_phi_bracket(self, prev_phi: float | None) -> list[float]:
+        phi_min, phi_max = self._physical_phi_bounds()
 
         if prev_phi is None:
             return [phi_min, phi_max]
