@@ -1,0 +1,68 @@
+from __future__ import annotations
+
+import unittest
+
+import numpy as np
+
+from LFProp import Propeller
+from LFProp.Analyze import BladeStressCalculator, Kinematics, Simulation
+
+
+def _test_geometry() -> dict:
+    profile = np.asarray(
+        ((1.0, 0.0), (0.0, 0.1), (0.0, -0.1), (1.0, 0.0)),
+        dtype=float,
+    )
+    return {
+        "r": np.asarray((0.25, 0.50)),
+        "chord": np.asarray((0.12, 0.08)),
+        "twist": np.asarray((35.0, 20.0)),
+        "sweep": np.asarray((0.018, -0.006)),
+        "rake": np.asarray((0.009, -0.004)),
+        "airfoils": (profile.copy(), profile.copy()),
+        "n_blades": 2,
+        "hub_radius": 0.20,
+        "tip_radius": 0.55,
+    }
+
+
+class CoordinateConventionTests(unittest.TestCase):
+    def test_kinematic_quarter_chord_matches_propgen_stress_geometry(self) -> None:
+        simulation = Simulation(
+            revolutions=1,
+            timesteps_per_revolution=8,
+            device="cpu",
+        )
+        propeller = Propeller(_test_geometry(), simulation=simulation)
+        kinematics = Kinematics(propeller, rpm=1000.0)
+        stress = BladeStressCalculator(propeller)
+
+        kinematic_quarter_chords = (
+            kinematics.section_position_blade_frame_at_chord_fraction(0.25)
+            .cpu()
+            .numpy()
+        )
+        stress_quarter_chords = np.stack(
+            [stress._quarter_chord(index) for index in range(propeller.n_sections)]
+        )
+
+        # Stress/PropGen order is (tangential, radial, axial).  Kinematics uses
+        # (axial, radial, direction-of-motion), whose last axis is the negative
+        # of the PropGen tangential coordinate.
+        expected_kinematic = np.column_stack(
+            (
+                stress_quarter_chords[:, 2],
+                stress_quarter_chords[:, 1],
+                -stress_quarter_chords[:, 0],
+            )
+        )
+        np.testing.assert_allclose(
+            kinematic_quarter_chords,
+            expected_kinematic,
+            rtol=1.0e-6,
+            atol=1.0e-8,
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

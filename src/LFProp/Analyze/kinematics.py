@@ -150,11 +150,17 @@ class Kinematics:
             self.blade_to_airfoil_rotation_matrix.transpose(-2, -1).contiguous()
         )
 
+        # PropGen stores section coordinates as (tangential, radial, axial),
+        # with x_tangential = -sweep + x_body.  The kinematic blade frame uses
+        # (axial, radial, direction-of-motion), so its third component is the
+        # negative of the PropGen tangential coordinate.  At the leading-edge
+        # datum this gives +sweep, while the transformed chord terms below
+        # already carry the required opposite sign.
         self.airfoil_origin_blade_frame = torch.stack(
             [
                 self.section_rake,
                 self.section_radius,
-                -self.section_sweep,
+                self.section_sweep,
             ],
             dim=-1,
         )
