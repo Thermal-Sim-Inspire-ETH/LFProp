@@ -2,7 +2,6 @@ import pickle
 import warnings
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from math import comb
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +14,8 @@ from ..Analyze.acoustic_metrics import (
 )
 from ..Analyze.aeroacoustics.bpm import BPM
 from ..Analyze.aeroacoustics.f1a import F1A
+from ..Analyze.aeroacoustics.roger_moreau import RogerMoreau
+from ..Analyze.aeroacoustics.tno import TNO
 from ..Analyze.aerodynamics import BEMT
 from ..Analyze.environment import Environment
 from ..Analyze.observers import (
@@ -24,7 +25,12 @@ from ..Analyze.observers import (
 from ..Analyze.simulation import Simulation
 from ..Analyze.stress import BladeStressCalculator
 from ..propeller import Propeller
-from .design_space import DEFAULT_NURBS_CONTROL_POINTS, generate_bounds
+from .design_space import (
+    APC_10X7E_HUB_RADIUS,
+    APC_10X7E_ROOT_CHORD,
+    DEFAULT_NURBS_CONTROL_POINTS,
+    generate_bounds,
+)
 from .geometry_generation import generate_blade_dict
 
 
@@ -39,6 +45,7 @@ class CandidateEvaluation:
     acoustic_intensity: float
     thrust: float | None
     max_stress: float | None
+    von_mises_stress: np.ndarray | None
     feasible: bool
     violates_thrust: bool
     violates_stress: bool
@@ -83,6 +90,7 @@ class ProblemOutputs:
         n_sections: int = 30,
         n_blades: int = 2,
         v_inf: float = 0.0,
+        tbl_noise_model: str = "bpm",
         bpm_turbulence_length_scale: float = 1,
         bpm_turbulence_intensity: float = 1e-4,
         observer_batch_size: int | None = 75,
@@ -107,11 +115,11 @@ class ProblemOutputs:
             downwards_surface_weight: Multiplier applied to the mirrored
                 downward half of the acoustic contour area.
             material_density: Propeller material density in kg/m^3.
-            r_hub: Blade hub radius in metres. For ``apc_bezier``, this and
-                ``r_tip`` define the fixed hub-to-tip radius ratio applied to
-                every area-derived candidate radius.
+            r_hub: Fixed physical blade hub radius in metres. Ignored by
+                ``apc_bezier``, which uses the measured 10x7E hub radius.
             r_tip: Fixed blade tip radius in metres, or the nominal/fallback
-                value when ``r_tip_bounds`` is provided.
+                value when ``r_tip_bounds`` is provided. Ignored by
+                ``apc_bezier``, which requires optimized radius bounds.
             rpm_bounds: Optional lower/upper bounds for an inner binary search
                 that selects the smallest RPM satisfying ``min_thrust``.
                 Without bounds, ``rpm`` remains fixed.
@@ -120,8 +128,7 @@ class ProblemOutputs:
             rpm_search_max_iterations: Maximum binary-search iterations.
             r_tip_bounds: Optional lower/upper blade tip-radius bounds in
                 metres. Providing them appends tip radius to the optimization
-                vector, except for ``apc_bezier``, whose radius is derived from
-                its selected ``c/R`` distribution and reference planform area.
+                vector. They are required by ``apc_bezier``.
             parametrization: Parametrization for blade dictionary generation (default: 'parametric').
             parametrization_kwargs: Additional keyword arguments to pass to generate_blade_dict.
             n_airfoils: Number of GAN airfoil anchors distributed over the span.
@@ -131,9 +138,12 @@ class ProblemOutputs:
             n_sections: Number of generated radial sections.
             n_blades: Number of propeller blades.
             v_inf: Freestream velocity passed to BEMT.
+            tbl_noise_model: TBL noise model: ``"bpm"``,
+                ``"roger-moreau"``, or ``"tno"``.
             bpm_turbulence_length_scale: BPM turbulence length scale.
             bpm_turbulence_intensity: BPM turbulence intensity.
-            observer_batch_size: Optional observer batch size for F1A and BPM.
+            observer_batch_size: Optional observer batch size for the acoustic
+                solvers.
             candidate_callback: Optional function called after every candidate.
         """
         self.environment = environment
@@ -202,27 +212,42 @@ class ProblemOutputs:
         if self.n_airfoils > self.n_sections:
             raise ValueError("n_airfoils must not exceed n_sections.")
         self.n_blades = int(n_blades)
+        self.tbl_noise_model = _normalize_tbl_noise_model(tbl_noise_model)
         self.bpm_turbulence_length_scale = float(bpm_turbulence_length_scale)
         self.bpm_turbulence_intensity = float(bpm_turbulence_intensity)
         self.observer_batch_size = observer_batch_size
         self.candidate_callback = candidate_callback
-        self.r_hub = float(r_hub)
-        self.r_tip = float(r_tip)
-        if not np.isfinite(self.r_hub) or not np.isfinite(self.r_tip):
-            raise ValueError("Geometry radii must be finite.")
-        if not 0.0 < self.r_hub < self.r_tip - 0.002:
-            raise ValueError("Geometry radii must satisfy 0 < r_hub < r_tip - 0.002 m.")
-        self.hub_to_tip_ratio = self.r_hub / self.r_tip
+        self.r_hub = (
+            APC_10X7E_HUB_RADIUS
+            if self.parametrization == "apc_bezier"
+            else float(r_hub)
+        )
+        self.fixed_root_chord = (
+            APC_10X7E_ROOT_CHORD
+            if self.parametrization == "apc_bezier"
+            else None
+        )
+        if not np.isfinite(self.r_hub) or self.r_hub <= 0.0:
+            raise ValueError("r_hub must be finite and positive.")
         self.r_tip_bounds = _validate_optional_bounds(
             r_tip_bounds,
             name="r_tip_bounds",
             lower_limit=self.r_hub + 0.002,
         )
-        if self.parametrization == "apc_bezier" and self.r_tip_bounds is not None:
+        if self.parametrization == "apc_bezier" and self.r_tip_bounds is None:
             raise ValueError(
-                "r_tip_bounds must be omitted for apc_bezier: tip radius is "
-                "derived from the selected c/R distribution and target area."
+                "r_tip_bounds are required for apc_bezier because tip radius "
+                "is an optimization variable."
             )
+        self.r_tip: float | None = None
+        if self.parametrization != "apc_bezier":
+            self.r_tip = float(r_tip)
+            if not np.isfinite(self.r_tip):
+                raise ValueError("r_tip must be finite.")
+            if not self.r_hub < self.r_tip - 0.002:
+                raise ValueError(
+                    "Geometry radii must satisfy r_hub < r_tip - 0.002 m."
+                )
         self.reference_planform_area: float | None = None
         self.reference_planform_distribution: tuple[np.ndarray, np.ndarray] | None = (
             None
@@ -239,7 +264,7 @@ class ProblemOutputs:
                 "n_nurbs_control_points",
                 DEFAULT_NURBS_CONTROL_POINTS,
             )
-        elif self.parametrization in {"area_spline", "apc_bezier"}:
+        elif self.parametrization == "area_spline":
             self._configure_area_spline_reference()
 
         shape_bounds = generate_bounds(
@@ -266,8 +291,12 @@ class ProblemOutputs:
 
         self.dim = self.bounds.shape[1]
         largest_tip_radius = (
-            self.r_tip if self.r_tip_bounds is None else self.r_tip_bounds[1]
+            self.r_tip_bounds[1]
+            if self.r_tip_bounds is not None
+            else self.r_tip
         )
+        if largest_tip_radius is None:
+            raise RuntimeError("A fixed or bounded tip radius is required.")
         if self.sphere_radius <= largest_tip_radius:
             raise ValueError(
                 "sphere_radius must be greater than the largest blade tip radius."
@@ -397,16 +426,11 @@ class ProblemOutputs:
         batch_size = values.shape[0]
         shape_parameters = values[:, : self.shape_dim]
         rpms = np.full(batch_size, self.rpm, dtype=float)
-        if self.parametrization == "apc_bezier":
-            tip_radii = np.asarray(
-                [self._apc_bezier_tip_radius(shape) for shape in shape_parameters]
-            )
-        else:
-            tip_radii = (
-                np.full(batch_size, self.r_tip, dtype=float)
-                if self.r_tip_index is None
-                else values[:, self.r_tip_index]
-            )
+        tip_radii = (
+            np.full(batch_size, self.r_tip, dtype=float)
+            if self.r_tip_index is None
+            else values[:, self.r_tip_index]
+        )
         return shape_parameters, rpms, tip_radii
 
     def generate_blade_dicts(
@@ -463,6 +487,7 @@ class ProblemOutputs:
             zip(shape_parameters, rpms, tip_radii)
         ):
             error_message: str | None = None
+            von_mises_stress: np.ndarray | None = None
             blade_dict: Mapping[str, Any] = {
                 "hub_radius": self._hub_radius_for_tip(float(tip_radius)),
                 "tip_radius": float(tip_radius),
@@ -491,21 +516,15 @@ class ProblemOutputs:
                     n_observer_times=self.simulation.n_timesteps,
                     observer_batch_size=self.observer_batch_size,
                 )
-                bpm = BPM(
-                    propeller=propeller,
-                    bemt=bemt,
-                    kinematics=f1a.kinematics,
-                    turbulence_length_scale=self.bpm_turbulence_length_scale,
-                    turbulence_intensity=self.bpm_turbulence_intensity,
-                )
-                bpm.run(
+                tbl_noise = self._build_tbl_noise_model(propeller, bemt, f1a)
+                tbl_noise.run(
                     observers=self.r_observers,
                     observer_duration=self.simulation.observer_duration,
                     n_observer_times=self.simulation.n_timesteps,
                     observer_batch_size=self.observer_batch_size,
                 )
 
-                # F1A and BPM are treated as incoherent sources, so their
+                # F1A and TBL noise are treated as incoherent sources, so their
                 # mean-square pressures add.  Use unweighted OSPL because the
                 # requested integral is defined in terms of physical pressure.
                 total_mean_square_pressure = float(
@@ -513,7 +532,7 @@ class ProblemOutputs:
                 ) ** 2 * torch.sum(
                     torch.pow(
                         10.0,
-                        torch.stack((f1a.ospl, bpm.ospl)) / 10.0,
+                        torch.stack((f1a.ospl, tbl_noise.ospl)) / 10.0,
                     ),
                     dim=0,
                 )
@@ -530,7 +549,7 @@ class ProblemOutputs:
                     torch.sum(
                         torch.pow(
                             10.0,
-                            torch.stack((f1a.oaspl, bpm.oaspl)) / 10.0,
+                            torch.stack((f1a.oaspl, tbl_noise.oaspl)) / 10.0,
                         ),
                         dim=0,
                     ).clamp_min(torch.finfo(f1a.oaspl.dtype).tiny)
@@ -558,11 +577,15 @@ class ProblemOutputs:
                     self.downwards_surface_weight,
                 )
                 stress_calc = BladeStressCalculator(propeller=propeller)
-                sigma_c, sigma_b = stress_calc.compute_stress(
+                stress_result = stress_calc.compute_full_stress(
                     material_density=self.material_density,
                     bemt=bemt,
                 )
-                max_stress = np.nanmax(np.abs(sigma_b + sigma_c[:, np.newaxis])) / 1e6
+                von_mises_stress = np.asarray(
+                    stress_result.von_mises_stress,
+                    dtype=float,
+                )
+                max_stress = np.nanmax(von_mises_stress) / 1e6
                 values = np.array(
                     [
                         figure_of_merit,
@@ -591,7 +614,7 @@ class ProblemOutputs:
                     f"Weighted Acoustic Area @ {self.contour_level:g} "
                     f"dB(A) = {acoustic_area:.4f} m^2 | "
                     f"Thrust = {thrust:.4f} N | "
-                    f"Max Stress = {max_stress:.2f} MPa"
+                    f"Max von Mises Stress = {max_stress:.2f} MPa"
                 )
             except Exception as e:
                 print(f"Error processing blade {idx}: {e}")
@@ -618,6 +641,7 @@ class ProblemOutputs:
                     acoustic_intensity=float(acoustic_intensity),
                     thrust=None if thrust is None else float(thrust),
                     max_stress=(None if max_stress is None else float(max_stress)),
+                    von_mises_stress=von_mises_stress,
                     feasible=(
                         error_message is None and output[2] <= 0.0 and output[3] <= 0.0
                     ),
@@ -632,6 +656,28 @@ class ProblemOutputs:
                 )
             )
         return torch.tensor(outputs, dtype=torch.float64, device=self.device)
+
+    def _build_tbl_noise_model(
+        self,
+        propeller: Propeller,
+        bemt: BEMT,
+        f1a: F1A,
+    ) -> BPM | RogerMoreau | TNO:
+        """Build the configured TBL solver at the selected operating point."""
+        common = {
+            "propeller": propeller,
+            "bemt": bemt,
+            "kinematics": f1a.kinematics,
+        }
+        if self.tbl_noise_model == "bpm":
+            return BPM(
+                **common,
+                turbulence_length_scale=self.bpm_turbulence_length_scale,
+                turbulence_intensity=self.bpm_turbulence_intensity,
+            )
+        if self.tbl_noise_model == "roger-moreau":
+            return RogerMoreau(**common)
+        return TNO(**common)
 
     def _select_rpm_for_thrust(
         self,
@@ -736,8 +782,6 @@ class ProblemOutputs:
 
     def _hub_radius_for_tip(self, tip_radius: float) -> float:
         """Return the candidate hub radius for the active parametrization."""
-        if self.parametrization == "apc_bezier":
-            return self.hub_to_tip_ratio * float(tip_radius)
         return self.r_hub
 
     @staticmethod
@@ -832,7 +876,7 @@ class ProblemOutputs:
             )
         code_dim = int(self.gan.latent_dim) + int(getattr(self.gan, "noise_dim", 0))
         n_airfoil_parameters = self.n_airfoils * code_dim
-        n_chord_variables = n_control_points + 1
+        n_chord_variables = n_control_points - 1
         n_twist_variables = 4
         expected_size = n_airfoil_parameters + n_chord_variables + n_twist_variables
         if shape_parameters.shape != (expected_size,):
@@ -846,8 +890,7 @@ class ProblemOutputs:
             n_airfoil_parameters : n_airfoil_parameters + n_chord_variables
         ]
         twist_parameters = shape_parameters[n_airfoil_parameters + n_chord_variables :]
-        chord_over_radius_controls = _apc_bezier_chord_controls(chord_coordinates)
-        chord_control_points = tip_radius * chord_over_radius_controls
+        chord_control_points = _apc_bezier_chord_controls(chord_coordinates)
         twist_control_points = _apc_inverse_twist_controls(
             twist_parameters,
             r_hub=hub_radius,
@@ -864,9 +907,10 @@ class ProblemOutputs:
         )
         generator_kwargs = dict(self.parametrization_kwargs)
         generator_kwargs["n_nurbs_control_points"] = n_control_points
-        # Degree n-1 with n controls is one global Bezier polynomial. Do not
-        # apply the separate piecewise tip closure: the APC-inferred tip
-        # control ratio already supplies the taper without a curvature break.
+        generator_kwargs["root_section_margin"] = 0.0
+        # Degree n-1 with n controls is one global Bezier polynomial. Its last
+        # chord control is fixed to zero, so no separate piecewise closure is
+        # needed (and no curvature break is introduced).
         generator_kwargs["nurbs_degree"] = n_control_points - 1
         for key in (
             "nurbs_tip_closure_start_fraction",
@@ -876,61 +920,18 @@ class ProblemOutputs:
             generator_kwargs.pop(key, None)
         return generator_parameters, generator_kwargs
 
-    def _apc_bezier_tip_radius(
-        self,
-        shape_parameters: np.ndarray,
-    ) -> float:
-        """Derive radius so the selected c/R curve has the target blade area."""
-        if self.reference_planform_area is None:
-            raise RuntimeError("APC-Bezier reference planform area is not set.")
-        n_control_points = int(
-            self.parametrization_kwargs.get("n_bezier_control_points", 10)
-        )
-        code_dim = int(self.gan.latent_dim) + int(getattr(self.gan, "noise_dim", 0))
-        n_airfoil_parameters = self.n_airfoils * code_dim
-        chord_coordinates = np.asarray(shape_parameters, dtype=float)[
-            n_airfoil_parameters : n_airfoil_parameters + n_control_points + 1
-        ]
-        chord_over_radius_controls = _apc_bezier_chord_controls(chord_coordinates)
-        radius = _radius_for_planform_area(
-            chord_over_radius_controls,
-            target_area=self.reference_planform_area,
-            hub_radius_fraction=self.hub_to_tip_ratio,
-            n_sections=self.n_sections,
-        )
-        if radius >= self.sphere_radius:
-            raise ValueError(
-                f"Derived tip radius {radius:.6g} m must be smaller than the "
-                f"observer-sphere radius {self.sphere_radius:.6g} m."
-            )
-        return radius
-
     def _annotate_apc_planform(
         self,
         blade_dict: dict[str, Any],
     ) -> dict[str, Any]:
-        """Record and verify the area of a radius-scaled c/R planform."""
-        if self.reference_planform_area is None:
-            raise RuntimeError("APC-Bezier reference planform area is not set.")
+        """Record dimensional and normalized APC-Bezier planform data."""
         radii = np.asarray(blade_dict["r"], dtype=float)
         chords = np.asarray(blade_dict["chord"], dtype=float)
         tip_radius = float(blade_dict["tip_radius"])
         area = float(np.trapezoid(chords, x=radii))
-        if not np.isclose(
-            area,
-            self.reference_planform_area,
-            rtol=2e-10,
-            atol=1e-14,
-        ):
-            raise RuntimeError(
-                "Radius-scaled APC-Bezier planform did not preserve the "
-                f"target area: {area:.12g} != "
-                f"{self.reference_planform_area:.12g} m^2."
-            )
         annotated = dict(blade_dict)
         annotated["chord_over_radius"] = chords / tip_radius
         annotated["planform_area"] = area
-        annotated["reference_planform_area"] = self.reference_planform_area
         annotated["hub_to_tip_ratio"] = float(blade_dict["hub_radius"]) / tip_radius
         annotated["optimized_r_over_R_range"] = (
             float(radii[0] / tip_radius),
@@ -1044,24 +1045,41 @@ def _validate_optional_bounds(
     return lower, upper
 
 
+def _normalize_tbl_noise_model(value: str) -> str:
+    """Return the canonical name of a supported TBL noise model."""
+    normalized = str(value).strip().lower().replace("_", "-").replace(" ", "-")
+    if normalized == "rogermoreau":
+        normalized = "roger-moreau"
+    if normalized not in {"bpm", "roger-moreau", "tno"}:
+        raise ValueError(
+            "tbl_noise_model must be 'bpm', 'roger-moreau', or 'tno'."
+        )
+    return normalized
+
+
 def _apc_bezier_chord_controls(coordinates: np.ndarray) -> np.ndarray:
-    """Build positive degree-9 Bezier controls for nondimensional ``c/R``."""
+    """Build single-peaked degree-9 Bezier chord controls in metres.
+
+    The root chord is fixed to the measured APC value and the tip control is
+    fixed to zero, so the curve closes exactly at the physical tip.
+    """
     values = np.asarray(coordinates, dtype=float)
     n_control_points = 10
-    n_coordinates = n_control_points + 1
+    n_coordinates = n_control_points - 1
     if values.shape != (n_coordinates,) or not np.all(np.isfinite(values)):
-        raise ValueError("APC-Bezier chord coordinates must contain 11 finite values.")
+        raise ValueError("APC-Bezier chord coordinates must contain 9 finite values.")
 
-    peak_fraction, peak_over_radius, root_ratio, tip_ratio = values[:4]
+    peak_fraction, peak_chord = values[:2]
     if not 1.0 / 9.0 <= peak_fraction <= 5.0 / 9.0:
         raise ValueError("Chord peak fraction must lie within [1/9, 5/9].")
-    if peak_over_radius <= 0.0:
-        raise ValueError("Peak chord/radius ratio must be positive.")
-    if not 0.0 < root_ratio <= 1.0:
-        raise ValueError("Chord root/peak ratio must lie within (0, 1].")
-    if not 0.0 < tip_ratio <= 1.0:
-        raise ValueError("Chord tip/peak ratio must lie within (0, 1].")
-    shape_coordinates = values[4:]
+    if peak_chord <= 0.0:
+        raise ValueError("Peak chord must be positive.")
+    if peak_chord < APC_10X7E_ROOT_CHORD:
+        raise ValueError(
+            "Peak chord must be at least the fixed 10x7E root chord "
+            f"({APC_10X7E_ROOT_CHORD:.8f} m)."
+        )
+    shape_coordinates = values[2:]
     if np.any((shape_coordinates < 0.0) | (shape_coordinates > 1.0)):
         raise ValueError("Chord shape coordinates must lie within [0, 1].")
 
@@ -1077,80 +1095,15 @@ def _apc_bezier_chord_controls(coordinates: np.ndarray) -> np.ndarray:
     right_weights = _simplex_weights(right_coordinates)
 
     controls = np.empty(n_control_points, dtype=float)
+    root_ratio = APC_10X7E_ROOT_CHORD / peak_chord
     controls[0] = root_ratio
     controls[1 : peak_index + 1] = root_ratio + (1.0 - root_ratio) * np.cumsum(
         left_weights
     )
-    controls[peak_index + 1 :] = 1.0 - (1.0 - tip_ratio) * np.cumsum(right_weights)
+    controls[peak_index + 1 :] = 1.0 - np.cumsum(right_weights)
     controls[peak_index] = 1.0
-    controls[-1] = tip_ratio
-    return peak_over_radius * controls
-
-
-def _radius_for_planform_area(
-    chord_over_radius_controls: np.ndarray,
-    *,
-    target_area: float,
-    hub_radius_fraction: float,
-    n_sections: int,
-    section_margin: float = 0.001,
-) -> float:
-    """Solve for ``R`` at fixed hub/R so the blade reaches target area."""
-    controls = np.asarray(chord_over_radius_controls, dtype=float)
-    if (
-        controls.ndim != 1
-        or controls.size < 2
-        or not np.all(np.isfinite(controls))
-        or np.any(controls <= 0.0)
-    ):
-        raise ValueError("c/R controls must be a finite positive vector.")
-    if not np.isfinite(target_area) or target_area <= 0.0:
-        raise ValueError("Target planform area must be finite and positive.")
-    if not np.isfinite(hub_radius_fraction) or not 0.0 < hub_radius_fraction < 1.0:
-        raise ValueError("Hub-radius fraction must lie strictly between 0 and 1.")
-    if n_sections < 2:
-        raise ValueError("At least two radial sections are required.")
-    if not np.isfinite(section_margin) or section_margin <= 0.0:
-        raise ValueError("Section margin must be finite and positive.")
-
-    degree = controls.size - 1
-    indices = np.arange(controls.size)
-    coefficients = np.asarray([float(comb(degree, int(index))) for index in indices])
-
-    def area(radius: float) -> float:
-        r_hub = hub_radius_fraction * radius
-        span = radius - r_hub
-        s = np.linspace(
-            section_margin / span,
-            1.0 - section_margin / span,
-            n_sections,
-        )
-        basis = (
-            coefficients
-            * s[:, np.newaxis] ** indices
-            * (1.0 - s[:, np.newaxis]) ** (degree - indices)
-        )
-        chord_over_radius = basis @ controls
-        radii = np.linspace(
-            r_hub + section_margin,
-            radius - section_margin,
-            n_sections,
-        )
-        return float(np.trapezoid(radius * chord_over_radius, x=radii))
-
-    lower = 2.0 * section_margin / (1.0 - hub_radius_fraction) + np.finfo(float).eps
-    upper = max(2.0 * lower, np.sqrt(target_area / np.min(controls)))
-    while area(upper) < target_area:
-        upper *= 2.0
-        if upper > 100.0:
-            raise RuntimeError("Could not bracket the area-matching tip radius.")
-    for _ in range(80):
-        midpoint = 0.5 * (lower + upper)
-        if area(midpoint) < target_area:
-            lower = midpoint
-        else:
-            upper = midpoint
-    return 0.5 * (lower + upper)
+    controls[-1] = 0.0
+    return peak_chord * controls
 
 
 def _apc_inverse_twist_controls(

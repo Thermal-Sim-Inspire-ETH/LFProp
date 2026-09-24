@@ -5,6 +5,8 @@ from numpy.typing import NDArray
 
 ArrayLike = NDArray[np.floating] | Sequence[float]
 DEFAULT_NURBS_CONTROL_POINTS = 5
+APC_10X7E_HUB_RADIUS = 0.01016
+APC_10X7E_ROOT_CHORD = 0.01677416
 
 
 def generate_bounds(
@@ -55,11 +57,11 @@ def generate_bounds(
                 Both use one optimizer variable per control point.
 
         For 'apc_bezier':
-            Eleven chord variables define a positive, single-peaked degree-9
-            Bezier curve for ``c/R``. Four twist variables define a decreasing
-            inverse-power law. Physical bounds are inferred from the local APC
-            corpus; the configured peak ``c/R`` upper bound may deliberately
-            extend beyond the catalogue population.
+            Nine chord variables define a nonnegative, single-peaked degree-9
+            Bezier curve in metres. Its root chord is fixed to the first 10x7E
+            station outside the physical hub, its tip chord is fixed to zero,
+            and its peak chord is independent of blade radius. Four twist
+            variables define a decreasing inverse-power law.
 
         For GAN noise (all modes):
             z_bounds (tuple): Bounds for noise dimensions (default: (-1.5, 1.5)).
@@ -238,16 +240,8 @@ def generate_bounds(
                 (1.0 / 9.0, 5.0 / 9.0),
             ),
             parametrization_kwargs.get(
-                "chord_peak_over_radius_bounds",
-                (0.16370313, 1.25419788),
-            ),
-            parametrization_kwargs.get(
-                "chord_root_peak_ratio_bounds",
-                (0.51396218, 1.0),
-            ),
-            parametrization_kwargs.get(
-                "chord_tip_peak_ratio_bounds",
-                (0.07384148, 0.19442740),
+                "chord_peak_bounds",
+                (APC_10X7E_ROOT_CHORD, 0.12),
             ),
         )
         twist_bounds = (
@@ -270,9 +264,7 @@ def generate_bounds(
         )
         named_bounds = (
             ("chord_peak_fraction_bounds", inferred_bounds[0]),
-            ("chord_peak_over_radius_bounds", inferred_bounds[1]),
-            ("chord_root_peak_ratio_bounds", inferred_bounds[2]),
-            ("chord_tip_peak_ratio_bounds", inferred_bounds[3]),
+            ("chord_peak_bounds", inferred_bounds[1]),
             ("twist_root_bounds", twist_bounds[0]),
             ("twist_tip_bounds", twist_bounds[1]),
             ("twist_exponent_bounds", twist_bounds[2]),
@@ -296,19 +288,14 @@ def generate_bounds(
             raise ValueError(
                 "chord_peak_fraction_bounds must remain within [1/9, 5/9]."
             )
-        for name in (
-            "chord_peak_over_radius_bounds",
-            "chord_root_peak_ratio_bounds",
-            "chord_tip_peak_ratio_bounds",
-        ):
+        for name in ("chord_peak_bounds",):
             if validated[name][0] <= 0.0:
                 raise ValueError(f"{name} must be positive.")
-        for name in (
-            "chord_root_peak_ratio_bounds",
-            "chord_tip_peak_ratio_bounds",
-        ):
-            if validated[name][1] > 1.0:
-                raise ValueError(f"{name} must lie within (0, 1].")
+        if validated["chord_peak_bounds"][0] < APC_10X7E_ROOT_CHORD:
+            raise ValueError(
+                "chord_peak_bounds must not fall below the fixed 10x7E root "
+                f"chord ({APC_10X7E_ROOT_CHORD:.8f} m)."
+            )
         if validated["twist_tip_bounds"][1] >= validated["twist_root_bounds"][0]:
             raise ValueError(
                 "twist_tip_bounds must remain strictly below twist_root_bounds."
@@ -318,17 +305,17 @@ def generate_bounds(
         if validated["twist_offset_bounds"][0] < 0.0:
             raise ValueError("twist_offset_bounds must be nonnegative.")
 
-        n_chord_variables = n_bezier_control_points + 1
+        # The root and tip controls are fixed. The peak location and magnitude
+        # plus seven shape coordinates define the remaining chord controls.
+        n_chord_variables = n_bezier_control_points - 1
         n_twist_variables = 4
         n_params = n_airfoil_params + n_chord_variables + n_twist_variables
         bounds = np.zeros((n_params, 2))
         _set_airfoil_bounds(bounds)
         offset = n_airfoil_params
         bounds[offset] = validated["chord_peak_fraction_bounds"]
-        bounds[offset + 1] = validated["chord_peak_over_radius_bounds"]
-        bounds[offset + 2] = validated["chord_root_peak_ratio_bounds"]
-        bounds[offset + 3] = validated["chord_tip_peak_ratio_bounds"]
-        bounds[offset + 4 : offset + n_chord_variables] = (0.0, 1.0)
+        bounds[offset + 1] = validated["chord_peak_bounds"]
+        bounds[offset + 2 : offset + n_chord_variables] = (0.0, 1.0)
         offset += n_chord_variables
         bounds[offset] = validated["twist_root_bounds"]
         bounds[offset + 1] = validated["twist_tip_bounds"]

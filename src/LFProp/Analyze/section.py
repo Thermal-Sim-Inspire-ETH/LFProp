@@ -69,6 +69,28 @@ class NeuralFoilConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class SectionCorrectionConfig:
+    """Optional 3-D and compressibility corrections for section polars.
+
+    Corrections are off by default to preserve the existing steady BEMT
+    results. Prandtl tip and hub losses are already part of the base solver.
+    """
+
+    rotational_augmentation: bool = False
+    radial_flow_correction: bool = False
+    compressibility: bool = False
+
+    def __post_init__(self) -> None:
+        for name in (
+            "rotational_augmentation",
+            "radial_flow_correction",
+            "compressibility",
+        ):
+            if not isinstance(getattr(self, name), bool):
+                raise ValueError(f"{name} must be a bool.")
+
+
+@dataclass(frozen=True, slots=True)
 class BoundaryLayerSideState:
     """Near-trailing-edge boundary-layer state for one airfoil surface."""
 
@@ -98,6 +120,8 @@ class SectionSolution:
     section_torque: float
     section_pitching_moment: float
     angle_of_attack: float
+    lift_coefficient: float
+    drag_coefficient: float
     induced_velocity: float
     tangential_induction_factor: float
     normal_force_coefficient: float
@@ -123,6 +147,7 @@ def derive_trailing_edge_skin_friction(
     momentum_thickness_over_chord: npt.ArrayLike,
     edge_velocity_ratio: npt.ArrayLike,
     shape_factor: float,
+    edge_mach_number: float = 0.0,
 ) -> float:
     """Derive signed near-TE skin friction from five NeuralFoil stations.
 
@@ -141,6 +166,8 @@ def derive_trailing_edge_skin_friction(
         )
     if (
         not np.isfinite(shape_factor)
+        or not np.isfinite(edge_mach_number)
+        or edge_mach_number < 0.0
         or not np.all(np.isfinite(theta))
         or not np.all(np.isfinite(edge_speed))
         or np.any(theta <= 0.0)
@@ -154,7 +181,9 @@ def derive_trailing_edge_skin_friction(
         2.0
         * (
             theta_derivative
-            + (shape_factor + 2.0) * theta[-1] * log_edge_speed_derivative
+            + (shape_factor + 2.0 - edge_mach_number**2)
+            * theta[-1]
+            * log_edge_speed_derivative
         )
     )
 
@@ -175,6 +204,9 @@ class SectionForces:
         hub_radius: float,
         n_blades: int,
         neuralfoil_config: NeuralFoilConfig | None = None,
+        correction_config: SectionCorrectionConfig | None = None,
+        fast_root: bool = False,
+        radial_velocity: float = 0.0,
     ) -> None:
         self.airfoil = airfoil
         self.r = r
@@ -187,6 +219,9 @@ class SectionForces:
         self.hub_radius = hub_radius
         self.n_blades = n_blades
         self.neuralfoil_config = neuralfoil_config or NeuralFoilConfig()
+        self.correction_config = correction_config or SectionCorrectionConfig()
+        self.fast_root = bool(fast_root)
+        self.radial_velocity = float(radial_velocity)
         self._tables: dict[tuple[float, float, str], _CoefficientTable] = {}
         self.v_inf = 0.0
         self.re = np.nan
@@ -371,6 +406,7 @@ class SectionForces:
                 theta_over_chord,
                 edge_velocity_ratio,
                 shape_factor,
+                edge_mach_number=self.ma * edge_velocity_ratio[-1],
             ),
             transition_x_over_c=self._output_scalar(
                 output,
@@ -389,10 +425,69 @@ class SectionForces:
             raise ValueError(f"Expected one NeuralFoil value for {key}.")
         return float(value.item())
 
+    def apply_coefficient_corrections(
+        self,
+        alpha: float,
+        lift_coefficient: float,
+        drag_coefficient: float,
+        *,
+        normal_speed: float | None = None,
+    ) -> tuple[float, float]:
+        """Apply configured corrections to an uncorrected 2-D polar sample."""
+        c_l = float(lift_coefficient)
+        c_d = float(drag_coefficient)
+        if self.correction_config.rotational_augmentation:
+            table = self._coefficient_table(self.re, self.ma)
+            alpha_zero = float(table.alpha[np.argmin(np.abs(table.lift_coefficient))])
+            cl_alpha = float(
+                np.interp(alpha_zero + 1.0, table.alpha, table.lift_coefficient)
+                - np.interp(alpha_zero - 1.0, table.alpha, table.lift_coefficient)
+            ) / np.radians(2.0)
+            attached_lift = cl_alpha * np.radians(alpha - alpha_zero)
+            alpha_abs = abs(alpha)
+            if alpha_abs <= 30.0:
+                blend = 1.0
+            elif alpha_abs < 60.0:
+                blend = 0.5 * (1.0 + np.cos(np.radians(6.0 * alpha_abs - 180.0)))
+            else:
+                blend = 0.0
+            lambda_r = (
+                self.omega
+                * self.r
+                / max(abs(self.v_inf), 1e-3 * self.omega * self.tip_radius)
+            )
+            correction = (
+                3.1
+                * lambda_r**2
+                / (1.0 + lambda_r**2)
+                * blend
+                * (self.chord / self.r) ** 2
+            )
+            c_l += correction * (attached_lift - c_l)
+
+        if self.correction_config.compressibility:
+            # Prandtl-Glauert is an optional correction for incompressible
+            # polars. Do not combine it with Mach-resolved input polars.
+            beta = max(np.sqrt(max(1.0 - self.ma**2, 0.0)), np.sqrt(1.0 - 0.9**2))
+            c_l /= beta
+            c_d /= beta
+
+        if self.correction_config.radial_flow_correction:
+            flow_speed = (
+                np.hypot(self.v_inf, self.omega * self.r)
+                if normal_speed is None
+                else normal_speed
+            )
+            flow_speed = max(float(flow_speed), 1e-9)
+            c_d *= np.sqrt(1.0 + (self.radial_velocity / flow_speed) ** 2)
+
+        return float(c_l), float(c_d)
+
     def section_parameters(self, phi: float) -> tuple[float, ...]:
         """Return aerodynamic state for an inflow angle."""
         alpha = np.degrees(self.theta - phi)
         c_l, c_d, _ = self.airfoil_coefficients(alpha, self.re, self.ma)
+        c_l, c_d = self.apply_coefficient_corrections(alpha, c_l, c_d)
 
         cos_phi = np.cos(phi)
         sin_phi = np.sin(phi)
@@ -445,6 +540,9 @@ class SectionForces:
         self,
         v_inf: float,
         prev_phi: float | None = None,
+        *,
+        calculate_boundary_layer: bool = True,
+        inflow_angle: float | None = None,
     ) -> SectionSolution:
         """Solve this section for the current operating point."""
         self.v_inf = v_inf
@@ -454,20 +552,25 @@ class SectionForces:
             self.environment.rho * local_velocity * self.chord / self.environment.mu
         )
 
-        try:
-            phi = self._select_inflow_root(prev_phi)
-        except RuntimeError:
-            warnings.warn(
-                f"Root finding did not converge at r = {self.r}",
-                RuntimeWarning,
-                stacklevel=2,
-            )
-            bracket = self._initial_phi_bracket(prev_phi)
-            phi = prev_phi if prev_phi is not None else float(np.mean(bracket))
+        if inflow_angle is not None:
+            if not np.isfinite(inflow_angle):
+                raise ValueError("inflow_angle must be finite when provided.")
+            phi = float(inflow_angle)
+        else:
+            try:
+                phi = self._select_inflow_root(prev_phi)
+            except RuntimeError:
+                warnings.warn(
+                    f"Root finding did not converge at r = {self.r}",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
+                bracket = self._initial_phi_bracket(prev_phi)
+                phi = prev_phi if prev_phi is not None else float(np.mean(bracket))
         (
             alpha,
-            _,
-            _,
+            lift_coefficient,
+            drag_coefficient,
             prandtl_loss_factor,
             induced_velocity,
             tangential_induction_factor,
@@ -482,11 +585,24 @@ class SectionForces:
             self.environment.rho * relative_velocity * self.chord / self.environment.mu
         )
         self.ma = relative_velocity / self.environment.a_inf
-        boundary_layer = self.boundary_layer_characteristics(
-            alpha,
-            self.re,
-            self.ma,
-        )
+        if calculate_boundary_layer:
+            boundary_layer = self.boundary_layer_characteristics(
+                alpha,
+                self.re,
+                self.ma,
+            )
+        else:
+            _, _, self.pitching_moment_coefficient = self.airfoil_coefficients(
+                alpha,
+                self.re,
+                self.ma,
+            )
+            nan_side = BoundaryLayerSideState(*(float("nan"),) * 6)
+            boundary_layer = BoundaryLayerState(
+                upper=nan_side,
+                lower=nan_side,
+                analysis_confidence=float("nan"),
+            )
         section_thrust = (
             self.sigma
             * np.pi
@@ -521,6 +637,8 @@ class SectionForces:
             section_torque=float(section_torque),
             section_pitching_moment=float(section_pitching_moment),
             angle_of_attack=float(alpha),
+            lift_coefficient=float(lift_coefficient),
+            drag_coefficient=float(drag_coefficient),
             induced_velocity=float(induced_velocity),
             tangential_induction_factor=float(tangential_induction_factor),
             normal_force_coefficient=float(normal_force_coefficient),
@@ -535,6 +653,11 @@ class SectionForces:
 
     def _select_inflow_root(self, prev_phi: float | None) -> float:
         """Select the most credible stable root of the BEMT residual."""
+        if self.fast_root:
+            fast_root = self._fixed_point_inflow_root(prev_phi)
+            if fast_root is not None:
+                return fast_root
+
         roots = self._candidate_inflow_roots()
         if not roots:
             return self._fallback_inflow_root(prev_phi)
@@ -558,6 +681,37 @@ class SectionForces:
             and score >= best_confidence - INFLOW_CONFIDENCE_TOLERANCE
         ]
         return self._nearest_inflow_root(credible, prev_phi)
+
+    def _fixed_point_inflow_root(self, prev_phi: float | None) -> float | None:
+        """Use a warm-started relaxed fixed point, with robust fallback."""
+        phi_min, phi_max = self._physical_phi_bounds()
+        phi = (
+            float(prev_phi)
+            if prev_phi is not None
+            else float(
+                np.arctan2(
+                    max(self.v_inf, 0.0) + 0.08 * self.omega * self.r,
+                    self.omega * self.r,
+                )
+            )
+        )
+        phi = float(np.clip(phi, phi_min, phi_max))
+        for _ in range(80):
+            try:
+                *_, axial_velocity, tangential_velocity = self.section_parameters(phi)
+                target = float(np.arctan2(axial_velocity, tangential_velocity))
+            except (ArithmeticError, FloatingPointError, ValueError):
+                return None
+            if not np.isfinite(target) or target < phi_min or target > phi_max:
+                return None
+            next_phi = 0.55 * phi + 0.45 * target
+            if (
+                abs(next_phi - phi) < 1e-7
+                and abs(self.residual_function(next_phi)) < 1e-6
+            ):
+                return float(next_phi)
+            phi = next_phi
+        return None
 
     def _candidate_inflow_roots(self) -> list[float]:
         """Locate every sign-changing residual root in the physical interval."""

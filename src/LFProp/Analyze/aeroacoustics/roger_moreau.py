@@ -786,20 +786,16 @@ class RogerMoreau:
 
         sigma_squared = x.square() + beta_squared * (span.square() + normal.square())
         sigma = torch.sqrt(sigma_squared)
-        k_0 = omega / float(self.environment.a_inf)
-        kappa = (k_0 / beta_squared) * (mach_x - x / sigma)
-        # The Roger--Moreau mean-flow parameter uses the source acoustic
-        # wavenumber, whereas kappa deliberately retains observer frequency.
         source_acoustic_wavenumber = omega_source / float(self.environment.a_inf)
         mu = source_acoustic_wavenumber * half_chord / beta_squared
-        mu_infinite = torch.abs(mu)
-        theta_a = half_chord * k_x + mu_infinite + mu * mach_x
-        theta_b_phase = half_chord * (k_x + kappa)
-        theta_b_denominator = half_chord * (torch.abs(k_x) + torch.abs(kappa))
+        streamwise_gust_parameter = half_chord * k_x
+        acoustic_flow_parameter = omega_source * half_chord / chordwise_velocity
         l_te = roger_moreau_l_te(
-            theta_a,
-            theta_b_phase,
-            theta_b_denominator,
+            streamwise_gust_parameter,
+            acoustic_flow_parameter,
+            mu,
+            mach_x,
+            x / sigma,
         )
         source_surface_s_bb = corrected_strip_pressure_psd(
             omega_source,

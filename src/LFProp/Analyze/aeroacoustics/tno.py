@@ -1,4 +1,4 @@
-"""Parchen/Moriarty TNO turbulent-boundary-layer trailing-edge noise."""
+"""Improved TNO turbulent-boundary-layer trailing-edge noise."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ import warnings
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-import numpy as np
 import torch
 
 from ..acoustic_metrics import a_weighting_db, power_ratio_to_spl
@@ -25,7 +24,7 @@ if TYPE_CHECKING:
     from ..kinematics import Kinematics
 
 
-_TNO_FREQUENCY_CHUNK_SIZE = 8
+_TNO_FREQUENCY_CHUNK_SIZE = 1
 _DIRECTIVITY_CONVECTIVE_MACH_RATIO = 0.8
 
 
@@ -50,10 +49,11 @@ class _TNOBatchOutput:
 class TNO(RogerMoreau):
     """TNO turbulent-boundary-layer trailing-edge broadband-noise model.
 
-    The wall-pressure source follows the Parchen model as implemented by
-    Moriarty, Guidati, and Migliore. It reconstructs the mean and turbulent
-    boundary-layer profiles from NeuralFoil's trailing-edge integral state and
-    evaluates the nested wall-normal/wavenumber integrals on Torch tensors.
+    The wall-pressure source follows the M2I model of Fischer, Bertagnolio,
+    and Madsen. It retains the complete vertical-velocity cross-correlation
+    and evaluates the double wall-normal integral of their Eqs. (27)--(33).
+    Mean and turbulence profiles are reconstructed from NeuralFoil's integral
+    trailing-edge state using an equilibrium mixing-length closure.
     Rotating-strip propagation uses the same retarded observer-time geometry as
     the other LFProp broadband solvers.
 
@@ -68,12 +68,7 @@ class TNO(RogerMoreau):
         rpm: Operating speed used to select a multi-point BEMT solution.
         v_inf: Freestream velocity paired with ``rpm``.
         convection_speed_ratio: Eddy convection speed divided by the local
-            reconstructed mean speed. The reference TNO implementation uses
-            ``0.7``.
-        suction_turbulence_coefficient: TNO vertical-velocity coefficient on
-            the suction face. The reference value is ``0.45``.
-        pressure_turbulence_coefficient: Corresponding pressure-face value.
-            The reference value is ``0.30``.
+            reconstructed mean speed. Fischer et al. use ``1.0``.
         min_analysis_confidence: Lowest accepted NeuralFoil confidence.
         min_skin_friction_coefficient: Lowest accepted positive skin friction.
         max_shape_factor: Largest accepted attached-flow shape factor.
@@ -100,13 +95,11 @@ class TNO(RogerMoreau):
         kinematics: Kinematics | None = None,
         rpm: float | None = None,
         v_inf: float | None = None,
-        convection_speed_ratio: float = 0.7,
-        suction_turbulence_coefficient: float = 0.45,
-        pressure_turbulence_coefficient: float = 0.30,
+        convection_speed_ratio: float = 1.0,
         min_analysis_confidence: float = 0.8,
         min_skin_friction_coefficient: float = 1.0e-4,
         max_shape_factor: float = 2.6,
-        quadrature_order: int = 32,
+        quadrature_order: int = 24,
     ) -> None:
         super().__init__(
             propeller,
@@ -119,17 +112,9 @@ class TNO(RogerMoreau):
             min_skin_friction_coefficient=min_skin_friction_coefficient,
             max_shape_factor=max_shape_factor,
         )
-        self.suction_turbulence_coefficient = self._positive_scalar(
-            suction_turbulence_coefficient,
-            "suction_turbulence_coefficient",
-        )
-        self.pressure_turbulence_coefficient = self._positive_scalar(
-            pressure_turbulence_coefficient,
-            "pressure_turbulence_coefficient",
-        )
         self.quadrature_order = int(quadrature_order)
-        if self.quadrature_order < 2:
-            raise ValueError("quadrature_order must be at least two.")
+        if self.quadrature_order < 4:
+            raise ValueError("quadrature_order must be at least four.")
 
         edge_mach = self.chordwise_velocity / float(self.environment.a_inf)
         h_k = kinematic_shape_factor(self.shape_factor, edge_mach)
@@ -200,24 +185,6 @@ class TNO(RogerMoreau):
             tno_valid,
             self.skin_friction_coefficient,
             torch.full_like(self.skin_friction_coefficient, 0.005),
-        )
-
-        solution = bemt.solution_for(self.rpm, self.v_inf)
-        angle_of_attack = torch.as_tensor(
-            np.asarray(solution["angle_of_attack_deg"], dtype=float)[self.section_mask],
-            dtype=self.dtype,
-            device=self.device,
-        )
-        self.angle_of_attack_deg = angle_of_attack
-        upper_is_suction = angle_of_attack >= 0.0
-        suction = angle_of_attack.new_tensor(self.suction_turbulence_coefficient)
-        pressure = angle_of_attack.new_tensor(self.pressure_turbulence_coefficient)
-        self.turbulence_coefficient = torch.stack(
-            (
-                torch.where(upper_is_suction, suction, pressure),
-                torch.where(upper_is_suction, pressure, suction),
-            ),
-            dim=-1,
         )
 
         self.stationary_surface_spectrum_native: torch.Tensor | None = None
@@ -297,7 +264,7 @@ class TNO(RogerMoreau):
                 _GAUSS_LEGENDRE_ORDER,
                 2,
             )
-            band_surface_power = 2.0 * torch.sum(
+            band_surface_power = torch.sum(
                 band_surface_spectrum * quadrature_weights[None, :, :, None],
                 dim=2,
             )
@@ -305,7 +272,7 @@ class TNO(RogerMoreau):
                 quadrature_frequencies.new_tensor(10.0),
                 a_weighting_db(quadrature_frequencies) / 10.0,
             )
-            band_surface_a_power = 2.0 * torch.sum(
+            band_surface_a_power = torch.sum(
                 band_surface_spectrum
                 * quadrature_weights[None, :, :, None]
                 * a_weight_power[None, :, :, None],
@@ -348,7 +315,7 @@ class TNO(RogerMoreau):
             raise RuntimeError("TNO produced no observer spectra.")
 
         self.s_bb_native = self.observer_surface_spectrum_native.sum(dim=-1)
-        self.pressure_psd_pa2_hz = 4.0 * torch.pi * self.s_bb_native
+        self.pressure_psd_pa2_hz = 2.0 * torch.pi * self.s_bb_native
         reference_pressure_squared = float(self.environment.p_ref) ** 2
         self.psd_level_db_hz = power_ratio_to_spl(
             self.pressure_psd_pa2_hz / reference_pressure_squared
@@ -397,7 +364,6 @@ class TNO(RogerMoreau):
                 self._tno_edge_velocity_ratio,
                 self._tno_skin_friction_coefficient,
                 self._tno_boundary_layer_thickness,
-                self.turbulence_coefficient,
                 density=float(self.environment.rho),
                 kinematic_viscosity=(
                     float(self.environment.mu) / float(self.environment.rho)

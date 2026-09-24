@@ -5,9 +5,9 @@
 latent_dim = 4
 noise_dim = 0
 bezier_degree = 31
-n_points = 500
+n_points = 192
 # checkpoint = "/media/inspire-data/Teams/Groups/ThermalSim/Projects/Public/BAZL Propeller/AirfoilGAN Models/Large dataset/large500_latentdim4_noisedim0/checkpoint_50000.pth"
-checkpoint = 'N:/Teams/Groups/ThermalSim/Projects/Public/BAZL Propeller/AirfoilGAN Models/Large dataset/large500_latentdim4_noisedim0/checkpoint_50000.pth'
+checkpoint = 'Y:\PropGen\Training Runs\large_camber_thickness\latent4\checkpoint_50000.pth'
 
 [airfoils]
 n_airfoils = 1
@@ -27,12 +27,9 @@ observer_batch_size = 1000
 device = "auto"
 
 [geometry]
-r_hub = 0.02794
-# For apc_bezier this defines a fixed r_hub/R ratio with the nominal r_tip;
-# each candidate scales its hub radius with its area-derived tip radius.
-# Nominal radius used to define the fixed 10x7E reference-area interval.
-# For apc_bezier, each candidate's radius is derived from c/R and that area.
-r_tip = 0.127
+# APC-Bezier uses the measured 10x7E hub radius (0.01016 m) internally;
+# tip radius is always optimized.
+r_tip_bounds = [0.075, 0.127]
 
 [problem]
 # Used when rpm_bounds is omitted. Otherwise, each candidate binary-searches
@@ -42,7 +39,7 @@ rpm_bounds = [5000.0, 15000.0]
 rpm_search_tolerance = 10
 rpm_search_max_iterations = 50
 # Equal-area Fibonacci samples on the downward (y < 0) hemisphere.
-n_downward_hemisphere_observers = 400
+n_downward_hemisphere_observers = 200
 sphere_radius = 5.0
 # Additional planar grid used only to report the legacy weighted acoustic area.
 n_observers_per_side = 20
@@ -56,34 +53,32 @@ min_thrust = 8.0
 material_density = 1700.0
 material_strength = 75.83
 parametrization = "apc_bezier"
-n_sections = 50
+n_sections = 30
 n_blades = 2
 v_inf = 0.0
 
 [turbulence]
+# Turbulent-boundary-layer model: "bpm", "roger-moreau", or "tno".
+tbl_noise_model = "bpm"
+# These inflow-turbulence settings are used only by BPM.
 bpm_turbulence_length_scale = 1.0
 bpm_turbulence_intensity = 1e-4
 
 [problem.parametrization_kwargs]
-# APC-corpus parametrization: a global degree-9, positive, single-peaked
-# Bezier c/R curve and a decreasing inverse-power twist law. Shape limits are
-# based on the 5th and 95th percentiles of 421 usable APC propellers.
+# APC-inspired parametrization: a global degree-9, nonnegative, single-peaked
+# dimensional chord curve and a decreasing inverse-power twist law.
 n_bezier_control_points = 10
 chord_peak_fraction_bounds = [0.1111111111111111, 0.5555555555555556]
-# APC peak c/R has p05=0.16370313 and p95=0.31354947. Keep the APC p05 lower
-# bound but allow four times the APC p95 to explore short, very wide blades.
-chord_peak_over_radius_bounds = [0.16370313, 1.25419788]
-chord_root_peak_ratio_bounds = [0.01, 1.0]
-chord_tip_peak_ratio_bounds = [0.01, 1.0]
+# Peak chord is independent of radius. The root endpoint is fixed internally to
+# 0.01677416 m: the first 10x7E chord station outside its physical hub.
+chord_peak_bounds = [0.01677416, 0.12]
+# The degree-9 chord curve is constrained to zero at the physical tip.
 # Widen the corpus-derived envelope to admit twists from 0 to 60 degrees while
 # keeping root and tip ranges disjoint, so every generated law decreases.
 twist_root_bounds = [20, 60.0]
 twist_tip_bounds = [0.0, 19.99999999]
 twist_exponent_bounds = [0.05, 7.66838106]
 twist_offset_bounds = [0.13449954, 2.0]
-# Each candidate first selects c/R. LFProp then solves for its tip radius and
-# scales chord by that radius so one-blade area equals the 10x7E target area.
-reference_blade_path = "Data/10x7E.pkl"
 # Sections are stacked on their geometric midchord by LFProp.
 
 # Alternative unconstrained-area NURBS parametrization:
@@ -109,7 +104,7 @@ n_runs = 5
 verbose = true
 # Hypervolume reference: FoM = 0, -I_a,down = -1 W/m^2.
 ref_point = [0.0, -1.0]
-output_dir = "Datasets/Optimization Results/NSGAII/APCBezier/derived_radius_1AF"
+output_dir = "Datasets/Optimization Results/NSGAII/APCBezier/free_radius_free_chord"
 filename_prefix = "run"
 seeds = []
 # eta_schedule = [20.0, 3.0, 50.0]

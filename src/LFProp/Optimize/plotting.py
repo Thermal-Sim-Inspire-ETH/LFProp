@@ -12,10 +12,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
-from .geometry_generation import HUB_GEOMETRY_TYPES
 from .problem import CandidateEvaluation
-
-M_PER_INCH = 0.0254
 
 _OBJECTIVE_INTENSITY_MAX = 1.0e-4
 _OBJECTIVE_INTENSITY_MIN_SPAN = 1.0e-6
@@ -130,6 +127,30 @@ def _resample_closed_profile(profile: np.ndarray, point_count: int) -> np.ndarra
     )
 
 
+def _resample_closed_values(
+    profile: np.ndarray,
+    values: np.ndarray,
+    point_count: int,
+) -> np.ndarray:
+    """Resample point values with the same perimeter coordinates as a profile."""
+    profile = np.asarray(profile, dtype=float)
+    values = np.asarray(values, dtype=float)
+    if values.shape != (profile.shape[0],):
+        raise ValueError("Surface values must match the airfoil point count.")
+    if np.linalg.norm(profile[0] - profile[-1]) <= 1.0e-12:
+        profile = profile[:-1]
+        values = values[:-1]
+    closed_profile = np.vstack((profile, profile[0]))
+    closed_values = np.concatenate((values, values[:1]))
+    distance = np.concatenate(
+        ([0.0], np.cumsum(np.linalg.norm(np.diff(closed_profile, axis=0), axis=1)))
+    )
+    if distance[-1] <= np.finfo(float).eps:
+        raise ValueError("Airfoil profile perimeter must be positive.")
+    query = np.linspace(0.0, distance[-1], point_count, endpoint=False)
+    return np.interp(query, distance, closed_values)
+
+
 @dataclass(frozen=True, slots=True)
 class _ObjectivePoint:
     """Lightweight history record that does not retain blade geometry."""
@@ -175,6 +196,7 @@ class LiveOptimizationPlotter:
         self.events: list[_ObjectivePoint] = []
         self.run_index: int | None = None
         self._closed = False
+        self._stress_colorbar: Any | None = None
 
         self.figure = plt.figure(figsize=(14.0, 8.0), layout="constrained")
         grid = self.figure.add_gridspec(2, 2)
@@ -402,6 +424,7 @@ class LiveOptimizationPlotter:
         )
 
     def _prepare_empty_geometry_axis(self) -> None:
+        self._remove_stress_colorbar()
         axis = self.geometry_axis
         axis.clear()
         axis.set_axis_off()
@@ -489,6 +512,7 @@ class LiveOptimizationPlotter:
             )
 
     def _draw_propeller(self, event: CandidateEvaluation) -> None:
+        self._remove_stress_colorbar()
         axis = self.geometry_axis
         axis.clear()
 
@@ -499,50 +523,67 @@ class LiveOptimizationPlotter:
             verbose=False,
         )
 
-        blade_color = plt.colormaps["Blues"](0.72)
-        radial_extent = max(
-            float(np.max(np.abs(x_mesh))),
-            float(np.max(np.abs(y_mesh))),
-        )
+        stress_mpa = self._stress_mesh(event)
+        if stress_mpa is None:
+            blade_color = plt.colormaps["Blues"](0.72)
+            surface_style = {"color": blade_color, "shade": True}
+            root_cap_color = blade_color
+            tip_cap_color = blade_color
+        else:
+            cmap = plt.colormaps["viridis"]
+            stress_max = max(float(np.nanmax(stress_mpa)), np.finfo(float).eps)
+            norm = matplotlib.colors.Normalize(vmin=0.0, vmax=stress_max)
+            surface_style = {
+                "facecolors": cmap(norm(stress_mpa)),
+                "shade": False,
+            }
+            root_cap_color = cmap(norm(np.nanmax(stress_mpa[:, 0])))
+            tip_cap_color = cmap(norm(np.nanmax(stress_mpa[:, -1])))
+            mappable = matplotlib.cm.ScalarMappable(norm=norm, cmap=cmap)
+            mappable.set_array(stress_mpa)
+            self._stress_colorbar = self.figure.colorbar(
+                mappable,
+                ax=axis,
+                shrink=0.58,
+                pad=0.02,
+                aspect=14,
+            )
+            self._stress_colorbar.set_label("Von-Mises-Spannung [MPa]")
+
         axis.plot_surface(
             x_mesh,
             y_mesh,
             z_mesh,
-            color=blade_color,
             linewidth=0.0,
             antialiased=True,
-            shade=True,
             alpha=0.92,
+            **surface_style,
         )
         self._draw_blade_cap(
             x_mesh[:, 0],
             y_mesh[:, 0],
             z_mesh[:, 0],
-            blade_color,
+            root_cap_color,
         )
         self._draw_blade_cap(
             x_mesh[:, -1],
             y_mesh[:, -1],
             z_mesh[:, -1],
-            blade_color,
+            tip_cap_color,
         )
 
-        hub_radius, hub_half_height = _hub_dimensions(event.geometry)
-        self._draw_hub(hub_radius, hub_half_height)
-
-        tip_radius = float(event.geometry.get("tip_radius", radial_extent))
-        plot_radius = 1.08 * max(radial_extent, tip_radius, hub_radius)
-        axial_extent = max(
-            float(np.max(np.abs(z_mesh))),
-            hub_half_height,
-            0.15 * plot_radius,
+        x_limits = _padded_limits(x_mesh, padding_fraction=0.08)
+        y_limits = _padded_limits(y_mesh, padding_fraction=0.025)
+        z_limits = _padded_limits(z_mesh, padding_fraction=0.12)
+        axis.set_xlim(*x_limits)
+        axis.set_ylim(*y_limits)
+        axis.set_zlim(*z_limits)
+        data_spans = tuple(
+            upper - lower for lower, upper in (x_limits, y_limits, z_limits)
         )
-        axis.set_xlim(-plot_radius, plot_radius)
-        axis.set_ylim(-plot_radius, plot_radius)
-        axis.set_zlim(-axial_extent, axial_extent)
         axis.set_box_aspect(
-            (plot_radius, plot_radius, axial_extent),
-            zoom=1.35,
+            data_spans,
+            zoom=1.6,
         )
         axis.view_init(elev=28.0, azim=-55.0)
         axis.set_axis_off()
@@ -553,6 +594,7 @@ class LiveOptimizationPlotter:
         event: CandidateEvaluation,
         error: Exception,
     ) -> None:
+        self._remove_stress_colorbar()
         axis = self.geometry_axis
         axis.clear()
         axis.set_axis_off()
@@ -571,6 +613,32 @@ class LiveOptimizationPlotter:
             wrap=True,
         )
 
+    def _stress_mesh(self, event: CandidateEvaluation) -> np.ndarray | None:
+        """Resample candidate von Mises stress onto the preview surface."""
+        if event.von_mises_stress is None:
+            return None
+        profiles = np.asarray(event.geometry["airfoils"], dtype=float)
+        stress = np.asarray(event.von_mises_stress, dtype=float)
+        if stress.shape != profiles.shape[:2]:
+            raise ValueError(
+                "Von Mises stress must match the blade airfoil-point grid."
+            )
+        if not np.all(np.isfinite(stress)) or np.any(stress < 0.0):
+            raise ValueError("Von Mises stress must be finite and nonnegative.")
+        sections = np.stack(
+            [
+                _resample_closed_values(profile, values, self.airfoil_points)
+                for profile, values in zip(profiles, stress, strict=True)
+            ]
+        )
+        closed = np.concatenate((sections, sections[:, :1]), axis=1)
+        return (closed / 1.0e6).T
+
+    def _remove_stress_colorbar(self) -> None:
+        if self._stress_colorbar is not None:
+            self._stress_colorbar.remove()
+            self._stress_colorbar = None
+
     def _draw_blade_cap(
         self,
         x: np.ndarray,
@@ -586,35 +654,6 @@ class LiveOptimizationPlotter:
             alpha=0.92,
         )
         self.geometry_axis.add_collection3d(cap)
-
-    def _draw_hub(self, radius: float, half_height: float) -> None:
-        theta = np.linspace(0.0, 2.0 * np.pi, 64)
-        axial = np.array([-half_height, half_height])
-        theta_side, axial_side = np.meshgrid(theta, axial)
-        self.geometry_axis.plot_surface(
-            radius * np.cos(theta_side),
-            radius * np.sin(theta_side),
-            axial_side,
-            color="0.35",
-            linewidth=0.0,
-            shade=True,
-            alpha=1.0,
-        )
-
-        radial = np.linspace(0.0, radius, 12)
-        theta_cap, radial_cap = np.meshgrid(theta, radial)
-        cap_x = radial_cap * np.cos(theta_cap)
-        cap_y = radial_cap * np.sin(theta_cap)
-        for z_value in (-half_height, half_height):
-            self.geometry_axis.plot_surface(
-                cap_x,
-                cap_y,
-                np.full_like(cap_x, z_value),
-                color="0.42",
-                linewidth=0.0,
-                shade=True,
-                alpha=1.0,
-            )
 
     def _refresh(self) -> None:
         self.figure.savefig(self.output_path, dpi=150)
@@ -643,17 +682,23 @@ def _pareto_front(
     return [finite[index] for index in front_indices]
 
 
-def _hub_dimensions(geometry: Mapping[str, Any]) -> tuple[float, float]:
-    hub_geometry = HUB_GEOMETRY_TYPES.get(str(geometry.get("hub_geometry_key", "")))
-    if hub_geometry is not None:
-        outer_radius_in, _, thickness_in = hub_geometry
-        return (
-            float(outer_radius_in) * M_PER_INCH,
-            0.5 * float(thickness_in) * M_PER_INCH,
-        )
-
-    radius = float(geometry["hub_radius"])
-    return radius, 0.2 * radius
+def _padded_limits(
+    values: np.ndarray,
+    *,
+    padding_fraction: float,
+) -> tuple[float, float]:
+    """Return tight finite limits with a small nonzero display margin."""
+    values = np.asarray(values, dtype=float)
+    if values.size == 0 or not np.all(np.isfinite(values)):
+        raise ValueError("Plot coordinates must be finite and nonempty.")
+    lower = float(np.min(values))
+    upper = float(np.max(values))
+    span = upper - lower
+    if span <= np.finfo(float).eps:
+        scale = max(abs(lower), abs(upper), 1.0)
+        span = 1.0e-6 * scale
+    padding = float(padding_fraction) * span
+    return lower - padding, upper + padding
 
 
 def _objective_title(

@@ -10,7 +10,11 @@ import aerosandbox as asb
 import numpy as np
 import pandas as pd
 
-from .section import NeuralFoilConfig, SectionForces
+from .section import NeuralFoilConfig, SectionCorrectionConfig, SectionForces
+
+_DEFAULT_AIRFOIL_COEFFICIENTS = SectionForces.airfoil_coefficients
+_DEFAULT_COEFFICIENT_CORRECTIONS = SectionForces.apply_coefficient_corrections
+_DEFAULT_SECTION_PARAMETERS = SectionForces.section_parameters
 
 if TYPE_CHECKING:
     from ..propeller import Propeller
@@ -23,6 +27,8 @@ SOLUTION_COLUMNS: Final[tuple[str, ...]] = (
     "twist",
     "inflow_angle_deg",
     "angle_of_attack_deg",
+    "lift_coefficient",
+    "drag_coefficient",
     "normal_force_coefficient",
     "tangential_force_coefficient",
     "pitching_moment_coefficient",
@@ -90,6 +96,16 @@ class BEMT:
             Each value is combined with every RPM value. Mutually exclusive
             with ``v_inf``.
         neuralfoil_config: NeuralFoil model and transition configuration.
+        correction_config: Optional section-level corrections. Defaults
+            preserve existing results.
+        collective_deg: Uniform pitch increment applied to every blade section.
+        fast_root: On scalar solves and vectorized-solver fallbacks, try a
+            warm-started fixed-point solve before the robust all-roots scan.
+        vectorized_root: Solve active radial sections together with NumPy
+            Picard iteration, falling back to scalar root selection for any
+            section that does not converge. Set False to use scalar solves.
+        radial_velocity: Optional spanwise flow speed, scalar or one value per
+            blade section. Used only by the radial-flow drag correction.
     """
 
     def __init__(
@@ -100,10 +116,32 @@ class BEMT:
         *,
         J: OperatingInput | None = None,
         neuralfoil_config: NeuralFoilConfig | None = None,
+        correction_config: SectionCorrectionConfig | None = None,
+        collective_deg: float = 0.0,
+        fast_root: bool = False,
+        vectorized_root: bool = True,
+        radial_velocity: OperatingInput = 0.0,
     ) -> None:
         self.propeller = propeller
         self.environment = propeller.environment
         self.neuralfoil_config = neuralfoil_config or NeuralFoilConfig()
+        self.correction_config = correction_config or SectionCorrectionConfig()
+        self.collective_deg = float(collective_deg)
+        self.fast_root = bool(fast_root)
+        self.vectorized_root = bool(vectorized_root)
+        if not np.isfinite(self.collective_deg):
+            raise ValueError("collective_deg must be finite.")
+        radial_velocity_array = np.asarray(radial_velocity, dtype=float)
+        if radial_velocity_array.ndim == 0:
+            self.radial_velocity = np.full(
+                self.propeller.n_sections, float(radial_velocity_array)
+            )
+        elif radial_velocity_array.shape == (self.propeller.n_sections,):
+            self.radial_velocity = radial_velocity_array.copy()
+        else:
+            raise ValueError("radial_velocity must be scalar or one value per section.")
+        if not np.all(np.isfinite(self.radial_velocity)):
+            raise ValueError("radial_velocity values must be finite.")
 
         self.rpm = self._normalize_operating_values(rpm)
 
@@ -137,6 +175,7 @@ class BEMT:
             asb.Airfoil(coordinates=coordinates)
             for coordinates in self.propeller.geometry["airfoils"]
         ]
+        self._section_cache: dict[float, list[tuple[int, SectionForces]]] = {}
         self.solution_data = self._solve()
         self.performance = self._integrate_performance()
 
@@ -190,6 +229,8 @@ class BEMT:
 
     def _build_sections(self, rpm: float) -> list[tuple[int, SectionForces]]:
         """Create fresh section solvers for the active RPM."""
+        if rpm in self._section_cache:
+            return self._section_cache[rpm]
         geometry = self.propeller.geometry
         omega = 2.0 * np.pi * rpm / 60.0
         tip_radius = float(geometry["tip_radius"])
@@ -201,7 +242,7 @@ class BEMT:
             section_radius = float(geometry["r"][index])
             section_width = float(geometry["dr"][index])
             section_chord = float(geometry["chord"][index])
-            section_twist = float(geometry["twist"][index])
+            section_twist = float(geometry["twist"][index]) + self.collective_deg
             sections.append(
                 (
                     int(index),
@@ -217,30 +258,47 @@ class BEMT:
                         hub_radius=hub_radius,
                         n_blades=self.propeller.n_blades,
                         neuralfoil_config=self.neuralfoil_config,
+                        correction_config=self.correction_config,
+                        fast_root=self.fast_root,
+                        radial_velocity=float(self.radial_velocity[index]),
                     ),
                 )
             )
 
+        self._section_cache[rpm] = sections
         return sections
 
     def _solve_operating_point(
         self,
         sections: list[tuple[int, SectionForces]],
         v_inf: float,
+        previous_phi: float | None = None,
+        *,
+        calculate_boundary_layer: bool = True,
     ) -> pd.DataFrame:
         """Solve one operating point, warm-starting along the blade radius."""
         rows = [
             self._empty_section_row(section_index)
             for section_index in range(self.propeller.n_sections)
         ]
-        previous_phi: float | None = None
-
+        vectorized_roots = (
+            self._vectorized_inflow_roots(sections, v_inf, previous_phi)
+            if self.vectorized_root
+            else None
+        )
         for section_index, section in sections:
+            inflow_angle = (
+                None
+                if vectorized_roots is None
+                else vectorized_roots.get(section_index)
+            )
             row = self._solve_section(
                 section,
                 section_index,
                 v_inf,
                 previous_phi,
+                calculate_boundary_layer=calculate_boundary_layer,
+                inflow_angle=inflow_angle,
             )
             if np.isfinite(row[4]):
                 previous_phi = float(np.radians(row[4]))
@@ -250,17 +308,248 @@ class BEMT:
         frame.index = pd.RangeIndex(len(frame), name="section")
         return frame
 
+    def _vectorized_inflow_roots(
+        self,
+        sections: list[tuple[int, SectionForces]],
+        v_inf: float,
+        previous_phi: float | None,
+    ) -> dict[int, float | None] | None:
+        """Solve active-section inflow angles in one NumPy Picard iteration.
+
+        Coefficient polars remain section-specific, but are stacked into a
+        radial table for batched interpolation. Nonconverged sections use the
+        existing scalar root selector, preserving its robust fallback.
+        """
+        if (
+            not sections
+            or any(type(section) is not SectionForces for _, section in sections)
+            or SectionForces.airfoil_coefficients is not _DEFAULT_AIRFOIL_COEFFICIENTS
+            or SectionForces.apply_coefficient_corrections
+            is not _DEFAULT_COEFFICIENT_CORRECTIONS
+            or SectionForces.section_parameters is not _DEFAULT_SECTION_PARAMETERS
+        ):
+            return None
+
+        radial_count = len(sections)
+        radius = np.empty(radial_count)
+        chord = np.empty(radial_count)
+        theta = np.empty(radial_count)
+        radial_velocity = np.empty(radial_count)
+        mach = np.empty(radial_count)
+        tables = []
+        omega = sections[0][1].omega
+
+        for row, (_, section) in enumerate(sections):
+            section.v_inf = v_inf
+            local_velocity = np.hypot(v_inf, omega * section.r)
+            section.ma = local_velocity / section.environment.a_inf
+            section.re = (
+                section.environment.rho
+                * local_velocity
+                * section.chord
+                / section.environment.mu
+            )
+            radius[row] = section.r
+            chord[row] = section.chord
+            theta[row] = section.theta
+            radial_velocity[row] = section.radial_velocity
+            mach[row] = section.ma
+            tables.append(section._coefficient_table(section.re, section.ma))
+
+        alpha_grid = tables[0].alpha
+        if any(
+            table.alpha.shape != alpha_grid.shape
+            or not np.array_equal(table.alpha, alpha_grid)
+            for table in tables[1:]
+        ):
+            return None
+        cl_table = np.stack([table.lift_coefficient for table in tables])
+        cd_table = np.stack([table.drag_coefficient for table in tables])
+        if not np.all(np.isfinite(cl_table)) or not np.all(np.isfinite(cd_table)):
+            return None
+
+        tip_radius = sections[0][1].tip_radius
+        n_blades = sections[0][1].n_blades
+        omega_radius = omega * radius
+        solidity = n_blades * chord / (2.0 * np.pi * radius)
+        phi_grid = sections[0][1]._phi_grid
+        f_grid = np.stack([section._f_grid for _, section in sections])
+
+        rotational_correction = np.zeros(radial_count)
+        rotational_alpha_zero = np.zeros(radial_count)
+        rotational_cl_alpha = np.zeros(radial_count)
+        if self.correction_config.rotational_augmentation:
+            for row, table in enumerate(tables):
+                alpha_zero = float(table.alpha[np.argmin(np.abs(table.lift_coefficient))])
+                rotational_alpha_zero[row] = alpha_zero
+                rotational_cl_alpha[row] = (
+                    np.interp(alpha_zero + 1.0, table.alpha, table.lift_coefficient)
+                    - np.interp(alpha_zero - 1.0, table.alpha, table.lift_coefficient)
+                ) / np.radians(2.0)
+            lambda_r = omega_radius / np.maximum(
+                abs(v_inf), 1e-3 * omega * tip_radius
+            )
+            rotational_correction = (
+                3.1
+                * lambda_r**2
+                / (1.0 + lambda_r**2)
+                * (chord / radius) ** 2
+            )
+
+        if self.correction_config.compressibility:
+            beta = np.maximum(
+                np.sqrt(np.maximum(1.0 - mach**2, 0.0)), np.sqrt(1.0 - 0.9**2)
+            )
+        else:
+            beta = np.ones(radial_count)
+        if self.correction_config.radial_flow_correction:
+            radial_drag_factor = np.sqrt(
+                1.0
+                + (radial_velocity / np.maximum(np.hypot(v_inf, omega_radius), 1e-9)) ** 2
+            )
+        else:
+            radial_drag_factor = np.ones(radial_count)
+
+        def evaluate(phi: np.ndarray):
+            alpha = np.degrees(theta - phi)
+            alpha_clamped = np.clip(alpha, alpha_grid[0], alpha_grid[-1])
+            high = np.clip(
+                np.searchsorted(alpha_grid, alpha_clamped, side="right"),
+                1,
+                alpha_grid.size - 1,
+            )
+            low = high - 1
+            row_indices = np.arange(radial_count)
+            weight = (alpha_clamped - alpha_grid[low]) / (
+                alpha_grid[high] - alpha_grid[low]
+            )
+            c_l = cl_table[row_indices, low] + weight * (
+                cl_table[row_indices, high] - cl_table[row_indices, low]
+            )
+            c_d = cd_table[row_indices, low] + weight * (
+                cd_table[row_indices, high] - cd_table[row_indices, low]
+            )
+
+            if self.correction_config.rotational_augmentation:
+                alpha_abs = np.abs(alpha)
+                blend = np.where(
+                    alpha_abs <= 30.0,
+                    1.0,
+                    np.where(
+                        alpha_abs < 60.0,
+                        0.5 * (1.0 + np.cos(np.radians(6.0 * alpha_abs - 180.0))),
+                        0.0,
+                    ),
+                )
+                attached_lift = rotational_cl_alpha * np.radians(
+                    alpha - rotational_alpha_zero
+                )
+                correction = rotational_correction * blend
+                c_l += correction * (attached_lift - c_l)
+            c_l /= beta
+            c_d = c_d / beta * radial_drag_factor
+
+            sin_phi = np.sin(phi)
+            cos_phi = np.cos(phi)
+            normal = c_l * cos_phi - c_d * sin_phi
+            tangential = c_l * sin_phi + c_d * cos_phi
+            phi_clamped = np.clip(phi, phi_grid[0], phi_grid[-1])
+            f_high = np.clip(
+                np.searchsorted(phi_grid, phi_clamped, side="right"),
+                1,
+                phi_grid.size - 1,
+            )
+            f_low = f_high - 1
+            f_weight = (phi_clamped - phi_grid[f_low]) / (
+                phi_grid[f_high] - phi_grid[f_low]
+            )
+            row_indices = np.arange(radial_count)
+            loss = f_grid[row_indices, f_low] + f_weight * (
+                f_grid[row_indices, f_high] - f_grid[row_indices, f_low]
+            )
+            denominator = 4.0 * loss * sin_phi * cos_phi
+            axial_term = solidity * normal / denominator
+            tangential_term = solidity * tangential / denominator
+            induced_velocity = (
+                omega_radius * axial_term / (1.0 + tangential_term)
+            )
+            tangential_induction = tangential_term / (1.0 + tangential_term)
+            axial_velocity = v_inf + induced_velocity
+            tangential_velocity = omega_radius * (1.0 - tangential_induction)
+            target = np.arctan2(axial_velocity, tangential_velocity)
+            residual = np.tan(phi) - axial_velocity / tangential_velocity
+            return target, residual
+
+        phi = np.arctan2(
+            max(v_inf, 0.0) + 0.08 * omega_radius,
+            omega_radius,
+        )
+        phi_min = np.full(radial_count, np.radians(0.1))
+        phi_max = np.full(radial_count, np.radians(89.9))
+        residual_at_zero = evaluate(np.full(radial_count, 1e-6))[1]
+        negative = residual_at_zero > 0.0
+        phi_min[negative] = np.radians(-89.9)
+        phi_max[negative] = np.radians(-0.1)
+        phi = np.clip(phi, phi_min, phi_max)
+
+        converged = np.zeros(radial_count, dtype=bool)
+        invalid = np.zeros(radial_count, dtype=bool)
+        for _ in range(80):
+            target, _ = evaluate(phi)
+            invalid |= ~np.isfinite(target) | (target < phi_min) | (target > phi_max)
+            next_phi = 0.55 * phi + 0.45 * target
+            _, residual = evaluate(next_phi)
+            active = ~(converged | invalid)
+            newly_converged = (
+                active
+                & (np.abs(next_phi - phi) < 1e-7)
+                & (np.abs(residual) < 1e-6)
+            )
+            phi = np.where(active, next_phi, phi)
+            converged |= newly_converged
+            if np.all(converged | invalid):
+                break
+
+        stability_step = np.radians(0.01)
+        target_plus = evaluate(phi + stability_step)[0]
+        target_minus = evaluate(phi - stability_step)[0]
+        fixed_point_slope = (target_plus - target_minus) / (2.0 * stability_step)
+        converged &= np.isfinite(fixed_point_slope) & (np.abs(fixed_point_slope) < 1.0)
+
+        roots: dict[int, float | None] = {}
+        radial_continuation = previous_phi
+        for row, (section_index, section) in enumerate(sections):
+            if converged[row] and np.isfinite(phi[row]):
+                selected_phi = float(phi[row])
+            else:
+                try:
+                    selected_phi = section._select_inflow_root(radial_continuation)
+                except RuntimeError:
+                    selected_phi = None
+            roots[section_index] = selected_phi
+            if selected_phi is not None:
+                radial_continuation = selected_phi
+        return roots
+
     def _solve_section(
         self,
         section: SectionForces,
         section_index: int,
         v_inf: float,
         previous_phi: float | None,
+        *,
+        calculate_boundary_layer: bool = True,
+        inflow_angle: float | None = None,
     ) -> list[float]:
         """Solve one radial section and format its output row."""
         geometry = self.propeller.geometry
         try:
-            solution = section.solve(v_inf, prev_phi=previous_phi)
+            solution = section.solve(
+                v_inf,
+                prev_phi=previous_phi,
+                calculate_boundary_layer=calculate_boundary_layer,
+                inflow_angle=inflow_angle,
+            )
         except RuntimeError as error:
             warnings.warn(
                 f"BEMT section at r={geometry['r'][section_index]} m failed: {error}",
@@ -273,9 +562,11 @@ class BEMT:
             float(geometry["r"][section_index]),
             float(geometry["dr"][section_index]),
             float(geometry["chord"][section_index]),
-            float(geometry["twist"][section_index]),
+            float(np.degrees(section.theta)),
             float(np.degrees(solution.inflow_angle)),
             solution.angle_of_attack,
+            solution.lift_coefficient,
+            solution.drag_coefficient,
             solution.normal_force_coefficient,
             solution.tangential_force_coefficient,
             solution.pitching_moment_coefficient,

@@ -13,7 +13,7 @@ class ProblemLike(Protocol):
 
     gan: Any
     r_hub: float
-    r_tip: float
+    r_tip: float | None
     parametrization: str
     parametrization_kwargs: dict[str, Any]
     n_airfoils: int

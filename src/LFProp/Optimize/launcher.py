@@ -264,19 +264,20 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
             "Nominal-span reference planform area: "
             f"{problem.reference_planform_area:.10f} m^2 per blade"
         )
-        if problem.parametrization == "apc_bezier":
-            print(
-                "Tip radius: derived from candidate c/R to preserve the "
-                "reference planform area"
-            )
-            print(
-                "Hub radius: scaled with candidate tip radius at fixed "
-                f"r_hub/R = {problem.hub_to_tip_ratio:.6f}"
-            )
         print(
             "Reference twist envelope: "
             f"{problem.reference_twist_bounds[0]:.4f} to "
             f"{problem.reference_twist_bounds[1]:.4f} deg"
+        )
+    elif problem.parametrization == "apc_bezier":
+        print(
+            "Planform area: unconstrained; tip radius and dimensional peak "
+            "chord are independent optimization variables"
+        )
+        print(
+            "Fixed 10x7E root geometry: "
+            f"hub radius {problem.r_hub:.8f} m, "
+            f"root chord {problem.fixed_root_chord:.8f} m"
         )
 
     live_plotter = _build_live_plotter(
@@ -302,10 +303,13 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
                 callback=callback,
             )
 
+            design_vectors = _to_numpy(getattr(res, "X", None))
+            design_rpm = _resolve_design_rpms(problem, design_vectors)
             run_result = {
-                "X": _to_numpy(getattr(res, "X", None)),
+                "X": design_vectors,
                 "F": _to_numpy(getattr(res, "F", None)),
                 "G": _to_numpy(getattr(res, "G", None)),
+                "design_rpm": design_rpm,
                 "hv_history": callback.hv_history,
                 "points_history": callback.points_history,
                 "design_space": {
@@ -314,22 +318,15 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
                     "rpm_index": problem.rpm_index,
                     "r_tip_index": problem.r_tip_index,
                     "radius_mode": (
-                        "derived_from_c_over_R_and_planform_area"
-                        if problem.parametrization == "apc_bezier"
-                        else (
-                            "optimized" if problem.r_tip_bounds is not None else "fixed"
-                        )
+                        "optimized" if problem.r_tip_bounds is not None else "fixed"
                     ),
                     "rpm_bounds": problem.rpm_bounds,
                     "rpm_search_tolerance": problem.rpm_search_tolerance,
                     "rpm_search_max_iterations": (problem.rpm_search_max_iterations),
                     "r_tip_bounds": problem.r_tip_bounds,
-                    "hub_to_tip_ratio": problem.hub_to_tip_ratio,
-                    "hub_radius_mode": (
-                        "proportional_to_tip_radius"
-                        if problem.parametrization == "apc_bezier"
-                        else "fixed"
-                    ),
+                    "hub_radius_mode": "fixed",
+                    "hub_radius": problem.r_hub,
+                    "fixed_root_chord": problem.fixed_root_chord,
                     "material_density": problem.material_density,
                     "material_strength": problem.material_strength,
                     "n_downward_hemisphere_observers": (
@@ -354,6 +351,20 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
             live_plotter.finish()
 
     return results
+
+
+def _resolve_design_rpms(
+    problem: ProblemOutputs,
+    design_vectors: np.ndarray | None,
+) -> np.ndarray | None:
+    """Resolve operating RPMs in the same order as saved design vectors."""
+    if design_vectors is None:
+        return None
+    blade_dicts = problem.generate_blade_dicts(design_vectors)
+    return np.asarray(
+        [blade["design_rpm"] for blade in blade_dicts],
+        dtype=float,
+    )
 
 
 def _load_config(config_path: Path) -> dict[str, Any]:

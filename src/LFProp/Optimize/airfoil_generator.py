@@ -2,12 +2,140 @@
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+
+
+def _cosine_spacing(n_points: int, *, include_le: bool) -> torch.Tensor:
+    indices = torch.arange(n_points, dtype=torch.float32)
+    if include_le:
+        theta = math.pi * indices / (n_points - 1)
+    else:
+        theta = math.pi * (indices + 1) / n_points
+    x = 0.5 * (1.0 - torch.cos(theta))
+    if include_le:
+        x[0] = 0.0
+    x[-1] = 1.0
+    return x
+
+
+def _bernstein_basis(x: torch.Tensor, degree: int) -> torch.Tensor:
+    indices = torch.arange(degree + 1, dtype=x.dtype, device=x.device)
+    coefficients = torch.tensor(
+        [math.comb(degree, index) for index in range(degree + 1)],
+        dtype=x.dtype,
+        device=x.device,
+    )
+    return (
+        coefficients
+        * x.unsqueeze(-1).pow(indices)
+        * (1.0 - x).unsqueeze(-1).pow(degree - indices)
+    )
+
+
+class _CamberThicknessDecoder(nn.Module):
+    """Inference copy of PropGen's Conv1D camber/thickness decoder."""
+
+    def __init__(
+        self,
+        latent_dim: int,
+        bezier_degree: int,
+        n_surface_points: int,
+        max_abs_camber: float = 0.25,
+        max_half_thickness: float = 0.25,
+        min_control_half_thickness: float = 1e-6,
+    ) -> None:
+        super().__init__()
+        self.latent_dim = latent_dim
+        self.bezier_degree = bezier_degree
+        self.n_surface_points = n_surface_points
+        self.max_abs_camber = max_abs_camber
+        self.max_half_thickness = max_half_thickness
+        self.min_control_half_thickness = min_control_half_thickness
+        self.n_controls = bezier_degree + 1
+        self.depth_cpw = 32 * 8
+        self.dim_cpw = math.ceil(self.n_controls / 8)
+
+        self.dense1 = nn.Linear(latent_dim, 1024)
+        self.bn1 = nn.BatchNorm1d(1024, momentum=0.9)
+        self.dense2 = nn.Linear(1024, self.dim_cpw * self.depth_cpw)
+        self.bn2 = nn.BatchNorm1d(self.dim_cpw * self.depth_cpw, momentum=0.9)
+        self.convT1 = nn.ConvTranspose1d(
+            self.depth_cpw, self.depth_cpw // 2, 4, stride=2, padding=1
+        )
+        self.bn3 = nn.BatchNorm1d(self.depth_cpw // 2, momentum=0.9)
+        self.convT2 = nn.ConvTranspose1d(
+            self.depth_cpw // 2, self.depth_cpw // 4, 4, stride=2, padding=1
+        )
+        self.bn4 = nn.BatchNorm1d(self.depth_cpw // 4, momentum=0.9)
+        self.convT3 = nn.ConvTranspose1d(
+            self.depth_cpw // 4, self.depth_cpw // 8, 4, stride=2, padding=1
+        )
+        self.bn5 = nn.BatchNorm1d(self.depth_cpw // 8, momentum=0.9)
+        self.camber_head = nn.Conv1d(self.depth_cpw // 8, 1, kernel_size=1)
+        self.thickness_head = nn.Conv1d(self.depth_cpw // 8, 1, kernel_size=1)
+
+        x_ct = _cosine_spacing(n_surface_points, include_le=True)
+        x_lower = _cosine_spacing(n_surface_points, include_le=False)
+        self.register_buffer("x_ct", x_ct)
+        self.register_buffer("x_lower", x_lower)
+        self.register_buffer("basis_ct", _bernstein_basis(x_ct, bezier_degree))
+        self.register_buffer(
+            "basis_lower", _bernstein_basis(x_lower, bezier_degree)
+        )
+
+    def forward(self, latent: torch.Tensor) -> torch.Tensor:
+        cpw = F.leaky_relu(self.bn1(self.dense1(latent)), 0.2)
+        cpw = F.leaky_relu(self.bn2(self.dense2(cpw)), 0.2)
+        cpw = cpw.view(len(latent), self.depth_cpw, self.dim_cpw)
+        cpw = F.leaky_relu(self.bn3(self.convT1(cpw)), 0.2)
+        cpw = F.leaky_relu(self.bn4(self.convT2(cpw)), 0.2)
+        cpw = F.leaky_relu(self.bn5(self.convT3(cpw)), 0.2)
+
+        camber_logits = self.camber_head(cpw)
+        thickness_logits = self.thickness_head(cpw)
+        if camber_logits.shape[-1] != self.n_controls:
+            camber_logits = F.interpolate(
+                camber_logits, size=self.n_controls, mode="linear", align_corners=True
+            )
+            thickness_logits = F.interpolate(
+                thickness_logits,
+                size=self.n_controls,
+                mode="linear",
+                align_corners=True,
+            )
+        camber_interior = self.max_abs_camber * torch.tanh(
+            camber_logits[:, 0, 1:-1]
+        )
+        thickness_fraction = torch.sigmoid(thickness_logits[:, 0, 1:-1])
+        thickness_interior = self.min_control_half_thickness + (
+            self.max_half_thickness - self.min_control_half_thickness
+        ) * thickness_fraction
+        zeros = latent.new_zeros((len(latent), 1))
+        camber_controls = torch.cat([zeros, camber_interior, zeros], dim=1)
+        thickness_controls = torch.cat([zeros, thickness_interior, zeros], dim=1)
+
+        camber = camber_controls @ self.basis_ct.T
+        half_thickness = thickness_controls @ self.basis_ct.T
+        upper_y = camber + half_thickness
+        lower_y = (
+            camber_controls @ self.basis_lower.T
+            - thickness_controls @ self.basis_lower.T
+        )
+        upper = torch.stack([self.x_ct.expand_as(upper_y), upper_y], dim=-1)
+        lower = torch.stack([self.x_lower.expand_as(lower_y), lower_y], dim=-1)
+        coordinates = torch.cat([torch.flip(upper, dims=[1]), lower], dim=1)
+        trailing_edge = coordinates.new_tensor([1.0, 0.0]).view(1, 1, 2)
+        trailing_edge = trailing_edge.expand(len(coordinates), -1, -1)
+        coordinates = torch.cat(
+            [trailing_edge, coordinates[:, 1:-1], trailing_edge], dim=1
+        )
+        return coordinates.unsqueeze(1)
 
 
 class _Generator(nn.Module):
@@ -232,6 +360,7 @@ class AirfoilGenerator:
             self.noise_dim,
             n_points=self.n_points,
         ).to(self.device)
+        self._checkpoint_architecture = "rational_beziergan"
 
     def load_checkpoint(self, checkpoint_path: str | Path) -> None:
         """Load generator weights from a PropGen-compatible checkpoint."""
@@ -245,13 +374,50 @@ class AirfoilGenerator:
             mmap=True,
             weights_only=True,
         )
-        checkpoint_n_points = checkpoint.get("n_points")
-        if checkpoint_n_points is not None and checkpoint_n_points != self.n_points:
+        if "generator" in checkpoint:
+            checkpoint_n_points = checkpoint.get("n_points")
+            if checkpoint_n_points is not None and checkpoint_n_points != self.n_points:
+                raise ValueError(
+                    f"Checkpoint uses n_points={checkpoint_n_points}, but the "
+                    f"generator was initialized with n_points={self.n_points}."
+                )
+            self.generator.load_state_dict(checkpoint["generator"])
+            self._checkpoint_architecture = "rational_beziergan"
+        elif checkpoint.get("decoder_architecture") == "conv1d_beziergan":
+            if self.noise_dim != 0:
+                raise ValueError("Conv1D camber/thickness checkpoints require noise_dim=0.")
+            config = checkpoint.get("config", {})
+            checkpoint_latent_dim = int(config.get("latent_dim", self.latent_dim))
+            checkpoint_degree = int(config.get("bezier_degree", self.bezier_degree))
+            surface_points = int(config.get("n_surface_points", self.n_points // 2))
+            if checkpoint_latent_dim != self.latent_dim:
+                raise ValueError(
+                    f"Checkpoint uses latent_dim={checkpoint_latent_dim}, but "
+                    f"the generator was initialized with latent_dim={self.latent_dim}."
+                )
+            if checkpoint_degree != self.bezier_degree:
+                raise ValueError(
+                    f"Checkpoint uses bezier_degree={checkpoint_degree}, but "
+                    f"the generator was initialized with bezier_degree={self.bezier_degree}."
+                )
+            if 2 * surface_points != self.n_points:
+                raise ValueError(
+                    f"Checkpoint produces {2 * surface_points} contour points, but "
+                    f"n_points={self.n_points}."
+                )
+            self.generator = _CamberThicknessDecoder(
+                self.latent_dim,
+                self.bezier_degree,
+                surface_points,
+            ).to(self.device)
+            state = checkpoint.get("decoder_ema", checkpoint["decoder"])
+            self.generator.load_state_dict(state)
+            self._checkpoint_architecture = "conv1d_beziergan"
+        else:
             raise ValueError(
-                f"Checkpoint uses n_points={checkpoint_n_points}, but the "
-                f"generator was initialized with n_points={self.n_points}."
+                "Unsupported airfoil checkpoint: expected a 'generator' state "
+                "or decoder_architecture='conv1d_beziergan'."
             )
-        self.generator.load_state_dict(checkpoint["generator"])
         self.generator.eval()
 
     def get_airfoil(
@@ -277,5 +443,8 @@ class AirfoilGenerator:
 
         self.generator.eval()
         with torch.no_grad():
-            coordinates, _, _, _, _ = self.generator(latent_tensor, noise_tensor)
+            if self._checkpoint_architecture == "conv1d_beziergan":
+                coordinates = self.generator(latent_tensor)
+            else:
+                coordinates, _, _, _, _ = self.generator(latent_tensor, noise_tensor)
         return coordinates.squeeze().cpu().numpy()

@@ -359,6 +359,8 @@ def generate_blade_dict(
         For 'nurbs':
             n_nurbs_control_points (int): Number of NURBS control points for chord and twist.
             nurbs_degree (int): Degree of the NURBS/B-spline curve (default 3 for cubic).
+            root_section_margin (float): Distance from the physical hub to the
+                first generated section (default 0.001 m).
             nurbs_tip_closure_start_fraction (float): Fraction of physical tip
                 radius where chord closure begins. Providing any closure option
                 enables closure (default 0.8 once enabled).
@@ -416,7 +418,22 @@ def generate_blade_dict(
         code_dim,
     )
 
-    r_list = np.linspace(r_hub + 0.001, r_tip - 0.001, n_sections)
+    root_section_margin = float(parametrization_kwargs.get("root_section_margin", 0.001))
+    tip_section_margin = 0.001
+    if (
+        not np.isfinite(root_section_margin)
+        or root_section_margin < 0.0
+        or root_section_margin + tip_section_margin >= r_tip - r_hub
+    ):
+        raise ValueError(
+            "root_section_margin must be finite, nonnegative, and leave a "
+            "positive aerodynamic span."
+        )
+    r_list = np.linspace(
+        r_hub + root_section_margin,
+        r_tip - tip_section_margin,
+        n_sections,
+    )
     percent_span = (r_list - r_hub) / (r_tip - r_hub)
 
     if normalized_mode == "parametric":

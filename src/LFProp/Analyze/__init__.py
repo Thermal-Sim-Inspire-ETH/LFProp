@@ -8,6 +8,7 @@ from typing import Any
 _EXPORTS = {
     "BEMT": (".aerodynamics", "BEMT"),
     "BEMTPerformance": (".aerodynamics", "BEMTPerformance"),
+    "DynamicBEMT": (".transient", "DynamicBEMT"),
     "BPM": (".aeroacoustics.bpm", "BPM"),
     "BladeStressCalculator": (".stress", "BladeStressCalculator"),
     "BladeDeformationResult": (".stress", "BladeDeformationResult"),
@@ -16,9 +17,11 @@ _EXPORTS = {
     "F1A": (".aeroacoustics.f1a", "F1A"),
     "Kinematics": (".kinematics", "Kinematics"),
     "NeuralFoilConfig": (".section", "NeuralFoilConfig"),
+    "SectionCorrectionConfig": (".section", "SectionCorrectionConfig"),
     "Plotter": (".plotting", "Plotter"),
     "RogerMoreau": (".aeroacoustics.roger_moreau", "RogerMoreau"),
     "Simulation": (".simulation", "Simulation"),
+    "TransientResult": (".transient", "TransientResult"),
     "TNO": (".aeroacoustics.tno", "TNO"),
     "fibonacci_downward_hemisphere": (
         ".observers",

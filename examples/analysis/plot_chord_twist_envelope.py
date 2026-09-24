@@ -1,0 +1,155 @@
+"""Plot sampled chord and twist distributions for the APC-Bezier design space."""
+
+from math import comb
+from pathlib import Path
+import tomllib
+
+import matplotlib as mpl
+import matplotlib.pyplot as plt
+import numpy as np
+import scienceplots  # noqa: F401 - registers the Matplotlib styles
+from cycler import cycler
+
+from LFProp.Optimize.problem import (
+    _apc_bezier_chord_controls,
+    _apc_inverse_twist_controls,
+)
+
+plt.style.use(["science", "no-latex"])
+SET1_COLORS = mpl.colormaps["Set1"].colors
+mpl.rcParams.update(
+    {
+        "font.size": 12,
+        "axes.prop_cycle": cycler(color=SET1_COLORS),
+    }
+)
+
+ROOT = Path(__file__).resolve().parents[2]
+CONFIG_PATH = ROOT / "optimization_config.toml"
+OUTPUT_PATH = ROOT / "Figures" / "chord_twist_envelope.pdf"
+SAMPLE_COUNT = 1_000
+RANDOM_SEED = 42
+
+
+def sample_distributions() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return normalized radii and sampled dimensional planform curves."""
+    with CONFIG_PATH.open("rb") as config_file:
+        config = tomllib.load(config_file)
+
+    geometry_config = config["geometry"]
+    problem_config = config["problem"]
+    bounds = problem_config["parametrization_kwargs"]
+    n_sections = int(problem_config["n_sections"])
+    n_controls = int(bounds.get("n_bezier_control_points", 10))
+    if n_controls != 10:
+        raise ValueError("The APC-Bezier parametrization requires 10 controls.")
+
+    chord_bounds = np.asarray(
+        [
+            bounds["chord_peak_fraction_bounds"],
+            bounds["chord_peak_bounds"],
+        ],
+        dtype=float,
+    )
+    twist_bounds = np.asarray(
+        [
+            bounds["twist_root_bounds"],
+            bounds["twist_tip_bounds"],
+            bounds["twist_exponent_bounds"],
+            bounds["twist_offset_bounds"],
+        ],
+        dtype=float,
+    )
+    tip_radius_bounds = np.asarray(geometry_config["r_tip_bounds"], dtype=float)
+
+    rng = np.random.default_rng(RANDOM_SEED)
+    chord_parameters = np.column_stack(
+        (
+            rng.uniform(
+                chord_bounds[:, 0], chord_bounds[:, 1], (SAMPLE_COUNT, 2)
+            ),
+            rng.random((SAMPLE_COUNT, n_controls - 3)),
+        )
+    )
+    twist_parameters = rng.uniform(
+        twist_bounds[:, 0], twist_bounds[:, 1], (SAMPLE_COUNT, 4)
+    )
+    tip_radii = rng.uniform(*tip_radius_bounds, size=SAMPLE_COUNT)
+
+    radius_fraction = np.linspace(0.0, 1.0, n_sections)
+    degree = n_controls - 1
+    indices = np.arange(n_controls)
+    bernstein_basis = (
+        np.asarray([comb(degree, index) for index in indices])
+        * radius_fraction[:, None] ** indices
+        * (1.0 - radius_fraction[:, None]) ** (degree - indices)
+    )
+
+    chord_mm = np.empty((SAMPLE_COUNT, n_sections))
+    twist_deg = np.empty_like(chord_mm)
+    hub_radius = 0.01016
+    for sample_index, tip_radius in enumerate(tip_radii):
+        chord_controls = _apc_bezier_chord_controls(
+            chord_parameters[sample_index]
+        )
+        twist_controls = _apc_inverse_twist_controls(
+            twist_parameters[sample_index],
+            r_hub=hub_radius,
+            r_tip=tip_radius,
+        )
+        chord_mm[sample_index] = 1.0e3 * (bernstein_basis @ chord_controls)
+        twist_deg[sample_index] = bernstein_basis @ twist_controls
+
+    return radius_fraction, chord_mm, twist_deg
+
+
+def main() -> None:
+    """Render and save the sampled design envelope."""
+    radius_fraction, chord_mm, twist_deg = sample_distributions()
+    figure, (chord_axis, twist_axis) = plt.subplots(1, 2, figsize=(10.0, 4.0))
+
+    for chord, twist in zip(chord_mm, twist_deg, strict=True):
+        chord_axis.plot(
+            radius_fraction,
+            chord,
+            color=SET1_COLORS[0],
+            alpha=0.035,
+            linewidth=0.6,
+        )
+        twist_axis.plot(
+            radius_fraction,
+            twist,
+            color=SET1_COLORS[1],
+            alpha=0.035,
+            linewidth=0.6,
+        )
+
+    for percentile in (5, 95):
+        chord_axis.plot(
+            radius_fraction,
+            np.percentile(chord_mm, percentile, axis=0),
+            color=SET1_COLORS[0],
+            linewidth=2.0,
+        )
+        twist_axis.plot(
+            radius_fraction,
+            np.percentile(twist_deg, percentile, axis=0),
+            color=SET1_COLORS[1],
+            linewidth=2.0,
+        )
+
+    chord_axis.set_ylabel(r"Sehnenlänge $c$ [mm]")
+    twist_axis.set_ylabel(r"Verwindung $\theta$ [deg]")
+    for axis in (chord_axis, twist_axis):
+        axis.set_xlabel(r"Dimensionslose Radialkoordinate $x$ [-]")
+        axis.set_xlim(0.0, 1.0)
+        axis.grid(True, linestyle=":", linewidth=0.7, alpha=0.8)
+
+    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    figure.tight_layout()
+    figure.savefig(OUTPUT_PATH, bbox_inches="tight")
+    plt.close(figure)
+
+
+if __name__ == "__main__":
+    main()

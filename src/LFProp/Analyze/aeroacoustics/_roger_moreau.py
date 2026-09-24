@@ -300,29 +300,39 @@ def _normalized_fresnel_integral(value: torch.Tensor) -> torch.Tensor:
     return torch.complex(c_over_q, -torch.sign(value) * s_over_q)
 
 
+def _e_star(value: torch.Tensor) -> torch.Tensor:
+    r"""Return Roger--Moreau's complex Fresnel function ``E*(value)``."""
+    root = torch.sqrt(2.0 * torch.clamp(value, min=0.0) / math.pi)
+    return root * _normalized_fresnel_integral(0.5 * value)
+
+
+def _corrected_imaginary(value: torch.Tensor, epsilon: torch.Tensor) -> torch.Tensor:
+    """Apply the Roger--Moreau imaginary-part correction ``{.}^c``."""
+    return torch.complex(value.real, epsilon * value.imag)
+
+
 def roger_moreau_l_te(
-    theta_a: torch.Tensor,
-    theta_b_phase: torch.Tensor,
-    theta_b_denominator: torch.Tensor,
+    streamwise_gust_parameter: torch.Tensor,
+    acoustic_flow_parameter: torch.Tensor,
+    mean_flow_parameter: torch.Tensor,
+    mach_number: torch.Tensor,
+    observer_streamwise_ratio: torch.Tensor,
     *,
     validate: bool = False,
 ) -> torch.Tensor:
-    """Evaluate the corrected Roger--Moreau trailing-edge response.
+    """Evaluate the full Roger--Moreau ``I = I1 + I2`` response for ``K2=0``.
 
-    The signed value ``theta_b_phase = b * (K_X + kappa)`` is retained in
-    all phase terms.  Only the outer denominator is corrected according to
-    Blandeau, using
-    ``theta_b_denominator = b * (abs(K_X) + abs(kappa))``.
-
-    The implementation analytically removes the apparent singularity at
-    ``theta_a - theta_b_phase == 0``.  The zero-frequency singularity in the
-    strictly positive outer denominator is physical and is not clamped.
+    ``I1`` is the main trailing-edge scattering term (Part I, Eq. 13), and
+    ``I2`` is the leading-edge back-scattering correction (Eqs. 14 and B.9).
+    LFProp uses the infinite-span reduction, so its zero spanwise aerodynamic
+    wavenumber is always supercritical and no subcritical branch is required.
 
     Args:
-        theta_a: Non-negative real tensor containing ``Theta_a``.
-        theta_b_phase: Signed real tensor containing the phase ``Theta_b``.
-        theta_b_denominator: Strictly positive corrected outer denominator.
-            All three inputs may have different, broadcast-compatible shapes.
+        streamwise_gust_parameter: ``K1*b = omega*b/Uc``.
+        acoustic_flow_parameter: ``K*b = omega*b/U``.
+        mean_flow_parameter: ``mu = omega*b/(c0*beta**2)``.
+        mach_number: Local chordwise Mach number.
+        observer_streamwise_ratio: Convected observer coordinate ``x1/S0``.
         validate: Perform synchronous finite-value and physical-domain checks.
             The default is ``False`` so repeated CUDA frequency chunks do not
             incur device synchronization.  Callers must otherwise satisfy the
@@ -334,22 +344,31 @@ def roger_moreau_l_te(
 
     Raises:
         TypeError: If inputs are not same-device real float32/float64 tensors.
-        ValueError: If shapes are incompatible, values are non-finite,
-            ``theta_a`` is negative, or the corrected denominator is not
-            strictly positive.
+        ValueError: If shapes are incompatible or physical inputs are invalid.
     """
-    theta_a, theta_b_phase, theta_b_denominator = _broadcast_real_tensors(
-        ("theta_a", theta_a),
-        ("theta_b_phase", theta_b_phase),
-        ("theta_b_denominator", theta_b_denominator),
+    k_1, k_bar, mu, mach, x_over_sigma = _broadcast_real_tensors(
+        ("streamwise_gust_parameter", streamwise_gust_parameter),
+        ("acoustic_flow_parameter", acoustic_flow_parameter),
+        ("mean_flow_parameter", mean_flow_parameter),
+        ("mach_number", mach_number),
+        ("observer_streamwise_ratio", observer_streamwise_ratio),
     )
     if validate:
-        _require_finite("theta_a", theta_a)
-        _require_finite("theta_b_phase", theta_b_phase)
-        _require_finite("theta_b_denominator", theta_b_denominator)
-        _require_nonnegative("theta_a", theta_a)
-        _require_positive("theta_b_denominator", theta_b_denominator)
+        for name, value in (
+            ("streamwise_gust_parameter", k_1),
+            ("acoustic_flow_parameter", k_bar),
+            ("mean_flow_parameter", mu),
+            ("mach_number", mach),
+            ("observer_streamwise_ratio", x_over_sigma),
+        ):
+            _require_finite(name, value)
+        _require_positive("streamwise_gust_parameter", k_1)
+        _require_positive("acoustic_flow_parameter", k_bar)
+        _require_positive("mean_flow_parameter", mu)
 
+    kappa = mu
+    theta_a = k_1 + mach * mu + kappa
+    theta_b_phase = k_1 + mu * (mach - x_over_sigma)
     theta_difference = theta_a - theta_b_phase
     normalized_difference = _normalized_fresnel_integral(theta_difference)
     normalized_theta_a = _normalized_fresnel_integral(theta_a)
@@ -372,10 +391,89 @@ def roger_moreau_l_te(
         + torch.ones_like(scaled_root)
     )
     imaginary_denominator = torch.complex(
-        torch.zeros_like(theta_b_denominator),
-        theta_b_denominator,
+        torch.zeros_like(theta_b_phase), theta_b_phase
     )
-    return positive_phase * bracket / imaginary_denominator
+    i_1 = positive_phase * bracket / imaginary_denominator
+
+    epsilon = torch.rsqrt(1.0 + 0.25 / mu)
+    d_parameter = kappa - mu * x_over_sigma
+    phase_4k = torch.exp(torch.complex(torch.zeros_like(kappa), 4.0 * kappa))
+    phase_2d = torch.exp(
+        torch.complex(torch.zeros_like(d_parameter), 2.0 * d_parameter)
+    )
+    e_4k = _e_star(4.0 * kappa)
+    d_minus = d_parameter - 2.0 * kappa
+    d_plus = d_parameter + 2.0 * kappa
+    tiny = torch.finfo(d_minus.dtype).eps
+    safe_minus = torch.where(
+        torch.abs(d_minus) > tiny,
+        d_minus,
+        torch.where(d_minus >= 0.0, tiny, -tiny),
+    )
+    safe_plus = torch.where(
+        torch.abs(d_plus) > tiny,
+        d_plus,
+        torch.where(d_plus >= 0.0, tiny, -tiny),
+    )
+    sinc_minus = torch.sinc(d_minus / math.pi)
+    sinc_plus = torch.sinc(d_plus / math.pi)
+    g_value = (
+        (1.0 + epsilon)
+        * torch.exp(
+            torch.complex(torch.zeros_like(d_parameter), 2.0 * kappa + d_parameter)
+        )
+        * sinc_minus
+        + (1.0 - epsilon)
+        * torch.exp(
+            torch.complex(torch.zeros_like(d_parameter), -2.0 * kappa + d_parameter)
+        )
+        * sinc_plus
+        + (1.0 + epsilon) * (1.0 - 1.0j) * phase_4k * e_4k / (2.0 * safe_minus)
+        - (1.0 - epsilon)
+        * (1.0 + 1.0j)
+        * torch.conj(phase_4k)
+        * torch.conj(e_4k)
+        / (2.0 * safe_plus)
+        + phase_2d
+        * torch.sqrt(8.0 * kappa / math.pi)
+        * _normalized_fresnel_integral(d_parameter)
+        * (
+            (1.0 + 1.0j) * (1.0 - epsilon) / safe_plus
+            - (1.0 - 1.0j) * (1.0 + epsilon) / safe_minus
+        )
+        / 2.0
+    )
+
+    phase_term = phase_4k * (1.0 - (1.0 + 1.0j) * e_4k)
+    corrected_phase_term = _corrected_imaginary(phase_term, epsilon)
+    convection_ratio = k_1 / k_bar
+    theta_squared = theta_a / (k_bar + mach * mu + kappa)
+    h_factor = (
+        (1.0 + 1.0j)
+        * torch.conj(phase_4k)
+        * (1.0 - theta_squared)
+        / (
+            2.0
+            * math.sqrt(math.pi)
+            * (convection_ratio - 1.0)
+            * k_bar
+            * torch.sqrt(theta_a)
+        )
+    )
+    i_2 = h_factor * (
+        corrected_phase_term
+        - phase_2d
+        + 1.0j * (d_parameter + k_bar + mach * mu - kappa) * g_value
+    )
+    # The closed form is singular on the streamwise axis, where the dipole
+    # radiation factor is exactly zero. Avoid propagating NaNs from that
+    # removable observer-direction limit.
+    i_2 = torch.where(
+        torch.abs(1.0 - torch.abs(x_over_sigma)) > 32.0 * tiny,
+        i_2,
+        torch.zeros_like(i_2),
+    )
+    return i_1 + i_2
 
 
 def chase_howe_wall_pressure_psd(
