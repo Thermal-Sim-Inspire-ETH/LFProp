@@ -507,6 +507,12 @@ class ProblemOutputs:
                 rpm, bemt, performance = self._select_rpm_for_thrust(propeller)
                 blade_dict["design_rpm"] = float(rpm)
                 thrust = performance.thrust
+                if float(thrust) < self.min_thrust:
+                    raise ValueError(
+                        f"Maximum evaluated RPM ({rpm:.0f}) produces only "
+                        f"{float(thrust):.4f} N, below the required "
+                        f"{self.min_thrust:.4f} N; skipping acoustics and stress."
+                    )
                 figure_of_merit = performance.figure_of_merit
 
                 f1a = F1A(propeller=propeller, bemt=bemt)
@@ -687,7 +693,8 @@ class ProblemOutputs:
 
         The returned upper endpoint is known to be feasible to within
         ``rpm_search_tolerance``. If the upper RPM cannot meet the target, it is
-        returned so the outer thrust constraint can mark the design infeasible.
+        returned so the caller can reject the candidate before acoustics and
+        stress evaluation.
         """
 
         def evaluate(rpm: float) -> tuple[BEMT, Any]:
@@ -1070,8 +1077,8 @@ def _apc_bezier_chord_controls(coordinates: np.ndarray) -> np.ndarray:
         raise ValueError("APC-Bezier chord coordinates must contain 9 finite values.")
 
     peak_fraction, peak_chord = values[:2]
-    if not 1.0 / 9.0 <= peak_fraction <= 5.0 / 9.0:
-        raise ValueError("Chord peak fraction must lie within [1/9, 5/9].")
+    if not 0.0 <= peak_fraction <= 1.0:
+        raise ValueError("Chord peak fraction must lie within [0, 1].")
     if peak_chord <= 0.0:
         raise ValueError("Peak chord must be positive.")
     if peak_chord < APC_10X7E_ROOT_CHORD:
@@ -1083,7 +1090,9 @@ def _apc_bezier_chord_controls(coordinates: np.ndarray) -> np.ndarray:
     if np.any((shape_coordinates < 0.0) | (shape_coordinates > 1.0)):
         raise ValueError("Chord shape coordinates must lie within [0, 1].")
 
-    peak_index = int(np.clip(np.rint(9.0 * peak_fraction), 1, 5))
+    # The root chord and zero-chord tip are fixed, leaving all eight interior
+    # control locations available for the single peak.
+    peak_index = int(np.clip(np.rint(9.0 * peak_fraction), 1, 8))
     n_left_shape_coordinates = peak_index - 1
     left_coordinates = shape_coordinates[:n_left_shape_coordinates]
     right_coordinates = shape_coordinates[n_left_shape_coordinates:]
@@ -1092,7 +1101,11 @@ def _apc_bezier_chord_controls(coordinates: np.ndarray) -> np.ndarray:
         if left_coordinates.size == 0
         else _simplex_weights(left_coordinates)
     )
-    right_weights = _simplex_weights(right_coordinates)
+    right_weights = (
+        np.ones(1, dtype=float)
+        if right_coordinates.size == 0
+        else _simplex_weights(right_coordinates)
+    )
 
     controls = np.empty(n_control_points, dtype=float)
     root_ratio = APC_10X7E_ROOT_CHORD / peak_chord

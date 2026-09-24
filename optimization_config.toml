@@ -68,10 +68,10 @@ bpm_turbulence_intensity = 1e-4
 # APC-inspired parametrization: a global degree-9, nonnegative, single-peaked
 # dimensional chord curve and a decreasing inverse-power twist law.
 n_bezier_control_points = 10
-chord_peak_fraction_bounds = [0.1111111111111111, 0.5555555555555556]
+chord_peak_fraction_bounds = [0, 1]
 # Peak chord is independent of radius. The root endpoint is fixed internally to
 # 0.01677416 m: the first 10x7E chord station outside its physical hub.
-chord_peak_bounds = [0.01677416, 0.12]
+chord_peak_bounds = [0.01677416, 0.05]
 # The degree-9 chord curve is constrained to zero at the physical tip.
 # Widen the corpus-derived envelope to admit twists from 0 to 60 degrees while
 # keeping root and tip ranges disjoint, so every generated law decreases.

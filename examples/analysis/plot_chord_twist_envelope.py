@@ -1,14 +1,16 @@
 """Plot sampled chord and twist distributions for the APC-Bezier design space."""
 
+import tomllib
 from math import comb
 from pathlib import Path
-import tomllib
 
 import matplotlib as mpl
-import matplotlib.pyplot as plt
 import numpy as np
 import scienceplots  # noqa: F401 - registers the Matplotlib styles
 from cycler import cycler
+from matplotlib import pyplot as plt
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.figure import Figure
 
 from LFProp.Optimize.problem import (
     _apc_bezier_chord_controls,
@@ -106,7 +108,9 @@ def sample_distributions() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 def main() -> None:
     """Render and save the sampled design envelope."""
     radius_fraction, chord_mm, twist_deg = sample_distributions()
-    figure, (chord_axis, twist_axis) = plt.subplots(1, 2, figsize=(10.0, 4.0))
+    figure = Figure(figsize=(10.0, 4.0))
+    FigureCanvasAgg(figure)
+    chord_axis, twist_axis = figure.subplots(1, 2)
 
     for chord, twist in zip(chord_mm, twist_deg, strict=True):
         chord_axis.plot(
@@ -148,7 +152,6 @@ def main() -> None:
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     figure.tight_layout()
     figure.savefig(OUTPUT_PATH, bbox_inches="tight")
-    plt.close(figure)
 
 
 if __name__ == "__main__":

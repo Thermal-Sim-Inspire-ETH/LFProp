@@ -10,7 +10,7 @@ import matplotlib
 matplotlib.use("Agg", force=True)
 import matplotlib.pyplot as plt
 import numpy as np
-from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+from mpl_toolkits.mplot3d.art3d import Line3DCollection
 
 from .problem import CandidateEvaluation
 
@@ -201,10 +201,19 @@ class LiveOptimizationPlotter:
         self.figure = plt.figure(figsize=(14.0, 8.0), layout="constrained")
         grid = self.figure.add_gridspec(2, 2)
         self.objective_axis = self.figure.add_subplot(grid[0, 0])
+        geometry_grid = grid[0, 1].subgridspec(
+            1,
+            2,
+            width_ratios=(1.0, 0.045),
+            wspace=0.02,
+        )
         self.geometry_axis = self.figure.add_subplot(
-            grid[0, 1],
+            geometry_grid[0, 0],
             projection="3d",
         )
+        self.geometry_axis.set_anchor("C")
+        self.stress_colorbar_axis = self.figure.add_subplot(geometry_grid[0, 1])
+        self.stress_colorbar_axis.set_visible(False)
         self.chord_axis = self.figure.add_subplot(grid[1, 0])
         self.twist_axis = self.figure.add_subplot(grid[1, 1])
         self.reset()
@@ -523,69 +532,50 @@ class LiveOptimizationPlotter:
             verbose=False,
         )
 
+        sections = np.stack((x_mesh.T, y_mesh.T, z_mesh.T), axis=2)
         stress_mpa = self._stress_mesh(event)
         if stress_mpa is None:
-            blade_color = plt.colormaps["Blues"](0.72)
-            surface_style = {"color": blade_color, "shade": True}
-            root_cap_color = blade_color
-            tip_cap_color = blade_color
+            for section in sections:
+                axis.plot(*section.T, color=plt.colormaps["Blues"](0.72), linewidth=1.0)
         else:
-            cmap = plt.colormaps["viridis"]
-            stress_max = max(float(np.nanmax(stress_mpa)), np.finfo(float).eps)
+            cmap = plt.colormaps["inferno"]
+            stress_max = max(
+                float(np.percentile(stress_mpa, 95.0)),
+                np.finfo(float).eps,
+            )
             norm = matplotlib.colors.Normalize(vmin=0.0, vmax=stress_max)
-            surface_style = {
-                "facecolors": cmap(norm(stress_mpa)),
-                "shade": False,
-            }
-            root_cap_color = cmap(norm(np.nanmax(stress_mpa[:, 0])))
-            tip_cap_color = cmap(norm(np.nanmax(stress_mpa[:, -1])))
+            for section, section_stress in zip(
+                sections,
+                stress_mpa.T,
+                strict=True,
+            ):
+                segments = np.stack((section[:-1], section[1:]), axis=1)
+                segment_stress = 0.5 * (
+                    section_stress[:-1] + section_stress[1:]
+                )
+                collection = Line3DCollection(
+                    segments,
+                    cmap=cmap,
+                    norm=norm,
+                    linewidth=1.0,
+                )
+                collection.set_array(segment_stress)
+                axis.add_collection3d(collection)
+
             mappable = matplotlib.cm.ScalarMappable(norm=norm, cmap=cmap)
             mappable.set_array(stress_mpa)
+            self.stress_colorbar_axis.set_visible(True)
             self._stress_colorbar = self.figure.colorbar(
                 mappable,
-                ax=axis,
-                shrink=0.58,
-                pad=0.02,
-                aspect=14,
+                cax=self.stress_colorbar_axis,
+                extend="max",
             )
             self._stress_colorbar.set_label("Von-Mises-Spannung [MPa]")
 
-        axis.plot_surface(
-            x_mesh,
-            y_mesh,
-            z_mesh,
-            linewidth=0.0,
-            antialiased=True,
-            alpha=0.92,
-            **surface_style,
-        )
-        self._draw_blade_cap(
-            x_mesh[:, 0],
-            y_mesh[:, 0],
-            z_mesh[:, 0],
-            root_cap_color,
-        )
-        self._draw_blade_cap(
-            x_mesh[:, -1],
-            y_mesh[:, -1],
-            z_mesh[:, -1],
-            tip_cap_color,
-        )
-
-        x_limits = _padded_limits(x_mesh, padding_fraction=0.08)
-        y_limits = _padded_limits(y_mesh, padding_fraction=0.025)
-        z_limits = _padded_limits(z_mesh, padding_fraction=0.12)
-        axis.set_xlim(*x_limits)
-        axis.set_ylim(*y_limits)
-        axis.set_zlim(*z_limits)
-        data_spans = tuple(
-            upper - lower for lower, upper in (x_limits, y_limits, z_limits)
-        )
-        axis.set_box_aspect(
-            data_spans,
-            zoom=1.6,
-        )
-        axis.view_init(elev=28.0, azim=-55.0)
+        points = sections.reshape(-1, 3)
+        axis.auto_scale_xyz(points[:, 0], points[:, 1], points[:, 2])
+        axis.set_box_aspect(np.ptp(points, axis=0), zoom=1.45)
+        axis.view_init(elev=12.0, azim=45.0, roll=0.0)
         axis.set_axis_off()
         axis.set_title(_geometry_title(event), fontsize=10)
 
@@ -636,24 +626,9 @@ class LiveOptimizationPlotter:
 
     def _remove_stress_colorbar(self) -> None:
         if self._stress_colorbar is not None:
-            self._stress_colorbar.remove()
+            self._stress_colorbar.ax.clear()
             self._stress_colorbar = None
-
-    def _draw_blade_cap(
-        self,
-        x: np.ndarray,
-        y: np.ndarray,
-        z: np.ndarray,
-        color: np.ndarray,
-    ) -> None:
-        vertices = np.column_stack((x[:-1], y[:-1], z[:-1]))
-        cap = Poly3DCollection(
-            [vertices],
-            facecolors=[color],
-            edgecolors="none",
-            alpha=0.92,
-        )
-        self.geometry_axis.add_collection3d(cap)
+        self.stress_colorbar_axis.set_visible(False)
 
     def _refresh(self) -> None:
         self.figure.savefig(self.output_path, dpi=150)

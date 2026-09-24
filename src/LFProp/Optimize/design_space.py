@@ -237,7 +237,7 @@ def generate_bounds(
         inferred_bounds = (
             parametrization_kwargs.get(
                 "chord_peak_fraction_bounds",
-                (1.0 / 9.0, 5.0 / 9.0),
+                (0.0, 1.0),
             ),
             parametrization_kwargs.get(
                 "chord_peak_bounds",
@@ -282,11 +282,11 @@ def generate_bounds(
                     f"{name} must contain two finite, strictly increasing values."
                 )
             validated[name] = pair
-        if validated["chord_peak_fraction_bounds"][0] < 1.0 / 9.0 or (
-            validated["chord_peak_fraction_bounds"][1] > 5.0 / 9.0
+        if validated["chord_peak_fraction_bounds"][0] < 0.0 or (
+            validated["chord_peak_fraction_bounds"][1] > 1.0
         ):
             raise ValueError(
-                "chord_peak_fraction_bounds must remain within [1/9, 5/9]."
+                "chord_peak_fraction_bounds must remain within [0, 1]."
             )
         for name in ("chord_peak_bounds",):
             if validated[name][0] <= 0.0:
