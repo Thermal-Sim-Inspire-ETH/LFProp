@@ -1261,9 +1261,9 @@ class ProblemOutputs:
         try:
             self.candidate_callback(event)
         except Exception as exc:
-            self.candidate_callback = None
             warnings.warn(
-                f"Candidate plotting failed and has been disabled: {exc}",
+                "Candidate plotting failed; the next candidate will retry the "
+                f"update: {exc}",
                 RuntimeWarning,
                 stacklevel=2,
             )
