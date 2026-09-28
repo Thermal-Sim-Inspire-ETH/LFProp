@@ -1,4 +1,4 @@
-"""Roger--Moreau turbulent-boundary-layer trailing-edge noise model."""
+"""Amiet propeller turbulent-boundary-layer trailing-edge noise model."""
 
 from __future__ import annotations
 
@@ -65,8 +65,8 @@ class _BatchOutput:
     source_s_bb_native: torch.Tensor | None
 
 
-class RogerMoreau:
-    """Corrected Roger--Moreau trailing-edge broadband-noise model.
+class Amiet:
+    """Amiet rotating-propeller trailing-edge broadband-noise model.
 
     The model consumes a converged BEMT operating point and its NeuralFoil
     trailing-edge boundary-layer state. Spectra from blade faces, radial
@@ -99,7 +99,7 @@ class RogerMoreau:
             shape ``(O,)``.
     """
 
-    _model_name = "RogerMoreau"
+    _model_name = "Amiet"
     surface_names = _SURFACE_NAMES
 
     def __init__(
@@ -563,7 +563,7 @@ class RogerMoreau:
             retain_source_terms=retain_source_terms,
         )
         if self.s_bb_native is None:
-            raise RuntimeError("RogerMoreau produced no observer spectra.")
+            raise RuntimeError("Amiet produced no observer spectra.")
 
         self.pressure_psd_pa2_hz = 8.0 * torch.pi * self.s_bb_native
         reference_pressure_squared = float(self.environment.p_ref) ** 2
@@ -993,4 +993,4 @@ class RogerMoreau:
         self.source_s_bb_native = None
 
 
-__all__ = ["RogerMoreau"]
+__all__ = ["Amiet"]

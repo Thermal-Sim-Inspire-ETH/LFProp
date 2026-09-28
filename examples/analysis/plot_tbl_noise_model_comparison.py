@@ -1,4 +1,4 @@
-"""Compare BPM, Roger--Moreau, and TNO broadband-noise predictions."""
+"""Compare BPM and Amiet broadband-noise predictions."""
 
 from pathlib import Path
 
@@ -14,10 +14,9 @@ from LFProp import Propeller
 from LFProp.Analyze import (
     BEMT,
     BPM,
-    TNO,
+    Amiet,
     Environment,
     NeuralFoilConfig,
-    RogerMoreau,
     Simulation,
     semicircular_observer_array,
     spl_spectrum_to_overall_level,
@@ -27,6 +26,7 @@ from LFProp.geometry import load_propeller_geometry
 GEOMETRY_PATH = Path("Data/10x7E.pkl")
 OUTPUT_DIRECTORY = Path("Figures")
 OUTPUT_STEM = "apc_10x7e_tbl_noise_models"
+SOURCE_OUTPUT_STEM = "apc_10x7e_bpm_sources"
 RPM = 7000.0
 V_INF = 0.0
 OBSERVER_RADIUS = 1.88
@@ -37,7 +37,7 @@ BPM_TURBULENCE_LENGTH_SCALE = 1.0
 BPM_TURBULENCE_INTENSITY = 1.0e-4
 
 # The explicit early trip supplies attached turbulent boundary layers to all
-# three models. Eleven shared third-octave bands keep the TNO run tractable.
+# both models on the same third-octave bands.
 THIRD_OCTAVE_CENTERS_HZ = np.array(
     [100, 160, 250, 400, 630, 1000, 1600, 2500, 4000, 6300, 10000],
     dtype=np.float32,
@@ -66,7 +66,12 @@ def _configure_plotting() -> tuple[tuple[float, float, float], ...]:
     return colormaps["Set1"].colors
 
 
-def _run_models() -> tuple[np.ndarray, dict[str, np.ndarray], dict[str, np.ndarray]]:
+def _run_models() -> tuple[
+    np.ndarray,
+    dict[str, np.ndarray],
+    dict[str, np.ndarray],
+    dict[str, np.ndarray],
+]:
     device = "cuda" if torch.cuda.is_available() else "cpu"
     geometry = load_propeller_geometry(GEOMETRY_PATH)
     environment = Environment(a_inf=343.0, rho=1.225, mu=1.81e-5, p_ref=20.0e-6)
@@ -101,11 +106,11 @@ def _run_models() -> tuple[np.ndarray, dict[str, np.ndarray], dict[str, np.ndarr
             turbulence_length_scale=BPM_TURBULENCE_LENGTH_SCALE,
             turbulence_intensity=BPM_TURBULENCE_INTENSITY,
         ),
-        "Roger–Moreau": RogerMoreau(propeller, bemt),
-        "TNO": TNO(propeller, bemt),
+        "Amiet": Amiet(propeller, bemt),
     }
     spectra: dict[str, np.ndarray] = {}
     directivities: dict[str, np.ndarray] = {}
+    bpm_sources: dict[str, np.ndarray] = {}
     for label, model in models.items():
         print(f"Berechne {label} auf {device} ...", flush=True)
         run_kwargs = {}
@@ -145,8 +150,22 @@ def _run_models() -> tuple[np.ndarray, dict[str, np.ndarray], dict[str, np.ndarr
             .cpu()
             .numpy()
         )
+        if label == "BPM":
+            source_labels = {
+                "tbl": "Turbulente Grenzschicht / Hinterkante",
+                "lbl": "Laminare Ablösewirbel",
+                "teb": "Hinterkanten-Dicke",
+                "ti": "Turbulenz-Interaktion",
+                "tv": "Spitzenwirbel",
+            }
+            for key, source_label in source_labels.items():
+                bpm_sources[source_label] = (
+                    model.component_spl[key][order][N_OBSERVERS // 2, indices]
+                    .cpu()
+                    .numpy()
+                )
 
-    return angles_deg[order], spectra, directivities
+    return angles_deg[order], spectra, directivities, bpm_sources
 
 
 def _save_spectrum(
@@ -207,6 +226,51 @@ def _save_directivity(
     _save_figure(figure, f"{OUTPUT_STEM}_directivity")
 
 
+def _save_bpm_sources(
+    colors: tuple[tuple[float, float, float], ...],
+    sources: dict[str, np.ndarray],
+) -> None:
+    figure = Figure(figsize=(6.8, 5.7), facecolor="white")
+    FigureCanvasAgg(figure)
+    axes = figure.subplots(
+        2,
+        1,
+        sharex=True,
+        gridspec_kw={"height_ratios": (2.0, 1.0), "hspace": 0.08},
+    )
+    for color, (label, values) in zip(colors, sources.items()):
+        finite_values = np.where(np.isfinite(values), values, np.nan)
+        for axis in axes:
+            axis.semilogx(
+                THIRD_OCTAVE_CENTERS_HZ,
+                finite_values,
+                color=color,
+                linewidth=2.0,
+                marker="o",
+                markersize=4,
+                label=label,
+            )
+    axes[0].set_ylim(-70.0, 60.0)
+    axes[1].set_ylim(-400.0, -80.0)
+    axes[0].spines["bottom"].set_visible(False)
+    axes[1].spines["top"].set_visible(False)
+    axes[0].tick_params(labelbottom=False, bottom=False)
+    axes[1].set_xlabel("Terzband-Mittenfrequenz [Hz]")
+    figure.supylabel("Terzband-Schalldruckpegel [dB re 20 µPa]")
+    for axis in axes:
+        axis.set_xlim(90.0, 11000.0)
+        axis.tick_params(direction="in")
+        axis.spines["right"].set_visible(False)
+        axis.grid(True, which="both", linestyle=":", linewidth=0.5, alpha=0.45)
+    axes[0].legend(frameon=False, fontsize=9, loc="best")
+    break_kwargs = dict(marker=[(-1, -0.55), (1, 0.55)], markersize=10,
+                        linestyle="none", color="k", mec="k", mew=1, clip_on=False)
+    axes[0].plot([0, 1], [0, 0], transform=axes[0].transAxes, **break_kwargs)
+    axes[1].plot([0, 1], [1, 1], transform=axes[1].transAxes, **break_kwargs)
+    figure.subplots_adjust(left=0.14, right=0.99, bottom=0.11, top=0.99)
+    _save_figure(figure, SOURCE_OUTPUT_STEM)
+
+
 def _save_figure(figure: Figure, stem: str) -> None:
     OUTPUT_DIRECTORY.mkdir(parents=True, exist_ok=True)
     for suffix in ("pdf", "png"):
@@ -216,20 +280,21 @@ def _save_figure(figure: Figure, stem: str) -> None:
             pad_inches=0.02,
             dpi=220,
         )
-    figure.clear()
 
 
 def main() -> None:
     colors = _configure_plotting()
-    angles_deg, spectra, directivities = _run_models()
+    angles_deg, spectra, directivities, bpm_sources = _run_models()
     _save_spectrum(colors, spectra)
     _save_directivity(colors, angles_deg, directivities)
+    _save_bpm_sources(colors, bpm_sources)
     np.savez(
         OUTPUT_DIRECTORY / f"{OUTPUT_STEM}_data.npz",
         frequencies_hz=THIRD_OCTAVE_CENTERS_HZ,
         angles_deg=angles_deg,
         **{f"spectrum_{key}": value for key, value in spectra.items()},
         **{f"oaspl_{key}": value for key, value in directivities.items()},
+        **{f"bpm_source_{key}": value for key, value in bpm_sources.items()},
     )
 
 

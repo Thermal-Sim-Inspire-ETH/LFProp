@@ -486,7 +486,7 @@ def chase_howe_wall_pressure_psd(
 ) -> torch.Tensor:
     """Evaluate the Chase--Howe wall-pressure spectrum ``Phi_pp``.
 
-    The normalized Amin Eq. 6 numerator is
+    The normalized wall-pressure-spectrum numerator is
     ``2 * omega_bar**2 * tau_w**2 * delta_star``.
 
     Args:
@@ -607,7 +607,7 @@ def corrected_strip_pressure_psd(
     *,
     validate: bool = False,
 ) -> torch.Tensor:
-    """Evaluate Amin Eq. 4 for one translating strip.
+    """Evaluate the Amiet strip-radiation equation for one translating strip.
 
     The returned ``S_BB`` preserves Eq. 4's native ``1 / (8*pi)``
     normalization:

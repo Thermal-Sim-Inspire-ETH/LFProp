@@ -117,8 +117,8 @@ uv run --extra examples python validation/bemt_vectorized_root_validation.py
 
 ## NACA 0012 turbulent-boundary-layer noise
 
-`aeroacoustic_naca0012_validation.py` compares BPM, Roger--Moreau, and the
-improved M2I TNO implementation with the zero-incidence, tripped-boundary-layer
+`aeroacoustic_naca0012_validation.py` compares BPM and Amiet with the
+zero-incidence, tripped-boundary-layer
 NACA 0012 measurements from
 [NASA RP-1218](https://ntrs.nasa.gov/citations/19890016302), distributed as the
 [UCI Airfoil Self-Noise dataset](https://archive.ics.uci.edu/dataset/291/airfoil+self+noise).
@@ -134,12 +134,10 @@ Expand-Archive "tmp/airfoil_self_noise.zip" "tmp/airfoil_self_noise" -Force
 uv run --extra examples python validation/aeroacoustic_naca0012_validation.py
 ```
 
-BPM uses only measured dataset inputs at zero incidence. Roger--Moreau and TNO
-also require quantities absent from the dataset. The script explicitly uses a
-turbulent flat-plate skin-friction correlation, `H=1.4`, and LFProp's
-equilibrium TNO profile reconstruction for those quantities. Consequently,
-their reported errors assess the complete LFProp closure plus acoustic model;
+BPM uses only measured dataset inputs at zero incidence. Amiet also requires
+wall shear, which is absent from the dataset. The script explicitly uses a
+turbulent flat-plate skin-friction correlation. Consequently, its reported
+errors assess the complete LFProp closure plus acoustic model;
 they are not model-only benchmarks like Fischer et al.'s BANC III comparison,
 which used measured/RANS velocity, turbulent-energy, and dissipation profiles.
-The generated artifacts are
-`Figures/naca0012_tbl_validation.{png,csv}`.
+The generated artifacts are written to `Figures/acoustic_validation/`.

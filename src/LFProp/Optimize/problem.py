@@ -12,10 +12,9 @@ from ..Analyze.acoustic_metrics import (
     get_downward_hemisphere_acoustic_intensity,
     get_oaspl_contour_area,
 )
+from ..Analyze.aeroacoustics.amiet import Amiet
 from ..Analyze.aeroacoustics.bpm import BPM
 from ..Analyze.aeroacoustics.f1a import F1A
-from ..Analyze.aeroacoustics.roger_moreau import RogerMoreau
-from ..Analyze.aeroacoustics.tno import TNO
 from ..Analyze.aerodynamics import BEMT
 from ..Analyze.environment import Environment
 from ..Analyze.observers import (
@@ -139,7 +138,7 @@ class ProblemOutputs:
             n_blades: Number of propeller blades.
             v_inf: Freestream velocity passed to BEMT.
             tbl_noise_model: TBL noise model: ``"bpm"``,
-                ``"roger-moreau"``, or ``"tno"``.
+                ``"amiet"``.
             bpm_turbulence_length_scale: BPM turbulence length scale.
             bpm_turbulence_intensity: BPM turbulence intensity.
             observer_batch_size: Optional observer batch size for the acoustic
@@ -668,7 +667,7 @@ class ProblemOutputs:
         propeller: Propeller,
         bemt: BEMT,
         f1a: F1A,
-    ) -> BPM | RogerMoreau | TNO:
+    ) -> Amiet | BPM:
         """Build the configured TBL solver at the selected operating point."""
         common = {
             "propeller": propeller,
@@ -681,9 +680,7 @@ class ProblemOutputs:
                 turbulence_length_scale=self.bpm_turbulence_length_scale,
                 turbulence_intensity=self.bpm_turbulence_intensity,
             )
-        if self.tbl_noise_model == "roger-moreau":
-            return RogerMoreau(**common)
-        return TNO(**common)
+        return Amiet(**common)
 
     def _select_rpm_for_thrust(
         self,
@@ -1055,12 +1052,8 @@ def _validate_optional_bounds(
 def _normalize_tbl_noise_model(value: str) -> str:
     """Return the canonical name of a supported TBL noise model."""
     normalized = str(value).strip().lower().replace("_", "-").replace(" ", "-")
-    if normalized == "rogermoreau":
-        normalized = "roger-moreau"
-    if normalized not in {"bpm", "roger-moreau", "tno"}:
-        raise ValueError(
-            "tbl_noise_model must be 'bpm', 'roger-moreau', or 'tno'."
-        )
+    if normalized not in {"amiet", "bpm"}:
+        raise ValueError("tbl_noise_model must be 'amiet' or 'bpm'.")
     return normalized
 
 

@@ -8,7 +8,7 @@ A propeller is represented by one `Propeller` object; analysis models live in
 The repository includes:
 
 - blade-element momentum theory (BEMT) at one or many operating points;
-- Farassat 1A tonal noise and BPM, TNO, and Roger–Moreau broadband noise;
+- Farassat 1A tonal noise and BPM and Amiet broadband noise;
 - centrifugal and bending-stress evaluation;
 - checkpoint-compatible learned-airfoil generation;
 - parametric, PCA, NURBS, area-spline, and APC Bézier planforms;
@@ -124,7 +124,7 @@ f1a = Analyze.F1A(propeller, bemt)
 ```
 
 Available public models and helpers include `BEMT`, `DynamicBEMT`,
-`SectionCorrectionConfig`, `BPM`, `F1A`, `TNO`, `RogerMoreau`,
+`SectionCorrectionConfig`, `BPM`, `F1A`, `Amiet`,
 `BladeStressCalculator`, `Kinematics`, `Plotter`, and the observer-array
 functions exposed by `LFProp.Analyze`.
 
@@ -141,7 +141,7 @@ files. Multiple RPM and freestream values evaluate their Cartesian product.
 
 Optimization is configured with TOML. The checked-in
 `optimization_config.toml` documents the available parametrizations, bounds,
-the selectable TBL noise model (`bpm`, `roger-moreau`, or `tno`),
+the selectable TBL noise model (`bpm` or `amiet`),
 constraints, algorithms, observers, and output settings.
 
 The learned airfoil generator needs a compatible checkpoint. Large `*.pth`

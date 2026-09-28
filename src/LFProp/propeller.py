@@ -51,7 +51,7 @@ class Propeller:
 
     Aerodynamic operating-point calculations are handled by
     :class:`LFProp.Analyze.BEMT`. Aeroacoustic analyses consume this object
-    directly through F1A, BPM, TNO, and Roger--Moreau.
+    directly through F1A, BPM, and Amiet.
     """
 
     def __init__(
