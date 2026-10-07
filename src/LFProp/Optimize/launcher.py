@@ -254,6 +254,16 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
             f"{problem.rpm_bounds[0]:.0f} to {problem.rpm_bounds[1]:.0f} RPM, "
             f"tolerance {problem.rpm_search_tolerance:g} RPM"
         )
+    if problem.advance_ratios is not None:
+        conditions = ", ".join(
+            f"J={ratio:g}: {thrust:.4f} N"
+            for ratio, thrust in zip(
+                problem.advance_ratios,
+                problem.min_thrust,
+                strict=True,
+            )
+        )
+        print(f"Advance-ratio thrust baselines: {conditions}")
     print(
         "Material: "
         f"density {problem.material_density:.1f} kg/m^3, "
@@ -323,6 +333,9 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
                     "rpm_bounds": problem.rpm_bounds,
                     "rpm_search_tolerance": problem.rpm_search_tolerance,
                     "rpm_search_max_iterations": (problem.rpm_search_max_iterations),
+                    "advance_ratios": problem.advance_ratios,
+                    "advance_ratio_weights": problem.advance_ratio_weights,
+                    "min_thrust": problem.min_thrust,
                     "r_tip_bounds": problem.r_tip_bounds,
                     "hub_radius_mode": "fixed",
                     "hub_radius": problem.r_hub,

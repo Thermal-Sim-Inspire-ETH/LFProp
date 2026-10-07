@@ -1,6 +1,6 @@
 import pickle
 import warnings
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -67,7 +67,7 @@ class ProblemOutputs:
         gan: Any,
         n_downward_hemisphere_observers: int,
         sphere_radius: float,
-        min_thrust: float,
+        min_thrust: float | Sequence[float],
         material_strength: float,
         n_observers_per_side: int = 20,
         size: float = 5.0,
@@ -89,6 +89,8 @@ class ProblemOutputs:
         n_sections: int = 30,
         n_blades: int = 2,
         v_inf: float = 0.0,
+        advance_ratios: Sequence[float] | None = None,
+        advance_ratio_weights: Sequence[float] | None = None,
         tbl_noise_model: str = "bpm",
         bpm_turbulence_length_scale: float = 1,
         bpm_turbulence_intensity: float = 1e-4,
@@ -105,7 +107,8 @@ class ProblemOutputs:
             n_downward_hemisphere_observers: Number of equal-area observer
                 samples on the downward ``y < 0`` acoustic hemisphere.
             sphere_radius: Radius of the observer sphere in metres.
-            min_thrust: Minimum thrust constraint value.
+            min_thrust: Minimum thrust constraint value, or one value per
+                configured advance ratio.
             material_strength: Maximum allowable stress in MPa.
             n_observers_per_side: Resolution of the planar grid used only for
                 the reported acoustic contour area.
@@ -137,6 +140,10 @@ class ProblemOutputs:
             n_sections: Number of generated radial sections.
             n_blades: Number of propeller blades.
             v_inf: Freestream velocity passed to BEMT.
+            advance_ratios: Optional advance-ratio operating points. When
+                provided, these replace the single ``v_inf`` condition.
+            advance_ratio_weights: Optional non-negative objective weights for
+                the advance-ratio conditions. Equal weights are used by default.
             tbl_noise_model: TBL noise model: ``"bpm"``,
                 ``"amiet"``.
             bpm_turbulence_length_scale: BPM turbulence length scale.
@@ -165,6 +172,7 @@ class ProblemOutputs:
         if self.rpm_search_max_iterations <= 0:
             raise ValueError("rpm_search_max_iterations must be positive.")
         self.v_inf = float(v_inf)
+        self.advance_ratios = _validate_advance_ratios(advance_ratios)
         self.device = simulation.device
         self.gan = gan
         self.n_downward_hemisphere_observers = int(n_downward_hemisphere_observers)
@@ -190,9 +198,18 @@ class ProblemOutputs:
             raise ValueError(
                 "downwards_surface_weight must be finite and non-negative."
             )
-        self.min_thrust = float(min_thrust)
-        if not np.isfinite(self.min_thrust) or self.min_thrust <= 0.0:
-            raise ValueError("min_thrust must be finite and positive.")
+        self.min_thrust = _validate_condition_values(
+            min_thrust,
+            n_conditions=(
+                1 if self.advance_ratios is None else self.advance_ratios.size
+            ),
+            name="min_thrust",
+            positive=True,
+        )
+        self.advance_ratio_weights = _validate_condition_weights(
+            advance_ratio_weights,
+            n_conditions=self.min_thrust.size,
+        )
         self.material_density = float(material_density)
         self.material_strength = float(material_strength)
         if not np.isfinite(self.material_density) or self.material_density <= 0.0:
@@ -497,94 +514,49 @@ class ProblemOutputs:
                     environment=self.environment,
                     simulation=self.simulation,
                 )
-                rpm, bemt, performance = self._select_rpm_for_thrust(propeller)
+                rpm, bemts, performances = self._select_rpm_for_thrust(propeller)
                 blade_dict["design_rpm"] = float(rpm)
-                thrust = performance.thrust
-                if float(thrust) < self.min_thrust:
+                thrusts = np.asarray(
+                    [float(performance.thrust) for performance in performances]
+                )
+                thrust_margins = (self.min_thrust - thrusts) / self.min_thrust
+                critical_condition = int(np.argmax(thrust_margins))
+                thrust = float(thrusts[critical_condition])
+                if thrust_margins[critical_condition] > 0.0:
                     raise ValueError(
-                        f"Maximum evaluated RPM ({rpm:.0f}) produces only "
-                        f"{float(thrust):.4f} N, below the required "
-                        f"{self.min_thrust:.4f} N; skipping acoustics and stress."
+                        f"Maximum evaluated RPM ({rpm:.0f}) misses the thrust "
+                        f"baseline at condition {critical_condition + 1}: "
+                        f"{thrust:.4f} N < "
+                        f"{self.min_thrust[critical_condition]:.4f} N; "
+                        "skipping acoustics and stress."
                     )
-                figure_of_merit = performance.figure_of_merit
-
-                f1a = F1A(propeller=propeller, bemt=bemt)
-                f1a.run(
-                    observers=self.r_observers,
-                    observer_duration=self.simulation.observer_duration,
-                    n_observer_times=self.simulation.n_timesteps,
-                    observer_batch_size=self.observer_batch_size,
-                )
-                tbl_noise = self._build_tbl_noise_model(propeller, bemt, f1a)
-                tbl_noise.run(
-                    observers=self.r_observers,
-                    observer_duration=self.simulation.observer_duration,
-                    n_observer_times=self.simulation.n_timesteps,
-                    observer_batch_size=self.observer_batch_size,
-                )
-
-                # F1A and TBL noise are treated as incoherent sources, so their
-                # mean-square pressures add.  Use unweighted OSPL because the
-                # requested integral is defined in terms of physical pressure.
-                total_mean_square_pressure = float(
-                    self.environment.p_ref
-                ) ** 2 * torch.sum(
-                    torch.pow(
-                        10.0,
-                        torch.stack((f1a.ospl, tbl_noise.ospl)) / 10.0,
-                    ),
-                    dim=0,
-                )
-                acoustic_intensity = get_downward_hemisphere_acoustic_intensity(
-                    total_mean_square_pressure[: self.n_downward_hemisphere_observers]
-                    .detach()
-                    .cpu()
-                    .numpy(),
-                    radius=self.sphere_radius,
-                    density=self.environment.rho,
-                    speed_of_sound=self.environment.a_inf,
-                )
-                total_oaspl = 10.0 * torch.log10(
-                    torch.sum(
-                        torch.pow(
-                            10.0,
-                            torch.stack((f1a.oaspl, tbl_noise.oaspl)) / 10.0,
-                        ),
-                        dim=0,
-                    ).clamp_min(torch.finfo(f1a.oaspl.dtype).tiny)
-                )
-                acoustic_area_grid = (
-                    total_oaspl[self.n_downward_hemisphere_observers :]
-                    .detach()
-                    .cpu()
-                    .numpy()
-                    .reshape(
-                        self.n_observers_per_side,
-                        self.n_observers_per_side,
+                condition_results = [
+                    self._evaluate_operating_point(propeller, bemt, performance)
+                    for bemt, performance in zip(bemts, performances, strict=True)
+                ]
+                figure_of_merit = float(
+                    np.dot(
+                        self.advance_ratio_weights,
+                        [result[0] for result in condition_results],
                     )
                 )
-                mirrored_oaspl = np.vstack(
-                    (
-                        acoustic_area_grid[::-1, :],
-                        acoustic_area_grid[1:, :],
+                acoustic_intensity = float(
+                    np.dot(
+                        self.advance_ratio_weights,
+                        [result[1] for result in condition_results],
                     )
                 )
-                acoustic_area = get_oaspl_contour_area(
-                    mirrored_oaspl,
-                    self.contour_level,
-                    self.size,
-                    self.downwards_surface_weight,
+                acoustic_area = float(
+                    np.dot(
+                        self.advance_ratio_weights,
+                        [result[2] for result in condition_results],
+                    )
                 )
-                stress_calc = BladeStressCalculator(propeller=propeller)
-                stress_result = stress_calc.compute_full_stress(
-                    material_density=self.material_density,
-                    bemt=bemt,
+                stress_condition = int(
+                    np.argmax([result[3] for result in condition_results])
                 )
-                von_mises_stress = np.asarray(
-                    stress_result.von_mises_stress,
-                    dtype=float,
-                )
-                max_stress = np.nanmax(von_mises_stress) / 1e6
+                max_stress = condition_results[stress_condition][3]
+                von_mises_stress = condition_results[stress_condition][4]
                 values = np.array(
                     [
                         figure_of_merit,
@@ -601,7 +573,7 @@ class ProblemOutputs:
                 output = [
                     figure_of_merit,
                     -acoustic_intensity,
-                    (self.min_thrust - thrust) / self.min_thrust,
+                    float(np.max(thrust_margins)),
                     (max_stress - self.material_strength) / self.material_strength,
                 ]
                 outputs.append(output)
@@ -656,6 +628,84 @@ class ProblemOutputs:
             )
         return torch.tensor(outputs, dtype=torch.float64, device=self.device)
 
+    def _evaluate_operating_point(
+        self,
+        propeller: Propeller,
+        bemt: BEMT,
+        performance: Any,
+    ) -> tuple[float, float, float, float, np.ndarray]:
+        """Evaluate objectives and stress for one scalar operating point."""
+        f1a = F1A(propeller=propeller, bemt=bemt)
+        f1a.run(
+            observers=self.r_observers,
+            observer_duration=self.simulation.observer_duration,
+            n_observer_times=self.simulation.n_timesteps,
+            observer_batch_size=self.observer_batch_size,
+        )
+        tbl_noise = self._build_tbl_noise_model(propeller, bemt, f1a)
+        tbl_noise.run(
+            observers=self.r_observers,
+            observer_duration=self.simulation.observer_duration,
+            n_observer_times=self.simulation.n_timesteps,
+            observer_batch_size=self.observer_batch_size,
+        )
+
+        # F1A and TBL noise are incoherent, so their mean-square pressures add.
+        total_mean_square_pressure = float(self.environment.p_ref) ** 2 * torch.sum(
+            torch.pow(
+                10.0,
+                torch.stack((f1a.ospl, tbl_noise.ospl)) / 10.0,
+            ),
+            dim=0,
+        )
+        acoustic_intensity = get_downward_hemisphere_acoustic_intensity(
+            total_mean_square_pressure[: self.n_downward_hemisphere_observers]
+            .detach()
+            .cpu()
+            .numpy(),
+            radius=self.sphere_radius,
+            density=self.environment.rho,
+            speed_of_sound=self.environment.a_inf,
+        )
+        total_oaspl = 10.0 * torch.log10(
+            torch.sum(
+                torch.pow(
+                    10.0,
+                    torch.stack((f1a.oaspl, tbl_noise.oaspl)) / 10.0,
+                ),
+                dim=0,
+            ).clamp_min(torch.finfo(f1a.oaspl.dtype).tiny)
+        )
+        acoustic_area_grid = (
+            total_oaspl[self.n_downward_hemisphere_observers :]
+            .detach()
+            .cpu()
+            .numpy()
+            .reshape(self.n_observers_per_side, self.n_observers_per_side)
+        )
+        mirrored_oaspl = np.vstack(
+            (acoustic_area_grid[::-1, :], acoustic_area_grid[1:, :])
+        )
+        acoustic_area = get_oaspl_contour_area(
+            mirrored_oaspl,
+            self.contour_level,
+            self.size,
+            self.downwards_surface_weight,
+        )
+        stress_result = BladeStressCalculator(propeller=propeller).compute_full_stress(
+            material_density=self.material_density,
+            bemt=bemt,
+        )
+        von_mises_stress = np.asarray(stress_result.von_mises_stress, dtype=float)
+        max_stress = float(np.nanmax(von_mises_stress) / 1e6)
+        return (
+            float(performance.figure_of_merit),
+            float(acoustic_intensity),
+            float(acoustic_area),
+            max_stress,
+            von_mises_stress,
+        )
+
     def _build_tbl_noise_model(
         self,
         propeller: Propeller,
@@ -679,7 +729,7 @@ class ProblemOutputs:
     def _select_rpm_for_thrust(
         self,
         propeller: Propeller,
-    ) -> tuple[float, BEMT, Any]:
+    ) -> tuple[float, list[BEMT], list[Any]]:
         """Return the lowest thrust-feasible RPM within the configured bracket.
 
         The returned upper endpoint is known to be feasible to within
@@ -688,40 +738,54 @@ class ProblemOutputs:
         stress evaluation.
         """
 
-        def evaluate(rpm: float) -> tuple[BEMT, Any]:
-            bemt = BEMT(
-                propeller=propeller,
-                rpm=float(rpm),
-                v_inf=self.v_inf,
+        def evaluate(rpm: float) -> tuple[list[BEMT], list[Any]]:
+            if self.advance_ratios is None:
+                bemts = [
+                    BEMT(
+                        propeller=propeller,
+                        rpm=float(rpm),
+                        v_inf=self.v_inf,
+                    )
+                ]
+            else:
+                bemts = [
+                    BEMT(propeller=propeller, rpm=float(rpm), J=float(ratio))
+                    for ratio in self.advance_ratios
+                ]
+            return bemts, [bemt.performance_for() for bemt in bemts]
+
+        def is_feasible(performances: Sequence[Any]) -> bool:
+            thrusts = np.asarray(
+                [float(performance.thrust) for performance in performances]
             )
-            return bemt, bemt.performance_for()
+            return bool(np.all(thrusts >= self.min_thrust))
 
         if self.rpm_bounds is None:
-            bemt, performance = evaluate(self.rpm)
-            return self.rpm, bemt, performance
+            bemts, performances = evaluate(self.rpm)
+            return self.rpm, bemts, performances
 
         lower, upper = self.rpm_bounds
-        lower_bemt, lower_performance = evaluate(lower)
-        if float(lower_performance.thrust) >= self.min_thrust:
-            return lower, lower_bemt, lower_performance
+        lower_bemts, lower_performances = evaluate(lower)
+        if is_feasible(lower_performances):
+            return lower, lower_bemts, lower_performances
 
-        upper_bemt, upper_performance = evaluate(upper)
-        if float(upper_performance.thrust) < self.min_thrust:
-            return upper, upper_bemt, upper_performance
+        upper_bemts, upper_performances = evaluate(upper)
+        if not is_feasible(upper_performances):
+            return upper, upper_bemts, upper_performances
 
         for _ in range(self.rpm_search_max_iterations):
             if upper - lower <= self.rpm_search_tolerance:
                 break
             midpoint = 0.5 * (lower + upper)
-            midpoint_bemt, midpoint_performance = evaluate(midpoint)
-            if float(midpoint_performance.thrust) >= self.min_thrust:
+            midpoint_bemts, midpoint_performances = evaluate(midpoint)
+            if is_feasible(midpoint_performances):
                 upper = midpoint
-                upper_bemt = midpoint_bemt
-                upper_performance = midpoint_performance
+                upper_bemts = midpoint_bemts
+                upper_performances = midpoint_performances
             else:
                 lower = midpoint
 
-        return upper, upper_bemt, upper_performance
+        return upper, upper_bemts, upper_performances
 
     def _generate_blade_dict(
         self,
@@ -1041,6 +1105,61 @@ def _validate_optional_bounds(
     if lower <= lower_limit or upper <= lower:
         raise ValueError(f"{name} must satisfy {lower_limit} < lower < upper.")
     return lower, upper
+
+
+def _validate_advance_ratios(
+    values: Sequence[float] | None,
+) -> np.ndarray | None:
+    if values is None:
+        return None
+    ratios = np.asarray(values, dtype=float)
+    if ratios.ndim != 1 or ratios.size == 0 or not np.all(np.isfinite(ratios)):
+        raise ValueError("advance_ratios must be a non-empty sequence of finite values.")
+    if np.any(ratios < 0.0):
+        raise ValueError("advance_ratios must be non-negative.")
+    if np.unique(ratios).size != ratios.size:
+        raise ValueError("advance_ratios must not contain duplicates.")
+    return ratios
+
+
+def _validate_condition_values(
+    values: float | Sequence[float],
+    *,
+    n_conditions: int,
+    name: str,
+    positive: bool,
+) -> np.ndarray:
+    result = np.asarray(values, dtype=float)
+    if result.ndim == 0:
+        result = np.repeat(result.reshape(1), n_conditions)
+    if result.shape != (n_conditions,) or not np.all(np.isfinite(result)):
+        raise ValueError(
+            f"{name} must be one finite value or contain one value per operating condition."
+        )
+    if positive and np.any(result <= 0.0):
+        raise ValueError(f"{name} values must be positive.")
+    return result
+
+
+def _validate_condition_weights(
+    values: Sequence[float] | None,
+    *,
+    n_conditions: int,
+) -> np.ndarray:
+    if values is None:
+        return np.full(n_conditions, 1.0 / n_conditions)
+    weights = np.asarray(values, dtype=float)
+    if (
+        weights.shape != (n_conditions,)
+        or not np.all(np.isfinite(weights))
+        or np.any(weights < 0.0)
+        or np.sum(weights) <= 0.0
+    ):
+        raise ValueError(
+            "advance_ratio_weights must contain one non-negative finite value "
+            "per operating condition and have a positive sum."
+        )
+    return weights / np.sum(weights)
 
 
 def _normalize_tbl_noise_model(value: str) -> str:

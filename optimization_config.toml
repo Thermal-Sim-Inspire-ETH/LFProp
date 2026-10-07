@@ -33,11 +33,16 @@ r_tip_bounds = [0.075, 0.127]
 
 [problem]
 # Used when rpm_bounds is omitted. Otherwise, each candidate binary-searches
-# this interval for the lowest RPM that satisfies min_thrust.
+# this interval for the lowest RPM that satisfies every thrust baseline below.
 rpm = 7000.0
 rpm_bounds = [5000.0, 15000.0]
 rpm_search_tolerance = 10
 rpm_search_max_iterations = 50
+# APC 10x7E thrust predicted by LFProp at 7000 RPM for each advance ratio.
+# Objectives are averaged equally; thrust and stress constraints use the
+# worst normalized margin across the operating points.
+advance_ratios = [0.0, 0.3, 0.6]
+advance_ratio_weights = [1.0, 1.0, 1.0]
 # Equal-area Fibonacci samples on the downward (y < 0) hemisphere.
 n_downward_hemisphere_observers = 200
 sphere_radius = 5.0
@@ -46,7 +51,7 @@ n_observers_per_side = 20
 size = 5.0
 contour_level = 60.0
 downwards_surface_weight = 10.0
-min_thrust = 8.0
+min_thrust = [7.986377298, 6.979063303, 3.152674673]
 # APC 10x7E: 60% long-glass-fiber/PA6 composite. APC publishes 33 ksi
 # tensile strength; 1700 kg/m^3 is representative for PA6-GF60.
 # The strength below is ultimate tensile strength with no safety factor.
