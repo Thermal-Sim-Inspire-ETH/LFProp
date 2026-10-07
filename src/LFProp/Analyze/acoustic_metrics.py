@@ -44,6 +44,7 @@ def _one_sided_rms_spectrum(
         pressure = pressure.to(torch.get_default_dtype())
     time_dim = time_dim % pressure.ndim
     sample_count = int(pressure.shape[time_dim])
+    fft_sample_count = sample_count
     sample_spacing = float(sample_spacing)
 
     if frequency_bin_width is not None:
@@ -54,22 +55,26 @@ def _one_sided_rms_spectrum(
             pad_spec = [0, 0] * pressure.ndim
             pad_spec[2 * (pressure.ndim - 1 - time_dim) + 1] = pad_amount
             pressure = torch.nn.functional.pad(pressure, pad_spec)
-            sample_count = required_sample_count
+            fft_sample_count = required_sample_count
 
     frequencies = torch.fft.rfftfreq(
-        sample_count,
+        fft_sample_count,
         d=sample_spacing,
         dtype=pressure.dtype,
         device=pressure.device,
     )
-    rms_amplitude = torch.abs(torch.fft.rfft(pressure, dim=time_dim)) / sample_count
+    # Parseval normalization for a signal of ``sample_count`` physical samples
+    # transformed with an optionally larger, zero-padded FFT. Dividing by the
+    # FFT length would reduce integrated mean-square pressure as padding grows.
+    normalization = math.sqrt(sample_count * fft_sample_count)
+    rms_amplitude = torch.abs(torch.fft.rfft(pressure, dim=time_dim)) / normalization
 
     one_sided_scale = torch.ones(
         frequencies.shape,
         dtype=pressure.dtype,
         device=pressure.device,
     )
-    if sample_count % 2 == 0:
+    if fft_sample_count % 2 == 0:
         one_sided_scale[1:-1] = math.sqrt(2.0)
     else:
         one_sided_scale[1:] = math.sqrt(2.0)
