@@ -54,6 +54,7 @@ class CandidateEvaluation:
     evaluation_number: int | None
     batch_index: int
     batch_size: int
+    objectives_are_relative: bool = False
 
 
 class ProblemOutputs:
@@ -91,6 +92,8 @@ class ProblemOutputs:
         v_inf: float = 0.0,
         advance_ratios: Sequence[float] | None = None,
         advance_ratio_weights: Sequence[float] | None = None,
+        reference_aerodynamic_efficiency: Sequence[float] | None = None,
+        reference_acoustic_intensity: Sequence[float] | None = None,
         tbl_noise_model: str = "bpm",
         bpm_turbulence_length_scale: float = 1,
         bpm_turbulence_intensity: float = 1e-4,
@@ -144,6 +147,11 @@ class ProblemOutputs:
                 provided, these replace the single ``v_inf`` condition.
             advance_ratio_weights: Optional non-negative objective weights for
                 the advance-ratio conditions. Equal weights are used by default.
+            reference_aerodynamic_efficiency: APC reference FoM in hover and
+                propulsive efficiency at each nonzero advance ratio. Providing
+                reference objectives makes both objectives dimensionless.
+            reference_acoustic_intensity: APC reference downward acoustic
+                intensity at each configured advance ratio.
             tbl_noise_model: TBL noise model: ``"bpm"``,
                 ``"amiet"``.
             bpm_turbulence_length_scale: BPM turbulence length scale.
@@ -209,6 +217,28 @@ class ProblemOutputs:
         self.advance_ratio_weights = _validate_condition_weights(
             advance_ratio_weights,
             n_conditions=self.min_thrust.size,
+        )
+        if (reference_aerodynamic_efficiency is None) != (
+            reference_acoustic_intensity is None
+        ):
+            raise ValueError(
+                "reference_aerodynamic_efficiency and "
+                "reference_acoustic_intensity must be provided together."
+            )
+        self.reference_aerodynamic_efficiency = (
+            _validate_optional_condition_reference(
+                reference_aerodynamic_efficiency,
+                n_conditions=self.min_thrust.size,
+                name="reference_aerodynamic_efficiency",
+            )
+        )
+        self.reference_acoustic_intensity = _validate_optional_condition_reference(
+            reference_acoustic_intensity,
+            n_conditions=self.min_thrust.size,
+            name="reference_acoustic_intensity",
+        )
+        self.objectives_are_relative = (
+            self.reference_aerodynamic_efficiency is not None
         )
         self.material_density = float(material_density)
         self.material_strength = float(material_strength)
@@ -473,7 +503,7 @@ class ProblemOutputs:
         """Evaluate the objectives and constraints for input parameters.
 
         Returns objectives and constraints for each blade configuration:
-        - Figure of merit (higher is better)
+        - Hover FoM / nonzero-J propulsive efficiency (higher is better)
         - Negative downward-hemisphere acoustic intensity contribution
         - Constraint: min_thrust - actual_thrust (feasible when <= 0)
         - Constraint: max stress margin (feasible when <= 0)
@@ -486,8 +516,9 @@ class ProblemOutputs:
 
         Returns:
             Tensor of shape (batch_size, 4) with
-            [FoM, -I_a_down, thrust_margin, stress_margin], where I_a_down is
-            in W/m^2.
+            [aerodynamic_efficiency, -I_a_down, thrust_margin, stress_margin].
+            When APC references are configured, the first two values are
+            weighted sums of per-condition reference ratios.
         """
         outputs: list[list[float]] = []
         shape_parameters, rpms, tip_radii = self.decode_design_variables(x)
@@ -530,20 +561,48 @@ class ProblemOutputs:
                         f"{self.min_thrust[critical_condition]:.4f} N; "
                         "skipping acoustics and stress."
                     )
+                condition_advance_ratios = (
+                    np.zeros(1, dtype=float)
+                    if self.advance_ratios is None
+                    else self.advance_ratios
+                )
                 condition_results = [
-                    self._evaluate_operating_point(propeller, bemt, performance)
-                    for bemt, performance in zip(bemts, performances, strict=True)
+                    self._evaluate_operating_point(
+                        propeller,
+                        bemt,
+                        performance,
+                        advance_ratio=float(advance_ratio),
+                    )
+                    for bemt, performance, advance_ratio in zip(
+                        bemts,
+                        performances,
+                        condition_advance_ratios,
+                        strict=True,
+                    )
                 ]
-                figure_of_merit = float(
+                condition_aerodynamic_efficiency = np.asarray(
+                    [result[0] for result in condition_results], dtype=float
+                )
+                condition_acoustic_intensity = np.asarray(
+                    [result[1] for result in condition_results], dtype=float
+                )
+                if self.objectives_are_relative:
+                    condition_aerodynamic_efficiency /= (
+                        self.reference_aerodynamic_efficiency
+                    )
+                    condition_acoustic_intensity /= (
+                        self.reference_acoustic_intensity
+                    )
+                aerodynamic_efficiency = float(
                     np.dot(
                         self.advance_ratio_weights,
-                        [result[0] for result in condition_results],
+                        condition_aerodynamic_efficiency,
                     )
                 )
                 acoustic_intensity = float(
                     np.dot(
                         self.advance_ratio_weights,
-                        [result[1] for result in condition_results],
+                        condition_acoustic_intensity,
                     )
                 )
                 acoustic_area = float(
@@ -559,7 +618,7 @@ class ProblemOutputs:
                 von_mises_stress = condition_results[stress_condition][4]
                 values = np.array(
                     [
-                        figure_of_merit,
+                        aerodynamic_efficiency,
                         acoustic_intensity,
                         thrust,
                         max_stress,
@@ -571,15 +630,23 @@ class ProblemOutputs:
                     raise ValueError(f"Non-finite evaluation results: {values}.")
 
                 output = [
-                    figure_of_merit,
+                    aerodynamic_efficiency,
                     -acoustic_intensity,
                     float(np.max(thrust_margins)),
                     (max_stress - self.material_strength) / self.material_strength,
                 ]
                 outputs.append(output)
+                objective_summary = (
+                    f"eta/eta_APC = {aerodynamic_efficiency:.4f} | "
+                    f"I_a,down/APC = {acoustic_intensity:.4f}"
+                    if self.objectives_are_relative
+                    else (
+                        f"FoM = {aerodynamic_efficiency:.4f} | "
+                        f"I_a,down = {acoustic_intensity:.6e} W/m^2"
+                    )
+                )
                 print(
-                    f"FoM = {figure_of_merit:.4f} | "
-                    f"I_a,down = {acoustic_intensity:.6e} W/m^2 | "
+                    f"{objective_summary} | "
                     f"RPM = {rpm:.0f} | "
                     f"Radius = {tip_radius:.4f} m | "
                     f"Weighted Acoustic Area @ {self.contour_level:g} "
@@ -591,7 +658,7 @@ class ProblemOutputs:
                 print(f"Error processing blade {idx}: {e}")
                 print(shape)
                 error_message = str(e)
-                figure_of_merit = 0.0
+                aerodynamic_efficiency = 0.0
                 # Keep the optimization penalty finite while reporting the
                 # unavailable physical metric as NaN to callbacks/plots.
                 acoustic_intensity = np.nan
@@ -608,7 +675,7 @@ class ProblemOutputs:
                     geometry=blade_dict,
                     rpm=float(rpm),
                     tip_radius=float(tip_radius),
-                    figure_of_merit=float(figure_of_merit),
+                    figure_of_merit=float(aerodynamic_efficiency),
                     acoustic_intensity=float(acoustic_intensity),
                     thrust=None if thrust is None else float(thrust),
                     max_stress=(None if max_stress is None else float(max_stress)),
@@ -624,6 +691,7 @@ class ProblemOutputs:
                     evaluation_number=evaluation_number,
                     batch_index=idx + 1,
                     batch_size=batch_size,
+                    objectives_are_relative=self.objectives_are_relative,
                 )
             )
         return torch.tensor(outputs, dtype=torch.float64, device=self.device)
@@ -633,6 +701,8 @@ class ProblemOutputs:
         propeller: Propeller,
         bemt: BEMT,
         performance: Any,
+        *,
+        advance_ratio: float,
     ) -> tuple[float, float, float, float, np.ndarray]:
         """Evaluate objectives and stress for one scalar operating point."""
         f1a = F1A(propeller=propeller, bemt=bemt)
@@ -699,7 +769,7 @@ class ProblemOutputs:
         von_mises_stress = np.asarray(stress_result.von_mises_stress, dtype=float)
         max_stress = float(np.nanmax(von_mises_stress) / 1e6)
         return (
-            float(performance.figure_of_merit),
+            _aerodynamic_efficiency(performance, advance_ratio),
             float(acoustic_intensity),
             float(acoustic_area),
             max_stress,
@@ -1160,6 +1230,37 @@ def _validate_condition_weights(
             "per operating condition and have a positive sum."
         )
     return weights / np.sum(weights)
+
+
+def _validate_optional_condition_reference(
+    values: Sequence[float] | None,
+    *,
+    n_conditions: int,
+    name: str,
+) -> np.ndarray | None:
+    if values is None:
+        return None
+    result = np.asarray(values, dtype=float)
+    if (
+        result.shape != (n_conditions,)
+        or not np.all(np.isfinite(result))
+        or np.any(result <= 0.0)
+    ):
+        raise ValueError(
+            f"{name} must contain one positive finite value per operating condition."
+        )
+    return result
+
+
+def _aerodynamic_efficiency(performance: Any, advance_ratio: float) -> float:
+    """Return hover FoM at J=0 and propulsive efficiency otherwise."""
+    if advance_ratio == 0.0:
+        return float(performance.figure_of_merit)
+    return float(
+        advance_ratio
+        * performance.thrust_coefficient
+        / (2.0 * np.pi * performance.torque_coefficient)
+    )
 
 
 def _normalize_tbl_noise_model(value: str) -> str:

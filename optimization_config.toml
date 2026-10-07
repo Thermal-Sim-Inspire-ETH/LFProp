@@ -43,6 +43,11 @@ rpm_search_max_iterations = 50
 # worst normalized margin across the operating points.
 advance_ratios = [0.0, 0.3, 0.6]
 advance_ratio_weights = [1.0, 1.0, 1.0]
+# APC 10x7E objective references at 7000 RPM, evaluated with the same
+# aerodynamic, acoustic, observer, and turbulence settings used below.
+# FoM at J=0; propulsive efficiency eta=J*C_T/(2*pi*C_Q) for J>0.
+reference_aerodynamic_efficiency = [0.627290540, 0.532021395, 0.728027374]
+reference_acoustic_intensity = [1.626758090e-7, 9.665806717e-8, 4.897314265e-8]
 # Equal-area Fibonacci samples on the downward (y < 0) hemisphere.
 n_downward_hemisphere_observers = 200
 sphere_radius = 5.0

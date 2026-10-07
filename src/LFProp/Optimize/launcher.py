@@ -264,6 +264,8 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
             )
         )
         print(f"Advance-ratio thrust baselines: {conditions}")
+        if problem.objectives_are_relative:
+            print("Objectives: weighted ratios relative to APC 10x7E")
     print(
         "Material: "
         f"density {problem.material_density:.1f} kg/m^3, "
@@ -336,6 +338,12 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
                     "advance_ratios": problem.advance_ratios,
                     "advance_ratio_weights": problem.advance_ratio_weights,
                     "min_thrust": problem.min_thrust,
+                    "reference_aerodynamic_efficiency": (
+                        problem.reference_aerodynamic_efficiency
+                    ),
+                    "reference_acoustic_intensity": (
+                        problem.reference_acoustic_intensity
+                    ),
                     "r_tip_bounds": problem.r_tip_bounds,
                     "hub_radius_mode": "fixed",
                     "hub_radius": problem.r_hub,

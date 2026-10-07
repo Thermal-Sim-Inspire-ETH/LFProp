@@ -163,6 +163,7 @@ class _ObjectivePoint:
     error: str | None
     run_index: int | None
     generation: int | None
+    objectives_are_relative: bool
 
     @classmethod
     def from_event(cls, event: CandidateEvaluation) -> _ObjectivePoint:
@@ -175,6 +176,7 @@ class _ObjectivePoint:
             error=event.error,
             run_index=event.run_index,
             generation=event.generation,
+            objectives_are_relative=event.objectives_are_relative,
         )
 
 
@@ -379,8 +381,15 @@ class LiveOptimizationPlotter:
             xytext=(0.98, 0.03),
             arrowprops={"arrowstyle": "->", "color": "black", "lw": 1.3},
         )
-        axis.set_xlabel(r"$I_{a,\mathrm{down}}$ [W/m$^2$]")
-        axis.set_ylabel("FoM [-]")
+        relative_objectives = any(
+            event.objectives_are_relative for event in successful
+        ) or (current is not None and current.objectives_are_relative)
+        if relative_objectives:
+            axis.set_xlabel(r"$I_{a,\mathrm{down}}/I_{a,\mathrm{down,APC}}$ [-]")
+            axis.set_ylabel(r"$\eta/\eta_{\mathrm{APC}}$ [-]")
+        else:
+            axis.set_xlabel(r"$I_{a,\mathrm{down}}$ [W/m$^2$]")
+            axis.set_ylabel("FoM [-]")
         axis.set_title(_objective_title(current, self.run_index))
         axis.grid(True, linestyle=":", alpha=0.65)
         axis.spines[["top", "right"]].set_visible(False)
@@ -391,7 +400,12 @@ class LiveOptimizationPlotter:
             for event in successful
             if np.isfinite(event.acoustic_intensity) and event.acoustic_intensity >= 0.0
         ]
-        if finite_intensities:
+        if relative_objectives and finite_intensities:
+            intensity_upper = max(
+                1.0,
+                _OBJECTIVE_AXIS_HEADROOM * max(finite_intensities),
+            )
+        elif finite_intensities:
             intensity_upper = min(
                 _OBJECTIVE_INTENSITY_MAX,
                 max(
@@ -402,7 +416,21 @@ class LiveOptimizationPlotter:
         else:
             intensity_upper = _OBJECTIVE_INTENSITY_MAX
         axis.set_xlim(0.0, intensity_upper)
-        axis.set_ylim(0.0, 1.0)
+        if relative_objectives:
+            finite_fom = [
+                event.figure_of_merit
+                for event in successful
+                if np.isfinite(event.figure_of_merit)
+                and event.figure_of_merit >= 0.0
+            ]
+            fom_upper = (
+                max(1.0, _OBJECTIVE_AXIS_HEADROOM * max(finite_fom))
+                if finite_fom
+                else 1.0
+            )
+            axis.set_ylim(0.0, fom_upper)
+        else:
+            axis.set_ylim(0.0, 1.0)
 
         handles, labels = axis.get_legend_handles_labels()
         if handles:
@@ -677,10 +705,19 @@ def _geometry_title(event: CandidateEvaluation) -> str:
         metrics = "failed evaluation"
     else:
         status = _constraint_status(event)
+        if event.objectives_are_relative:
+            objective_metrics = (
+                f"eta/APC {event.figure_of_merit:.4f} | "
+                f"I/APC {event.acoustic_intensity:.4f}"
+            )
+        else:
+            objective_metrics = (
+                f"FoM {event.figure_of_merit:.4f} | "
+                r"$I_{a,\mathrm{down}}$ "
+                f"{event.acoustic_intensity:.3e} W/m$^2$"
+            )
         metrics = (
-            f"FoM {event.figure_of_merit:.4f} | "
-            r"$I_{a,\mathrm{down}}$ "
-            f"{event.acoustic_intensity:.3e} W/m$^2$ | {status}\n"
+            f"{objective_metrics} | {status}\n"
             f"{event.rpm:.0f} RPM | radius {event.tip_radius:.4f} m"
         )
     return f"Processed propeller - {', '.join(context)}\n{metrics}"
