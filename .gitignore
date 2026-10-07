@@ -32,3 +32,6 @@ plot_achievable_distributions.py
 # External validation solvers (cloned and pinned by validation/README.md)
 tmp/
 tests/
+!tests/
+tests/*
+!tests/test_f1a_validation.py

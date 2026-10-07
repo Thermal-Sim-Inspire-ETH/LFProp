@@ -86,6 +86,11 @@ def export_blades_after_run(
 
     blade_dicts = problem.generate_blade_dicts(x_array)
     for idx, blade_dict in enumerate(blade_dicts):
+        # Keep the on-disk geometry contract self-contained.  Older/custom
+        # reconstruction problems may return the section data without the
+        # physical hub and tip radii, although downstream CAD exporters need
+        # both values even for a parts-only export.
+        blade_dict = _with_required_radii(blade_dict, problem)
         blade_path = output_dir / f"Pareto{idx + 1}.pkl"
         with blade_path.open("wb") as handle:
             pickle.dump(blade_dict, handle, protocol=pickle.HIGHEST_PROTOCOL)
@@ -100,3 +105,34 @@ def _as_numpy(values: Any) -> np.ndarray:
     if isinstance(values, np.ndarray):
         return values
     return np.asarray(values)
+
+
+def _with_required_radii(
+    blade_dict: dict[str, Any],
+    problem: ProblemLike,
+) -> dict[str, Any]:
+    """Return an export-ready geometry with explicit hub and tip radii."""
+    exported = dict(blade_dict)
+
+    if "hub_radius" not in exported:
+        exported["hub_radius"] = float(exported.get("r_hub", problem.r_hub))
+
+    if "tip_radius" not in exported:
+        legacy_tip = exported.get("r_tip")
+        if legacy_tip is not None:
+            exported["tip_radius"] = float(legacy_tip)
+        elif problem.r_tip is not None:
+            exported["tip_radius"] = float(problem.r_tip)
+        elif "r" in exported:
+            radii = np.asarray(exported["r"], dtype=float)
+            if radii.size == 0:
+                raise ValueError("Cannot infer tip_radius from an empty 'r' array.")
+            exported["tip_radius"] = float(np.max(radii))
+        else:
+            raise KeyError(
+                "Generated blade dictionary is missing 'tip_radius'; it cannot "
+                "be inferred because the problem has no fixed tip radius and "
+                "the dictionary contains no radial stations."
+            )
+
+    return exported

@@ -49,14 +49,20 @@ class _CamberThicknessDecoder(nn.Module):
         max_abs_camber: float = 0.25,
         max_half_thickness: float = 0.25,
         min_control_half_thickness: float = 1e-6,
+        thickness_parameterization: str = "bezier",
     ) -> None:
         super().__init__()
+        if thickness_parameterization not in {"bezier", "cst"}:
+            raise ValueError(
+                "thickness_parameterization must be 'bezier' or 'cst'."
+            )
         self.latent_dim = latent_dim
         self.bezier_degree = bezier_degree
         self.n_surface_points = n_surface_points
         self.max_abs_camber = max_abs_camber
         self.max_half_thickness = max_half_thickness
         self.min_control_half_thickness = min_control_half_thickness
+        self.thickness_parameterization = thickness_parameterization
         self.n_controls = bezier_degree + 1
         self.depth_cpw = 32 * 8
         self.dim_cpw = math.ceil(self.n_controls / 8)
@@ -85,9 +91,29 @@ class _CamberThicknessDecoder(nn.Module):
         self.register_buffer("x_ct", x_ct)
         self.register_buffer("x_lower", x_lower)
         self.register_buffer("basis_ct", _bernstein_basis(x_ct, bezier_degree))
+        self.register_buffer("basis_lower", _bernstein_basis(x_lower, bezier_degree))
+        cst_normalizer = 2.0 / (3.0 * math.sqrt(3.0))
         self.register_buffer(
-            "basis_lower", _bernstein_basis(x_lower, bezier_degree)
+            "class_ct",
+            torch.sqrt(x_ct.clamp_min(0.0)) * (1.0 - x_ct) / cst_normalizer,
+            persistent=False,
         )
+        self.register_buffer(
+            "class_lower",
+            torch.sqrt(x_lower.clamp_min(0.0)) * (1.0 - x_lower) / cst_normalizer,
+            persistent=False,
+        )
+
+    def _evaluate_half_thickness(
+        self,
+        controls: torch.Tensor,
+        basis: torch.Tensor,
+        class_function: torch.Tensor,
+    ) -> torch.Tensor:
+        shape = controls @ basis.T
+        if self.thickness_parameterization == "cst":
+            return shape * class_function
+        return shape
 
     def forward(self, latent: torch.Tensor) -> torch.Tensor:
         cpw = F.leaky_relu(self.bn1(self.dense1(latent)), 0.2)
@@ -109,23 +135,33 @@ class _CamberThicknessDecoder(nn.Module):
                 mode="linear",
                 align_corners=True,
             )
-        camber_interior = self.max_abs_camber * torch.tanh(
-            camber_logits[:, 0, 1:-1]
+        camber_interior = self.max_abs_camber * torch.tanh(camber_logits[:, 0, 1:-1])
+        thickness_logits = thickness_logits[:, 0, :]
+        thickness_fraction = torch.sigmoid(thickness_logits)
+        thickness_values = (
+            self.min_control_half_thickness
+            + (self.max_half_thickness - self.min_control_half_thickness)
+            * thickness_fraction
         )
-        thickness_fraction = torch.sigmoid(thickness_logits[:, 0, 1:-1])
-        thickness_interior = self.min_control_half_thickness + (
-            self.max_half_thickness - self.min_control_half_thickness
-        ) * thickness_fraction
         zeros = latent.new_zeros((len(latent), 1))
         camber_controls = torch.cat([zeros, camber_interior, zeros], dim=1)
-        thickness_controls = torch.cat([zeros, thickness_interior, zeros], dim=1)
+        thickness_controls = (
+            thickness_values
+            if self.thickness_parameterization == "cst"
+            else torch.cat([zeros, thickness_values[:, 1:-1], zeros], dim=1)
+        )
 
         camber = camber_controls @ self.basis_ct.T
-        half_thickness = thickness_controls @ self.basis_ct.T
+        half_thickness = self._evaluate_half_thickness(
+            thickness_controls,
+            self.basis_ct,
+            self.class_ct,
+        )
         upper_y = camber + half_thickness
-        lower_y = (
-            camber_controls @ self.basis_lower.T
-            - thickness_controls @ self.basis_lower.T
+        lower_y = camber_controls @ self.basis_lower.T - self._evaluate_half_thickness(
+            thickness_controls,
+            self.basis_lower,
+            self.class_lower,
         )
         upper = torch.stack([self.x_ct.expand_as(upper_y), upper_y], dim=-1)
         lower = torch.stack([self.x_lower.expand_as(lower_y), lower_y], dim=-1)
@@ -362,18 +398,83 @@ class AirfoilGenerator:
         ).to(self.device)
         self._checkpoint_architecture = "rational_beziergan"
 
+    @classmethod
+    def from_checkpoint(
+        cls,
+        checkpoint_path: str | Path,
+        *,
+        bounds: tuple[float, float] = (0.0, 1.0),
+        device: str | torch.device = "cuda",
+        latent_dim: int | None = None,
+        noise_dim: int | None = None,
+        bezier_degree: int | None = None,
+        n_points: int | None = None,
+    ) -> AirfoilGenerator:
+        """Construct a generator using architecture metadata from a checkpoint."""
+        path = Path(checkpoint_path).expanduser().resolve()
+        checkpoint = cls._read_checkpoint(path)
+
+        decoder_architecture = checkpoint.get("decoder_architecture")
+        if decoder_architecture in {
+            "conv1d_beziergan",
+            "conv1d_cst_beziergan_v3",
+        }:
+            config = checkpoint.get("config", {})
+            missing = {
+                "latent_dim",
+                "bezier_degree",
+                "n_surface_points",
+            }.difference(config)
+            if missing:
+                names = ", ".join(sorted(missing))
+                raise ValueError(f"Checkpoint config is missing: {names}.")
+            architecture = {
+                "latent_dim": int(config["latent_dim"]),
+                "noise_dim": 0,
+                "bezier_degree": int(config["bezier_degree"]),
+                "n_points": 2 * int(config["n_surface_points"]),
+            }
+        elif "generator" in checkpoint:
+            config = checkpoint.get("config", {})
+            architecture = {}
+            overrides = {
+                "latent_dim": latent_dim,
+                "noise_dim": noise_dim,
+                "bezier_degree": bezier_degree,
+                "n_points": n_points,
+            }
+            for name in ("latent_dim", "noise_dim", "bezier_degree", "n_points"):
+                value = checkpoint.get(name, config.get(name, overrides[name]))
+                if value is None:
+                    raise ValueError(
+                        f"Legacy checkpoint does not record {name}; add architecture "
+                        "metadata or provide an explicit override."
+                    )
+                architecture[name] = int(value)
+        else:
+            raise ValueError(
+                "Unsupported airfoil checkpoint: expected a 'generator' state "
+                "or a supported Conv1D decoder architecture."
+            )
+
+        instance = cls(**architecture, bounds=bounds, device=device)
+        instance._load_checkpoint_data(checkpoint)
+        return instance
+
+    @staticmethod
+    def _read_checkpoint(path: Path) -> dict:
+        if not path.is_file():
+            raise FileNotFoundError(f"Airfoil checkpoint not found: {path}")
+        return torch.load(path, map_location="cpu", mmap=True, weights_only=True)
+
     def load_checkpoint(self, checkpoint_path: str | Path) -> None:
         """Load generator weights from a PropGen-compatible checkpoint."""
         path = Path(checkpoint_path).expanduser().resolve()
-        if not path.is_file():
-            raise FileNotFoundError(f"Airfoil checkpoint not found: {path}")
+        checkpoint = self._read_checkpoint(path)
+        self._load_checkpoint_data(checkpoint)
 
-        checkpoint = torch.load(
-            path,
-            map_location="cpu",
-            mmap=True,
-            weights_only=True,
-        )
+    def _load_checkpoint_data(self, checkpoint: dict) -> None:
+        """Load already-deserialized checkpoint data into this generator."""
         if "generator" in checkpoint:
             checkpoint_n_points = checkpoint.get("n_points")
             if checkpoint_n_points is not None and checkpoint_n_points != self.n_points:
@@ -383,9 +484,14 @@ class AirfoilGenerator:
                 )
             self.generator.load_state_dict(checkpoint["generator"])
             self._checkpoint_architecture = "rational_beziergan"
-        elif checkpoint.get("decoder_architecture") == "conv1d_beziergan":
+        elif checkpoint.get("decoder_architecture") in {
+            "conv1d_beziergan",
+            "conv1d_cst_beziergan_v3",
+        }:
             if self.noise_dim != 0:
-                raise ValueError("Conv1D camber/thickness checkpoints require noise_dim=0.")
+                raise ValueError(
+                    "Conv1D camber/thickness checkpoints require noise_dim=0."
+                )
             config = checkpoint.get("config", {})
             checkpoint_latent_dim = int(config.get("latent_dim", self.latent_dim))
             checkpoint_degree = int(config.get("bezier_degree", self.bezier_degree))
@@ -409,14 +515,17 @@ class AirfoilGenerator:
                 self.latent_dim,
                 self.bezier_degree,
                 surface_points,
+                thickness_parameterization=str(
+                    config.get("thickness_parameterization", "bezier")
+                ),
             ).to(self.device)
             state = checkpoint.get("decoder_ema", checkpoint["decoder"])
             self.generator.load_state_dict(state)
-            self._checkpoint_architecture = "conv1d_beziergan"
+            self._checkpoint_architecture = str(checkpoint["decoder_architecture"])
         else:
             raise ValueError(
                 "Unsupported airfoil checkpoint: expected a 'generator' state "
-                "or decoder_architecture='conv1d_beziergan'."
+                "or a supported Conv1D decoder architecture."
             )
         self.generator.eval()
 
@@ -443,7 +552,10 @@ class AirfoilGenerator:
 
         self.generator.eval()
         with torch.no_grad():
-            if self._checkpoint_architecture == "conv1d_beziergan":
+            if self._checkpoint_architecture in {
+                "conv1d_beziergan",
+                "conv1d_cst_beziergan_v3",
+            }:
                 coordinates = self.generator(latent_tensor)
             else:
                 coordinates, _, _, _, _ = self.generator(latent_tensor, noise_tensor)

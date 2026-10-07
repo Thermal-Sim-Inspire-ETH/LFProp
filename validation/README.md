@@ -141,3 +141,20 @@ errors assess the complete LFProp closure plus acoustic model;
 they are not model-only benchmarks like Fischer et al.'s BANC III comparison,
 which used measured/RANS velocity, turbulent-energy, and dissipation profiles.
 The generated artifacts are written to `Figures/acoustic_validation/`.
+
+## Farassat Formulation 1A
+
+`f1a_numerical_validation.py` checks temporal convergence and rotational
+symmetry of the complete BEMT-to-F1A pipeline using the bundled APC 10x7E
+geometry.  Independent equation-level and exact limiting-case checks live in
+`tests/test_f1a_validation.py`.
+
+```powershell
+uv run python -m unittest tests.test_f1a_validation -v
+uv run --extra examples python validation/f1a_numerical_validation.py
+uv run --extra examples python validation/f1a_validation_figures.py
+```
+
+The methodology, current numerical results, external PSU-WOPWOP comparison
+protocol, and recommended experimental datasets are documented in
+[`f1a_validation.md`](f1a_validation.md).

@@ -17,6 +17,7 @@ _EXPORTS = {
         "build_optimized_blade_section_mesh_numpy",
     ),
     "export_blades_after_run": (".export", "export_blades_after_run"),
+    "generate_blade_dataset": (".dataset", "generate_blade_dataset"),
     "generate_blade_dict": (".geometry_generation", "generate_blade_dict"),
     "run_optimization_from_config": (".launcher", "run_optimization_from_config"),
 }

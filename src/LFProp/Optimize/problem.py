@@ -903,14 +903,123 @@ class ProblemOutputs:
                 )
             generated = generated[0]
         blade_dict = dict(generated)
+        if self.parametrization == "apc_bezier":
+            blade_dict["twist"] = _apc_inverse_twist_distribution(
+                np.asarray(blade_dict["r"], dtype=float),
+                np.asarray(shape_parameters, dtype=float)[-4:],
+                r_hub=hub_radius,
+                r_tip=tip_radius,
+            )
         if self.parametrization == "area_spline":
             blade_dict = self._align_sections_midchord(blade_dict)
             blade_dict = self._normalize_planform_area(blade_dict)
         elif self.parametrization == "apc_bezier":
             blade_dict = self._align_sections_midchord(blade_dict)
             blade_dict = self._annotate_apc_planform(blade_dict)
+        blade_dict["metadata"] = self._parametrization_metadata(
+            shape_parameters,
+            hub_radius=hub_radius,
+            tip_radius=tip_radius,
+        )
         blade_dict["design_rpm"] = float(rpm)
         return blade_dict
+
+    def _parametrization_metadata(
+        self,
+        shape_parameters: np.ndarray,
+        *,
+        hub_radius: float,
+        tip_radius: float,
+    ) -> dict[str, Any]:
+        """Describe the inputs that produced a blade without changing its schema."""
+        values = np.asarray(shape_parameters, dtype=float)
+        latent_dim = int(self.gan.latent_dim)
+        noise_dim = int(getattr(self.gan, "noise_dim", 0))
+        code_dim = latent_dim + noise_dim
+        n_airfoil_parameters = self.n_airfoils * code_dim
+        codes = values[:n_airfoil_parameters].reshape(self.n_airfoils, code_dim)
+        anchors = []
+        for span_fraction, code in zip(
+            np.linspace(0.0, 1.0, self.n_airfoils), codes, strict=True
+        ):
+            anchors.append(
+                {
+                    "span_fraction": float(span_fraction),
+                    "latent": code[:latent_dim].tolist(),
+                    "noise": code[latent_dim:].tolist(),
+                }
+            )
+
+        metadata: dict[str, Any] = {
+            "schema_version": 2,
+            "airfoil": {
+                "family": "AirfoilGAN",
+                "architecture": getattr(
+                    self.gan, "_checkpoint_architecture", "unknown"
+                ),
+                "interpolation": self.airfoil_interpolation,
+                "latent_dim": latent_dim,
+                "noise_dim": noise_dim,
+                "bezier_degree": (
+                    None
+                    if not hasattr(self.gan, "bezier_degree")
+                    else int(self.gan.bezier_degree)
+                ),
+                "n_points": (
+                    None
+                    if not hasattr(self.gan, "n_points")
+                    else int(self.gan.n_points)
+                ),
+                "anchors": anchors,
+            },
+            "geometry": {
+                "parametrization": self.parametrization,
+                "hub_radius_m": float(hub_radius),
+                "tip_radius_m": float(tip_radius),
+                "n_sections": self.n_sections,
+            },
+        }
+
+        geometry_values = values[n_airfoil_parameters:]
+        if self.parametrization == "apc_bezier":
+            chord_values = geometry_values[:9]
+            twist_values = geometry_values[9:13]
+            metadata["chord"] = {
+                "family": "degree_9_single_peak_bezier",
+                "formula_latex": (
+                    r"c(s)=\sum_{i=0}^{9}\binom{9}{i}(1-s)^{9-i}s^i C_i"
+                ),
+                "span_coordinate_latex": (
+                    r"s=(r-r_{\rm hub})/(r_{\rm tip}-r_{\rm hub})"
+                ),
+                "peak_span_fraction": float(chord_values[0]),
+                "peak_chord_m": float(chord_values[1]),
+                "shape_coordinates": chord_values[2:].tolist(),
+                "control_points_m": _apc_bezier_chord_controls(
+                    chord_values
+                ).tolist(),
+            }
+            metadata["twist"] = {
+                "family": "normalized_inverse_power",
+                "formula_latex": (
+                    r"\theta(x)=\theta_{\rm tip}"
+                    r"+(\theta_{\rm root}-\theta_{\rm tip})"
+                    r"\frac{(x+\delta)^{-p}-(1+\delta)^{-p}}"
+                    r"{(x_0+\delta)^{-p}-(1+\delta)^{-p}}"
+                ),
+                "radial_coordinate_latex": r"x=r/r_{\rm tip}",
+                "root_coordinate_latex": r"x_0=r_{\rm hub}/r_{\rm tip}",
+                "root_deg": float(twist_values[0]),
+                "tip_deg": float(twist_values[1]),
+                "exponent": float(twist_values[2]),
+                "offset": float(twist_values[3]),
+                "x0": float(hub_radius / tip_radius),
+                "evaluation": "direct_at_radial_stations",
+            }
+        else:
+            metadata["geometry"]["parameters"] = geometry_values.tolist()
+
+        return metadata
 
     def _hub_radius_for_tip(self, tip_radius: float) -> float:
         """Return the candidate hub radius for the active parametrization."""
@@ -1359,6 +1468,41 @@ def _apc_inverse_twist_controls(
     controls[0] = root_twist
     controls[-1] = tip_twist
     return controls
+
+
+def _apc_inverse_twist_distribution(
+    radii: np.ndarray,
+    parameters: np.ndarray,
+    *,
+    r_hub: float,
+    r_tip: float,
+) -> np.ndarray:
+    """Evaluate the normalized inverse-power twist law at physical radii."""
+    values = np.asarray(parameters, dtype=float)
+    radial_positions = np.asarray(radii, dtype=float)
+    if values.shape != (4,) or not np.all(np.isfinite(values)):
+        raise ValueError("APC inverse-twist parameters must be four finite values.")
+    if radial_positions.ndim != 1 or not np.all(np.isfinite(radial_positions)):
+        raise ValueError("Twist radii must be a finite one-dimensional array.")
+    if not np.isfinite(r_hub) or not np.isfinite(r_tip) or not 0.0 < r_hub < r_tip:
+        raise ValueError("Twist radii must satisfy 0 < r_hub < r_tip.")
+    if np.any(radial_positions < r_hub) or np.any(radial_positions > r_tip):
+        raise ValueError("Twist evaluation radii must lie between hub and tip.")
+
+    root_twist, tip_twist, exponent, offset = values
+    if root_twist <= tip_twist:
+        raise ValueError("Root twist must be greater than tip twist.")
+    if exponent <= 0.0 or offset < 0.0:
+        raise ValueError("Twist exponent must be positive and offset nonnegative.")
+
+    x = radial_positions / r_tip
+    x0 = r_hub / r_tip
+    tip_term = (1.0 + offset) ** (-exponent)
+    denominator = (x0 + offset) ** (-exponent) - tip_term
+    if not np.isfinite(denominator) or denominator <= 0.0:
+        raise ValueError("Inverse-twist normalization is not positive and finite.")
+    shape = ((x + offset) ** (-exponent) - tip_term) / denominator
+    return tip_twist + (root_twist - tip_twist) * shape
 
 
 def _single_peak_chord_controls(

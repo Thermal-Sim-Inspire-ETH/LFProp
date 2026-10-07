@@ -71,14 +71,24 @@ class PymooProblemAdapter(Problem):
         self.evaluation_count = 0
 
 
-def build_problem_from_config(config_path: str | Path) -> ProblemOutputs:
+def build_problem_from_config(
+    config_path: str | Path,
+    *,
+    checkpoint_path: str | Path | None = None,
+    gan_overrides: Mapping[str, Any] | None = None,
+) -> ProblemOutputs:
     """Build a reconstruction-compatible problem from an optimization TOML."""
     config_path = Path(config_path).resolve()
     config = _load_config(config_path)
     config_dir = config_path.parent
     simulation_config = _section(config, "simulation")
     device = _configured_device(simulation_config.get("device", "auto"))
-    gan = _build_airfoil_generator(_section(config, "gan"), config_dir)
+    gan_config = dict(_section(config, "gan"))
+    if checkpoint_path is not None:
+        gan_config["checkpoint"] = str(Path(checkpoint_path).resolve())
+    if gan_overrides is not None:
+        gan_config.update(gan_overrides)
+    gan = _build_airfoil_generator(gan_config, config_dir)
     environment = Environment(**dict(_section(config, "environment")))
     simulation = _build_simulation(simulation_config, device)
     return _build_problem(
@@ -404,9 +414,7 @@ def _build_airfoil_generator(
     checkpoint_path = _resolve_path(checkpoint, config_dir)
     gan_config.pop("checkpoint")
 
-    gan = AirfoilGenerator(**gan_config)
-    gan.load_checkpoint(str(checkpoint_path))
-    return gan
+    return AirfoilGenerator.from_checkpoint(checkpoint_path, **gan_config)
 
 
 def _build_simulation(config: Mapping[str, Any], device: str) -> Simulation:

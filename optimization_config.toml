@@ -2,12 +2,9 @@
 # Relative paths are resolved from this file's directory.
 
 [gan]
-latent_dim = 4
-noise_dim = 0
-bezier_degree = 31
-n_points = 192
 # checkpoint = "/media/inspire-data/Teams/Groups/ThermalSim/Projects/Public/BAZL Propeller/AirfoilGAN Models/Large dataset/large500_latentdim4_noisedim0/checkpoint_50000.pth"
-checkpoint = 'Y:\PropGen\Training Runs\large_camber_thickness\latent4\checkpoint_50000.pth'
+# checkpoint = 'Y:\PropGen\Training Runs\large_camber_thickness\latent4\checkpoint_50000.pth'
+checkpoint = "checkpoint_50000.pth"
 
 [airfoils]
 n_airfoils = 1
@@ -68,7 +65,7 @@ n_blades = 2
 v_inf = 0.0
 
 [turbulence]
-# Turbulent-boundary-layer model: "bpm", "roger-moreau", or "tno".
+# Turbulent-boundary-layer model: "bpm" or "amiet".
 tbl_noise_model = "bpm"
 # These inflow-turbulence settings are used only by BPM.
 bpm_turbulence_length_scale = 1.0
@@ -114,7 +111,7 @@ n_runs = 5
 verbose = true
 # Hypervolume reference: FoM = 0, -I_a,down = -1 W/m^2.
 ref_point = [0.0, -1.0]
-output_dir = "Datasets/Optimization Results/NSGAII/APCBezier/free_radius_free_chord"
+output_dir = "Datasets/Optimization Results/NSGAII/APCBezier/newGAN_multiJ"
 filename_prefix = "run"
 seeds = []
 # eta_schedule = [20.0, 3.0, 50.0]

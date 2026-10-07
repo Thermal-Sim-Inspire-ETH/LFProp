@@ -14,7 +14,7 @@ from matplotlib.figure import Figure
 
 from LFProp.Optimize.problem import (
     _apc_bezier_chord_controls,
-    _apc_inverse_twist_controls,
+    _apc_inverse_twist_distribution,
 )
 
 plt.style.use(["science", "no-latex"])
@@ -90,13 +90,14 @@ def sample_distributions() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     hub_radius = 0.01016
     for sample_index, tip_radius in enumerate(tip_radii):
         chord_controls = _apc_bezier_chord_controls(chord_parameters[sample_index])
-        twist_controls = _apc_inverse_twist_controls(
+        radii = hub_radius + radius_fraction * (tip_radius - hub_radius)
+        twist_deg[sample_index] = _apc_inverse_twist_distribution(
+            radii,
             twist_parameters[sample_index],
             r_hub=hub_radius,
             r_tip=tip_radius,
         )
         chord_mm[sample_index] = 1.0e3 * (bernstein_basis @ chord_controls)
-        twist_deg[sample_index] = bernstein_basis @ twist_controls
 
     return radius_fraction, chord_mm, twist_deg
 

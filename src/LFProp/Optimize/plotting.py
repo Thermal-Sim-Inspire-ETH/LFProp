@@ -390,6 +390,7 @@ class LiveOptimizationPlotter:
         else:
             axis.set_xlabel(r"$I_{a,\mathrm{down}}$ [W/m$^2$]")
             axis.set_ylabel("FoM [-]")
+        axis.set_xscale("log")
         axis.set_title(_objective_title(current, self.run_index))
         axis.grid(True, linestyle=":", alpha=0.65)
         axis.spines[["top", "right"]].set_visible(False)
@@ -398,7 +399,7 @@ class LiveOptimizationPlotter:
         finite_intensities = [
             event.acoustic_intensity
             for event in successful
-            if np.isfinite(event.acoustic_intensity) and event.acoustic_intensity >= 0.0
+            if np.isfinite(event.acoustic_intensity) and event.acoustic_intensity > 0.0
         ]
         if relative_objectives and finite_intensities:
             intensity_upper = max(
@@ -415,7 +416,16 @@ class LiveOptimizationPlotter:
             )
         else:
             intensity_upper = _OBJECTIVE_INTENSITY_MAX
-        axis.set_xlim(0.0, intensity_upper)
+        intensity_lower = (
+            min(finite_intensities) / _OBJECTIVE_AXIS_HEADROOM
+            if finite_intensities
+            else intensity_upper / 100.0
+        )
+        intensity_upper = max(
+            intensity_upper,
+            _OBJECTIVE_AXIS_HEADROOM * min(finite_intensities, default=intensity_upper),
+        )
+        axis.set_xlim(intensity_lower, intensity_upper)
         if relative_objectives:
             finite_fom = [
                 event.figure_of_merit
