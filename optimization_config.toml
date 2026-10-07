@@ -4,10 +4,11 @@
 [gan]
 # checkpoint = "/media/inspire-data/Teams/Groups/ThermalSim/Projects/Public/BAZL Propeller/AirfoilGAN Models/Large dataset/large500_latentdim4_noisedim0/checkpoint_50000.pth"
 # checkpoint = 'Y:\PropGen\Training Runs\large_camber_thickness\latent4\checkpoint_50000.pth'
-checkpoint = "checkpoint_50000.pth"
+# checkpoint = "checkpoint_50000.pth"
+checkpoint = "../PropGen/Models/large_camber_thickness_cst_v3/latent4/checkpoint_50000.pth"
 
 [airfoils]
-n_airfoils = 1
+n_airfoils = 2
 # "coordinates" decodes the anchors; "latent" decodes section-wise SLERP codes.
 interpolation = "coordinates"
 
@@ -21,6 +22,12 @@ p_ref = 2e-5
 revolutions = 1
 timesteps_per_revolution = 72
 observer_batch_size = 1000
+# CPU workers for independent BEMT population members. Keep this modest because
+# NumPy/NeuralFoil may also use native threads internally.
+bemt_workers = 1
+# Candidate dimension used by the tensorized F1A and BPM kernels. Memory usage
+# scales approximately linearly with this value and observer_batch_size.
+acoustic_batch_size = 1
 device = "auto"
 
 [geometry]
@@ -54,11 +61,12 @@ size = 5.0
 contour_level = 60.0
 downwards_surface_weight = 10.0
 min_thrust = [7.986377298, 6.979063303, 3.152674673]
-# APC 10x7E: 60% long-glass-fiber/PA6 composite. APC publishes 33 ksi
-# tensile strength; 1700 kg/m^3 is representative for PA6-GF60.
-# The strength below is ultimate tensile strength with no safety factor.
+# APC 10x7E reference stresses at 7000 RPM. The constraint is the worst
+# relative margin across operating points: max_J(sigma/sigma_APC - 1) <= 0.
+# A density of 1700 kg/m^3 is representative for PA6-GF60 and is applied to
+# both the APC references and candidate blades.
 material_density = 1700.0
-material_strength = 75.83
+reference_max_stress = [134.718183, 103.955498, 50.1094999]
 parametrization = "apc_bezier"
 n_sections = 30
 n_blades = 2
@@ -111,7 +119,7 @@ n_runs = 5
 verbose = true
 # Hypervolume reference: FoM = 0, -I_a,down = -1 W/m^2.
 ref_point = [0.0, -1.0]
-output_dir = "Datasets/Optimization Results/NSGAII/APCBezier/newGAN_multiJ"
+output_dir = "Datasets/Optimization Results/NSGAII/APCBezier/multiJrelativestress"
 filename_prefix = "run"
 seeds = []
 # eta_schedule = [20.0, 3.0, 50.0]

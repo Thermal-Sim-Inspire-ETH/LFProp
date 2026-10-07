@@ -97,6 +97,8 @@ def build_problem_from_config(
         geometry_config=_section(config, "geometry"),
         turbulence_config=_optional_section(config, "turbulence"),
         observer_batch_size=simulation_config.get("observer_batch_size"),
+        bemt_workers=simulation_config.get("bemt_workers", 1),
+        acoustic_batch_size=simulation_config.get("acoustic_batch_size", 1),
         environment=environment,
         simulation=simulation,
         gan=gan,
@@ -233,6 +235,8 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
         geometry_config=_section(config, "geometry"),
         turbulence_config=_optional_section(config, "turbulence"),
         observer_batch_size=simulation_config.get("observer_batch_size"),
+        bemt_workers=simulation_config.get("bemt_workers", 1),
+        acoustic_batch_size=simulation_config.get("acoustic_batch_size", 1),
         environment=environment,
         simulation=simulation,
         gan=gan,
@@ -258,6 +262,11 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
     filename_prefix = str(options.get("filename_prefix", "run"))
     print(f"Optimization output: {output_dir}")
     print(f"Problem dimensionality: {problem.dim}", flush=True)
+    print(
+        "Population compute: "
+        f"{problem.bemt_workers} BEMT worker(s), "
+        f"{problem.acoustic_batch_size} acoustic candidate(s) per tensor batch"
+    )
     if problem.rpm_bounds is not None:
         print(
             "Inner RPM search: "
@@ -276,11 +285,24 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
         print(f"Advance-ratio thrust baselines: {conditions}")
         if problem.objectives_are_relative:
             print("Objectives: weighted ratios relative to APC 10x7E")
-    print(
-        "Material: "
-        f"density {problem.material_density:.1f} kg/m^3, "
-        f"allowable stress {problem.material_strength:.1f} MPa"
-    )
+    print(f"Material density: {problem.material_density:.1f} kg/m^3")
+    if problem.reference_max_stress is not None:
+        stress_ratios = (
+            np.zeros(1, dtype=float)
+            if problem.advance_ratios is None
+            else problem.advance_ratios
+        )
+        references = ", ".join(
+            f"J={ratio:g}: {stress:.3f} MPa"
+            for ratio, stress in zip(
+                stress_ratios,
+                problem.reference_max_stress,
+                strict=True,
+            )
+        )
+        print(f"Stress constraint: worst relative APC margin ({references})")
+    else:
+        print(f"Allowable stress: {problem.material_strength:.1f} MPa")
     if problem.reference_planform_area is not None:
         print(
             "Nominal-span reference planform area: "
@@ -360,6 +382,7 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
                     "fixed_root_chord": problem.fixed_root_chord,
                     "material_density": problem.material_density,
                     "material_strength": problem.material_strength,
+                    "reference_max_stress": problem.reference_max_stress,
                     "n_downward_hemisphere_observers": (
                         problem.n_downward_hemisphere_observers
                     ),
@@ -421,6 +444,8 @@ def _build_simulation(config: Mapping[str, Any], device: str) -> Simulation:
     simulation_config = dict(config)
     simulation_config["device"] = device
     simulation_config.pop("observer_batch_size", None)
+    simulation_config.pop("bemt_workers", None)
+    simulation_config.pop("acoustic_batch_size", None)
     return Simulation(**simulation_config)
 
 
@@ -431,6 +456,8 @@ def _build_problem(
     geometry_config: Mapping[str, Any],
     turbulence_config: Mapping[str, Any],
     observer_batch_size: Any,
+    bemt_workers: Any,
+    acoustic_batch_size: Any,
     environment: Environment,
     simulation: Simulation,
     gan: AirfoilGenerator,
@@ -450,6 +477,8 @@ def _build_problem(
         raise ValueError(f"Unknown [airfoils] config option(s): {unknown}")
     if observer_batch_size is not None:
         problem_config["observer_batch_size"] = observer_batch_size
+    problem_config["bemt_workers"] = bemt_workers
+    problem_config["acoustic_batch_size"] = acoustic_batch_size
 
     parametrization_kwargs = dict(problem_config.get("parametrization_kwargs", {}))
     reference_blade_path = parametrization_kwargs.get("reference_blade_path")

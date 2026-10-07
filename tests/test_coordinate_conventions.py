@@ -86,5 +86,29 @@ class OptimizationCallbackTests(unittest.TestCase):
         self.assertEqual(received, [event, event])
 
 
+class OptimizationStressConstraintTests(unittest.TestCase):
+    def test_relative_constraint_uses_worst_per_condition_ratio(self) -> None:
+        problem = object.__new__(ProblemOutputs)
+        problem.min_thrust = np.ones(3)
+        problem.material_strength = None
+        problem.reference_max_stress = np.array([100.0, 50.0, 25.0])
+
+        margin, condition = problem._stress_constraint([90.0, 40.0, 30.0])
+
+        self.assertAlmostEqual(margin, 0.2)
+        self.assertEqual(condition, 2)
+
+    def test_absolute_constraint_remains_available(self) -> None:
+        problem = object.__new__(ProblemOutputs)
+        problem.min_thrust = np.ones(3)
+        problem.material_strength = 80.0
+        problem.reference_max_stress = None
+
+        margin, condition = problem._stress_constraint([60.0, 88.0, 70.0])
+
+        self.assertAlmostEqual(margin, 0.1)
+        self.assertEqual(condition, 1)
+
+
 if __name__ == "__main__":
     unittest.main()

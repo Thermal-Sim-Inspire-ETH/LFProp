@@ -116,6 +116,12 @@ Optimization is configured with TOML. The checked-in
 the selectable TBL noise model (`bpm` or `amiet`),
 constraints, algorithms, observers, and output settings.
 
+Population evaluation can use `bemt_workers` under `[simulation]` to solve
+independent candidates concurrently on the CPU. `acoustic_batch_size` adds a
+candidate dimension to the F1A and BPM tensor kernels; together with
+`observer_batch_size`, it controls the main acoustic memory/speed tradeoff.
+The Amiet broadband model currently falls back to scalar candidate evaluation.
+
 The learned airfoil generator needs a compatible checkpoint. Large `*.pth`
 files are intentionally not tracked; place the checkpoint at the path specified
 by `[gan].checkpoint` (the default is `checkpoint_50000.pth` in the

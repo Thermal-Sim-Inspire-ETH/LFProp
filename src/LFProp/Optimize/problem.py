@@ -1,6 +1,7 @@
 import pickle
 import warnings
 from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,7 @@ from ..Analyze.acoustic_metrics import (
     get_oaspl_contour_area,
 )
 from ..Analyze.aeroacoustics.amiet import Amiet
+from ..Analyze.aeroacoustics.batch import run_bpm_batch, run_f1a_batch
 from ..Analyze.aeroacoustics.bpm import BPM
 from ..Analyze.aeroacoustics.f1a import F1A
 from ..Analyze.aerodynamics import BEMT
@@ -57,6 +59,25 @@ class CandidateEvaluation:
     objectives_are_relative: bool = False
 
 
+@dataclass(slots=True)
+class _CandidateWork:
+    """Mutable state for one staged population evaluation."""
+
+    shape: np.ndarray
+    nominal_rpm: float
+    tip_radius: float
+    geometry: Mapping[str, Any]
+    propeller: Propeller | None = None
+    rpm: float | None = None
+    bemts: list[BEMT] | None = None
+    performances: list[Any] | None = None
+    thrust_margins: np.ndarray | None = None
+    thrust: float | None = None
+    condition_results: list[tuple[float, float, float, float, np.ndarray]] | None = None
+    output: list[float] | None = None
+    error: str | None = None
+
+
 class ProblemOutputs:
     """Compute low-fidelity propeller performance and acoustics outputs."""
 
@@ -69,7 +90,7 @@ class ProblemOutputs:
         n_downward_hemisphere_observers: int,
         sphere_radius: float,
         min_thrust: float | Sequence[float],
-        material_strength: float,
+        material_strength: float | None = None,
         n_observers_per_side: int = 20,
         size: float = 5.0,
         contour_level: float = 60.0,
@@ -94,10 +115,13 @@ class ProblemOutputs:
         advance_ratio_weights: Sequence[float] | None = None,
         reference_aerodynamic_efficiency: Sequence[float] | None = None,
         reference_acoustic_intensity: Sequence[float] | None = None,
+        reference_max_stress: Sequence[float] | None = None,
         tbl_noise_model: str = "bpm",
         bpm_turbulence_length_scale: float = 1,
         bpm_turbulence_intensity: float = 1e-4,
         observer_batch_size: int | None = 75,
+        bemt_workers: int = 1,
+        acoustic_batch_size: int = 1,
         candidate_callback: Callable[[CandidateEvaluation], None] | None = None,
     ) -> None:
         """Initialize the output evaluator.
@@ -112,7 +136,8 @@ class ProblemOutputs:
             sphere_radius: Radius of the observer sphere in metres.
             min_thrust: Minimum thrust constraint value, or one value per
                 configured advance ratio.
-            material_strength: Maximum allowable stress in MPa.
+            material_strength: Maximum allowable stress in MPa. Mutually
+                exclusive with ``reference_max_stress``.
             n_observers_per_side: Resolution of the planar grid used only for
                 the reported acoustic contour area.
             size: Half-width of that observer grid in metres.
@@ -152,12 +177,19 @@ class ProblemOutputs:
                 reference objectives makes both objectives dimensionless.
             reference_acoustic_intensity: APC reference downward acoustic
                 intensity at each configured advance ratio.
+            reference_max_stress: APC reference maximum von Mises stress in
+                MPa at each configured advance ratio. When provided, the
+                stress constraint is the worst per-condition relative margin.
             tbl_noise_model: TBL noise model: ``"bpm"``,
                 ``"amiet"``.
             bpm_turbulence_length_scale: BPM turbulence length scale.
             bpm_turbulence_intensity: BPM turbulence intensity.
             observer_batch_size: Optional observer batch size for the acoustic
                 solvers.
+            bemt_workers: CPU worker threads used to solve independent
+                candidates in an optimizer population.
+            acoustic_batch_size: Number of candidates evaluated together by
+                the tensorized F1A and BPM kernels.
             candidate_callback: Optional function called after every candidate.
         """
         self.environment = environment
@@ -241,11 +273,25 @@ class ProblemOutputs:
             self.reference_aerodynamic_efficiency is not None
         )
         self.material_density = float(material_density)
-        self.material_strength = float(material_strength)
         if not np.isfinite(self.material_density) or self.material_density <= 0.0:
             raise ValueError("material_density must be finite and positive.")
-        if not np.isfinite(self.material_strength) or self.material_strength <= 0.0:
+        if (material_strength is None) == (reference_max_stress is None):
+            raise ValueError(
+                "Exactly one of material_strength and reference_max_stress "
+                "must be provided."
+            )
+        self.material_strength = (
+            None if material_strength is None else float(material_strength)
+        )
+        if self.material_strength is not None and (
+            not np.isfinite(self.material_strength) or self.material_strength <= 0.0
+        ):
             raise ValueError("material_strength must be finite and positive.")
+        self.reference_max_stress = _validate_optional_condition_reference(
+            reference_max_stress,
+            n_conditions=self.min_thrust.size,
+            name="reference_max_stress",
+        )
         self.parametrization = parametrization.strip().lower()
         self.parametrization_kwargs = dict(parametrization_kwargs or {})
         self.n_airfoils = n_airfoils
@@ -262,6 +308,12 @@ class ProblemOutputs:
         self.bpm_turbulence_length_scale = float(bpm_turbulence_length_scale)
         self.bpm_turbulence_intensity = float(bpm_turbulence_intensity)
         self.observer_batch_size = observer_batch_size
+        self.bemt_workers = int(bemt_workers)
+        self.acoustic_batch_size = int(acoustic_batch_size)
+        if self.bemt_workers <= 0:
+            raise ValueError("bemt_workers must be positive.")
+        if self.acoustic_batch_size <= 0:
+            raise ValueError("acoustic_batch_size must be positive.")
         self.candidate_callback = candidate_callback
         self.r_hub = (
             APC_10X7E_HUB_RADIUS
@@ -506,7 +558,7 @@ class ProblemOutputs:
         - Hover FoM / nonzero-J propulsive efficiency (higher is better)
         - Negative downward-hemisphere acoustic intensity contribution
         - Constraint: min_thrust - actual_thrust (feasible when <= 0)
-        - Constraint: max stress margin (feasible when <= 0)
+        - Constraint: worst normalized stress margin (feasible when <= 0)
 
         Args:
             x: Tensor of blade parameters with shape (batch_size, n_params).
@@ -520,6 +572,16 @@ class ProblemOutputs:
             When APC references are configured, the first two values are
             weighted sums of per-condition reference ratios.
         """
+        if x.ndim > 1 and x.shape[0] > 1 and (
+            self.bemt_workers > 1 or self.acoustic_batch_size > 1
+        ):
+            return self._evaluate_population(
+                x,
+                run_index=run_index,
+                generation=generation,
+                evaluation_start=evaluation_start,
+            )
+
         outputs: list[list[float]] = []
         shape_parameters, rpms, tip_radii = self.decode_design_variables(x)
         batch_size = len(shape_parameters)
@@ -611,8 +673,8 @@ class ProblemOutputs:
                         [result[2] for result in condition_results],
                     )
                 )
-                stress_condition = int(
-                    np.argmax([result[3] for result in condition_results])
+                stress_margin, stress_condition = self._stress_constraint(
+                    [result[3] for result in condition_results]
                 )
                 max_stress = condition_results[stress_condition][3]
                 von_mises_stress = condition_results[stress_condition][4]
@@ -633,7 +695,7 @@ class ProblemOutputs:
                     aerodynamic_efficiency,
                     -acoustic_intensity,
                     float(np.max(thrust_margins)),
-                    (max_stress - self.material_strength) / self.material_strength,
+                    stress_margin,
                 ]
                 outputs.append(output)
                 objective_summary = (
@@ -652,7 +714,9 @@ class ProblemOutputs:
                     f"Weighted Acoustic Area @ {self.contour_level:g} "
                     f"dB(A) = {acoustic_area:.4f} m^2 | "
                     f"Thrust = {thrust:.4f} N | "
-                    f"Max von Mises Stress = {max_stress:.2f} MPa"
+                    f"Constraint-critical von Mises Stress = "
+                    f"{max_stress:.2f} MPa | Stress margin = "
+                    f"{stress_margin:+.4f}"
                 )
             except Exception as e:
                 print(f"Error processing blade {idx}: {e}")
@@ -696,6 +760,399 @@ class ProblemOutputs:
             )
         return torch.tensor(outputs, dtype=torch.float64, device=self.device)
 
+    def _evaluate_population(
+        self,
+        x: torch.Tensor,
+        *,
+        run_index: int | None,
+        generation: int | None,
+        evaluation_start: int | None,
+    ) -> torch.Tensor:
+        """Evaluate a Pymoo population with staged BEMT and acoustic batches."""
+        shape_parameters, rpms, tip_radii = self.decode_design_variables(x)
+        work = [
+            _CandidateWork(
+                shape=np.asarray(shape),
+                nominal_rpm=float(rpm),
+                tip_radius=float(tip_radius),
+                geometry={
+                    "hub_radius": self._hub_radius_for_tip(float(tip_radius)),
+                    "tip_radius": float(tip_radius),
+                    "design_rpm": float(rpm),
+                },
+            )
+            for shape, rpm, tip_radius in zip(
+                shape_parameters, rpms, tip_radii, strict=True
+            )
+        ]
+
+        for candidate in work:
+            try:
+                candidate.geometry = self._generate_blade_dict(
+                    candidate.shape,
+                    candidate.nominal_rpm,
+                    candidate.tip_radius,
+                )
+                simulation = Simulation(
+                    revolutions=self.simulation.revolutions,
+                    timesteps_per_revolution=(
+                        self.simulation.timesteps_per_revolution
+                    ),
+                    device=self.simulation.device,
+                )
+                candidate.propeller = Propeller(
+                    geometry=candidate.geometry,
+                    environment=self.environment,
+                    simulation=simulation,
+                )
+            except Exception as error:
+                candidate.error = str(error)
+
+        ready = [candidate for candidate in work if candidate.error is None]
+
+        def solve_bemt(candidate: _CandidateWork) -> None:
+            if candidate.propeller is None:
+                return
+            try:
+                rpm, bemts, performances = self._select_rpm_for_thrust(
+                    candidate.propeller
+                )
+                candidate.rpm = rpm
+                candidate.bemts = bemts
+                candidate.performances = performances
+                candidate.geometry["design_rpm"] = float(rpm)
+                thrusts = np.asarray(
+                    [float(performance.thrust) for performance in performances]
+                )
+                candidate.thrust_margins = (
+                    self.min_thrust - thrusts
+                ) / self.min_thrust
+                critical = int(np.argmax(candidate.thrust_margins))
+                candidate.thrust = float(thrusts[critical])
+                if candidate.thrust_margins[critical] > 0.0:
+                    raise ValueError(
+                        f"Maximum evaluated RPM ({rpm:.0f}) misses the thrust "
+                        f"baseline at condition {critical + 1}: "
+                        f"{candidate.thrust:.4f} N < "
+                        f"{self.min_thrust[critical]:.4f} N; skipping "
+                        "acoustics and stress."
+                    )
+                candidate.condition_results = []
+            except Exception as error:
+                candidate.error = str(error)
+
+        if self.bemt_workers == 1:
+            for candidate in ready:
+                solve_bemt(candidate)
+        else:
+            with ThreadPoolExecutor(max_workers=self.bemt_workers) as executor:
+                list(executor.map(solve_bemt, ready))
+
+        condition_ratios = (
+            np.zeros(1, dtype=float)
+            if self.advance_ratios is None
+            else self.advance_ratios
+        )
+        for condition_index, advance_ratio in enumerate(condition_ratios):
+            condition_candidates = [
+                candidate
+                for candidate in work
+                if candidate.error is None
+                and candidate.propeller is not None
+                and candidate.bemts is not None
+                and candidate.performances is not None
+            ]
+            for start in range(0, len(condition_candidates), self.acoustic_batch_size):
+                batch = condition_candidates[start : start + self.acoustic_batch_size]
+                self._evaluate_acoustic_batch(
+                    batch,
+                    condition_index=condition_index,
+                    advance_ratio=float(advance_ratio),
+                )
+
+        for candidate in work:
+            if candidate.error is None:
+                try:
+                    self._finalize_population_candidate(candidate)
+                except Exception as error:
+                    candidate.error = str(error)
+            if candidate.error is not None:
+                candidate.output = [0.0, -1e6, 1.0, 10.0]
+
+        for index, candidate in enumerate(work):
+            self._report_population_candidate(
+                candidate,
+                index=index,
+                batch_size=len(work),
+                run_index=run_index,
+                generation=generation,
+                evaluation_start=evaluation_start,
+            )
+        return torch.tensor(
+            [candidate.output for candidate in work],
+            dtype=torch.float64,
+            device=self.device,
+        )
+
+    def _evaluate_acoustic_batch(
+        self,
+        candidates: list[_CandidateWork],
+        *,
+        condition_index: int,
+        advance_ratio: float,
+    ) -> None:
+        """Vectorize F1A and BPM for one population chunk and condition."""
+        if not candidates:
+            return
+        if self.tbl_noise_model != "bpm" or len(candidates) == 1:
+            for candidate in candidates:
+                try:
+                    result = self._evaluate_operating_point(
+                        candidate.propeller,
+                        candidate.bemts[condition_index],
+                        candidate.performances[condition_index],
+                        advance_ratio=advance_ratio,
+                    )
+                    candidate.condition_results.append(result)
+                except Exception as error:
+                    candidate.error = str(error)
+            return
+
+        try:
+            initial_result_counts = [
+                len(candidate.condition_results) for candidate in candidates
+            ]
+            f1a_models = [
+                F1A(candidate.propeller, candidate.bemts[condition_index])
+                for candidate in candidates
+            ]
+            bpm_models = [
+                BPM(
+                    candidate.propeller,
+                    candidate.bemts[condition_index],
+                    kinematics=f1a.kinematics,
+                    turbulence_length_scale=self.bpm_turbulence_length_scale,
+                    turbulence_intensity=self.bpm_turbulence_intensity,
+                )
+                for candidate, f1a in zip(candidates, f1a_models, strict=True)
+            ]
+            acoustic_observer_batch_size = (
+                max(1, len(self.r_observers) // len(candidates))
+                if self.observer_batch_size is None
+                else max(1, int(self.observer_batch_size) // len(candidates))
+            )
+            f1a_ospl, f1a_oaspl = run_f1a_batch(
+                f1a_models,
+                self.r_observers,
+                observer_batch_size=acoustic_observer_batch_size,
+            )
+            bpm_ospl, bpm_oaspl = run_bpm_batch(
+                bpm_models,
+                self.r_observers,
+                observer_batch_size=acoustic_observer_batch_size,
+            )
+            for index, candidate in enumerate(candidates):
+                acoustic_intensity, acoustic_area = self._acoustic_metrics_from_levels(
+                    f1a_ospl[index],
+                    bpm_ospl[index],
+                    f1a_oaspl[index],
+                    bpm_oaspl[index],
+                )
+                stress_result = BladeStressCalculator(
+                    propeller=candidate.propeller
+                ).compute_full_stress(
+                    material_density=self.material_density,
+                    bemt=candidate.bemts[condition_index],
+                )
+                von_mises = np.asarray(stress_result.von_mises_stress, dtype=float)
+                candidate.condition_results.append(
+                    (
+                        _aerodynamic_efficiency(
+                            candidate.performances[condition_index], advance_ratio
+                        ),
+                        acoustic_intensity,
+                        acoustic_area,
+                        float(np.nanmax(von_mises) / 1e6),
+                        von_mises,
+                    )
+                )
+        except Exception:
+            # Preserve per-candidate error isolation if a population cannot be
+            # stacked (for example, because its valid section mask differs).
+            for candidate, result_count in zip(
+                candidates, initial_result_counts, strict=True
+            ):
+                del candidate.condition_results[result_count:]
+                try:
+                    result = self._evaluate_operating_point(
+                        candidate.propeller,
+                        candidate.bemts[condition_index],
+                        candidate.performances[condition_index],
+                        advance_ratio=advance_ratio,
+                    )
+                    candidate.condition_results.append(result)
+                except Exception as error:
+                    candidate.error = str(error)
+
+    def _acoustic_metrics_from_levels(
+        self,
+        f1a_ospl: torch.Tensor,
+        broadband_ospl: torch.Tensor,
+        f1a_oaspl: torch.Tensor,
+        broadband_oaspl: torch.Tensor,
+    ) -> tuple[float, float]:
+        mean_square_pressure = float(self.environment.p_ref) ** 2 * (
+            torch.pow(10.0, f1a_ospl / 10.0)
+            + torch.pow(10.0, broadband_ospl / 10.0)
+        )
+        acoustic_intensity = get_downward_hemisphere_acoustic_intensity(
+            mean_square_pressure[: self.n_downward_hemisphere_observers]
+            .detach()
+            .cpu()
+            .numpy(),
+            radius=self.sphere_radius,
+            density=self.environment.rho,
+            speed_of_sound=self.environment.a_inf,
+        )
+        total_oaspl = 10.0 * torch.log10(
+            (
+                torch.pow(10.0, f1a_oaspl / 10.0)
+                + torch.pow(10.0, broadband_oaspl / 10.0)
+            ).clamp_min(torch.finfo(f1a_oaspl.dtype).tiny)
+        )
+        grid = (
+            total_oaspl[self.n_downward_hemisphere_observers :]
+            .detach()
+            .cpu()
+            .numpy()
+            .reshape(self.n_observers_per_side, self.n_observers_per_side)
+        )
+        mirrored = np.vstack((grid[::-1, :], grid[1:, :]))
+        area = get_oaspl_contour_area(
+            mirrored,
+            self.contour_level,
+            self.size,
+            self.downwards_surface_weight,
+        )
+        return float(acoustic_intensity), float(area)
+
+    def _finalize_population_candidate(self, candidate: _CandidateWork) -> None:
+        results = candidate.condition_results
+        if results is None or len(results) != self.min_thrust.size:
+            raise RuntimeError("Not every operating condition was evaluated.")
+        efficiency = np.asarray([result[0] for result in results], dtype=float)
+        intensity = np.asarray([result[1] for result in results], dtype=float)
+        if self.objectives_are_relative:
+            efficiency /= self.reference_aerodynamic_efficiency
+            intensity /= self.reference_acoustic_intensity
+        weighted_efficiency = float(np.dot(self.advance_ratio_weights, efficiency))
+        weighted_intensity = float(np.dot(self.advance_ratio_weights, intensity))
+        stress_margin, stress_condition = self._stress_constraint(
+            [result[3] for result in results]
+        )
+        max_stress = float(results[stress_condition][3])
+        values = np.asarray(
+            [weighted_efficiency, weighted_intensity, candidate.thrust, max_stress]
+        )
+        if not np.all(np.isfinite(values)):
+            raise ValueError(f"Non-finite evaluation results: {values}.")
+        candidate.output = [
+            weighted_efficiency,
+            -weighted_intensity,
+            float(np.max(candidate.thrust_margins)),
+            stress_margin,
+        ]
+
+    def _report_population_candidate(
+        self,
+        candidate: _CandidateWork,
+        *,
+        index: int,
+        batch_size: int,
+        run_index: int | None,
+        generation: int | None,
+        evaluation_start: int | None,
+    ) -> None:
+        if candidate.error is not None:
+            print(f"Error processing blade {index}: {candidate.error}")
+            print(candidate.shape)
+        results = candidate.condition_results or []
+        max_stress = None
+        von_mises = None
+        if results:
+            _, stress_condition = self._stress_constraint(
+                [result[3] for result in results]
+            )
+            max_stress = float(results[stress_condition][3])
+            von_mises = results[stress_condition][4]
+        output = candidate.output
+        efficiency = 0.0 if candidate.error is not None else float(output[0])
+        intensity = np.nan if candidate.error is not None else float(-output[1])
+        if candidate.error is None:
+            area = float(
+                np.dot(
+                    self.advance_ratio_weights,
+                    [result[2] for result in results],
+                )
+            )
+            objective_summary = (
+                f"eta/eta_APC = {efficiency:.4f} | "
+                f"I_a,down/APC = {intensity:.4f}"
+                if self.objectives_are_relative
+                else f"FoM = {efficiency:.4f} | I_a,down = {intensity:.6e} W/m^2"
+            )
+            print(
+                f"{objective_summary} | RPM = "
+                f"{float(candidate.rpm or candidate.nominal_rpm):.0f} | "
+                f"Radius = {candidate.tip_radius:.4f} m | Weighted Acoustic "
+                f"Area @ {self.contour_level:g} dB(A) = {area:.4f} m^2 | "
+                f"Thrust = {candidate.thrust:.4f} N | Constraint-critical "
+                f"von Mises Stress = {max_stress:.2f} MPa | Stress margin = "
+                f"{output[3]:+.4f}"
+            )
+        self._notify_candidate(
+            CandidateEvaluation(
+                geometry=candidate.geometry,
+                rpm=float(candidate.rpm or candidate.nominal_rpm),
+                tip_radius=candidate.tip_radius,
+                figure_of_merit=efficiency,
+                acoustic_intensity=intensity,
+                thrust=candidate.thrust,
+                max_stress=max_stress,
+                von_mises_stress=von_mises,
+                feasible=(
+                    candidate.error is None
+                    and output[2] <= 0.0
+                    and output[3] <= 0.0
+                ),
+                violates_thrust=candidate.error is None and output[2] > 0.0,
+                violates_stress=candidate.error is None and output[3] > 0.0,
+                error=candidate.error,
+                run_index=run_index,
+                generation=generation,
+                evaluation_number=(
+                    None if evaluation_start is None else evaluation_start + index
+                ),
+                batch_index=index + 1,
+                batch_size=batch_size,
+                objectives_are_relative=self.objectives_are_relative,
+            )
+        )
+
+    def _stress_constraint(self, stresses: Sequence[float]) -> tuple[float, int]:
+        """Return the worst normalized stress margin and its condition index."""
+        stress_values = np.asarray(stresses, dtype=float)
+        if stress_values.shape != self.min_thrust.shape:
+            raise ValueError("Stress values must match the operating conditions.")
+        if self.reference_max_stress is not None:
+            margins = stress_values / self.reference_max_stress - 1.0
+        else:
+            if self.material_strength is None:
+                raise RuntimeError("No stress constraint reference is configured.")
+            margins = stress_values / self.material_strength - 1.0
+        critical_condition = int(np.argmax(margins))
+        return float(margins[critical_condition]), critical_condition
+
     def _evaluate_operating_point(
         self,
         propeller: Propeller,
@@ -708,15 +1165,15 @@ class ProblemOutputs:
         f1a = F1A(propeller=propeller, bemt=bemt)
         f1a.run(
             observers=self.r_observers,
-            observer_duration=self.simulation.observer_duration,
-            n_observer_times=self.simulation.n_timesteps,
+            observer_duration=propeller.simulation.observer_duration,
+            n_observer_times=propeller.simulation.n_timesteps,
             observer_batch_size=self.observer_batch_size,
         )
         tbl_noise = self._build_tbl_noise_model(propeller, bemt, f1a)
         tbl_noise.run(
             observers=self.r_observers,
-            observer_duration=self.simulation.observer_duration,
-            n_observer_times=self.simulation.n_timesteps,
+            observer_duration=propeller.simulation.observer_duration,
+            n_observer_times=propeller.simulation.n_timesteps,
             observer_batch_size=self.observer_batch_size,
         )
 
