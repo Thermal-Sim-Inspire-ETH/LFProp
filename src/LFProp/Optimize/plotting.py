@@ -550,9 +550,7 @@ class LiveOptimizationPlotter:
                 strict=True,
             ):
                 segments = np.stack((section[:-1], section[1:]), axis=1)
-                segment_stress = 0.5 * (
-                    section_stress[:-1] + section_stress[1:]
-                )
+                segment_stress = 0.5 * (section_stress[:-1] + section_stress[1:])
                 collection = Line3DCollection(
                     segments,
                     cmap=cmap,
@@ -655,25 +653,6 @@ def _pareto_front(
             front_indices.append(int(index))
             best_fom = float(fom[index])
     return [finite[index] for index in front_indices]
-
-
-def _padded_limits(
-    values: np.ndarray,
-    *,
-    padding_fraction: float,
-) -> tuple[float, float]:
-    """Return tight finite limits with a small nonzero display margin."""
-    values = np.asarray(values, dtype=float)
-    if values.size == 0 or not np.all(np.isfinite(values)):
-        raise ValueError("Plot coordinates must be finite and nonempty.")
-    lower = float(np.min(values))
-    upper = float(np.max(values))
-    span = upper - lower
-    if span <= np.finfo(float).eps:
-        scale = max(abs(lower), abs(upper), 1.0)
-        span = 1.0e-6 * scale
-    padding = float(padding_fraction) * span
-    return lower - padding, upper + padding
 
 
 def _objective_title(

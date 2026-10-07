@@ -285,9 +285,7 @@ def generate_bounds(
         if validated["chord_peak_fraction_bounds"][0] < 0.0 or (
             validated["chord_peak_fraction_bounds"][1] > 1.0
         ):
-            raise ValueError(
-                "chord_peak_fraction_bounds must remain within [0, 1]."
-            )
+            raise ValueError("chord_peak_fraction_bounds must remain within [0, 1].")
         for name in ("chord_peak_bounds",):
             if validated[name][0] <= 0.0:
                 raise ValueError(f"{name} must be positive.")

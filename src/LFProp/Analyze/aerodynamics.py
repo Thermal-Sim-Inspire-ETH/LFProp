@@ -380,20 +380,17 @@ class BEMT:
         rotational_cl_alpha = np.zeros(radial_count)
         if self.correction_config.rotational_augmentation:
             for row, table in enumerate(tables):
-                alpha_zero = float(table.alpha[np.argmin(np.abs(table.lift_coefficient))])
+                alpha_zero = float(
+                    table.alpha[np.argmin(np.abs(table.lift_coefficient))]
+                )
                 rotational_alpha_zero[row] = alpha_zero
                 rotational_cl_alpha[row] = (
                     np.interp(alpha_zero + 1.0, table.alpha, table.lift_coefficient)
                     - np.interp(alpha_zero - 1.0, table.alpha, table.lift_coefficient)
                 ) / np.radians(2.0)
-            lambda_r = omega_radius / np.maximum(
-                abs(v_inf), 1e-3 * omega * tip_radius
-            )
+            lambda_r = omega_radius / np.maximum(abs(v_inf), 1e-3 * omega * tip_radius)
             rotational_correction = (
-                3.1
-                * lambda_r**2
-                / (1.0 + lambda_r**2)
-                * (chord / radius) ** 2
+                3.1 * lambda_r**2 / (1.0 + lambda_r**2) * (chord / radius) ** 2
             )
 
         if self.correction_config.compressibility:
@@ -405,7 +402,8 @@ class BEMT:
         if self.correction_config.radial_flow_correction:
             radial_drag_factor = np.sqrt(
                 1.0
-                + (radial_velocity / np.maximum(np.hypot(v_inf, omega_radius), 1e-9)) ** 2
+                + (radial_velocity / np.maximum(np.hypot(v_inf, omega_radius), 1e-9))
+                ** 2
             )
         else:
             radial_drag_factor = np.ones(radial_count)
@@ -470,9 +468,7 @@ class BEMT:
             denominator = 4.0 * loss * sin_phi * cos_phi
             axial_term = solidity * normal / denominator
             tangential_term = solidity * tangential / denominator
-            induced_velocity = (
-                omega_radius * axial_term / (1.0 + tangential_term)
-            )
+            induced_velocity = omega_radius * axial_term / (1.0 + tangential_term)
             tangential_induction = tangential_term / (1.0 + tangential_term)
             axial_velocity = v_inf + induced_velocity
             tangential_velocity = omega_radius * (1.0 - tangential_induction)
@@ -501,9 +497,7 @@ class BEMT:
             _, residual = evaluate(next_phi)
             active = ~(converged | invalid)
             newly_converged = (
-                active
-                & (np.abs(next_phi - phi) < 1e-7)
-                & (np.abs(residual) < 1e-6)
+                active & (np.abs(next_phi - phi) < 1e-7) & (np.abs(residual) < 1e-6)
             )
             phi = np.where(active, next_phi, phi)
             converged |= newly_converged

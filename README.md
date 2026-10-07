@@ -56,36 +56,9 @@ print(bemt.solution_for())
 
 Steady BEMT solves active radial sections together with a NumPy-vectorized
 Picard iteration by default. Sections that do not converge use LFProp's scalar
-root selector as a fallback. Set `vectorized_root=False` on `Analyze.BEMT` or
-`Analyze.DynamicBEMT` to force the scalar solver.
+root selector as a fallback. Set `vectorized_root=False` on `Analyze.BEMT` to
+force the scalar solver.
 
-For an axial transient at fixed RPM and advance ratio, use the opt-in
-`DynamicBEMT` path. It marches collective pitch, the uniform Pitt–Peters
-inflow state, and (optionally) the Øye separation state:
-
-```python
-import numpy as np
-from LFProp import Analyze, Propeller
-
-propeller = Propeller.from_file("Data/10x7E.pkl")
-time = np.linspace(0.0, 0.25, 101)
-collective = np.where(time < 0.05, 0.0, 8.0)
-
-transient = Analyze.DynamicBEMT(propeller, rpm=7000.0, J=0.0).run(
-    time,
-    collective,
-    dynamic_inflow="pitt_peters",
-    dynamic_stall=True,
-)
-print(transient.performance)
-print(transient.sections)
-```
-
-This path is limited to hover or axial fixed-`J` operation; it does not model
-azimuthal inflow, cyclic pitch, or forward-flight disk harmonics. The
-Pitt–Peters state is reduced to uniform inflow and scales the instantaneous
-quasi-steady radial induction shape. Øye dynamic-stall loads are not coupled
-back into the inflow forcing, and transient boundary-layer fields are NaN.
 Optional `SectionCorrectionConfig` settings enable Snel/Himmelskamp rotational
 lift augmentation, radial-flow drag correction, and Prandtl–Glauert
 compressibility. Radial-flow correction has no effect when spanwise velocity
@@ -94,9 +67,8 @@ include Mach-dependent effects.
 
 For example, pass
 `correction_config=Analyze.SectionCorrectionConfig(rotational_augmentation=True,
-compressibility=True)` to `DynamicBEMT`. Pass `radial_velocity` as a scalar or
-one spanwise-flow value per blade section when radial-flow drag correction is
-needed.
+compressibility=True)` to `BEMT`. Pass `radial_velocity` as a scalar or one
+spanwise-flow value per blade section when radial-flow drag correction is needed.
 
 Pass custom conditions when constructing the propeller:
 
@@ -123,8 +95,8 @@ bpm = Analyze.BPM(propeller, bemt)
 f1a = Analyze.F1A(propeller, bemt)
 ```
 
-Available public models and helpers include `BEMT`, `DynamicBEMT`,
-`SectionCorrectionConfig`, `BPM`, `F1A`, `Amiet`,
+Available public models and helpers include `BEMT`, `SectionCorrectionConfig`,
+`BPM`, `F1A`, `Amiet`,
 `BladeStressCalculator`, `Kinematics`, `Plotter`, and the observer-array
 functions exposed by `LFProp.Analyze`.
 

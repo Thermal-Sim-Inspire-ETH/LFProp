@@ -36,9 +36,7 @@ def _run_scalar(propeller, tables, rpm: float, j: float, *, fast: bool):
         original_init(self, *args, **kwargs)
 
     with patch.object(BEMT, "__init__", init_scalar):
-        return run_lfprop(
-            propeller, tables, j, rpm=rpm, use_polar_confidence=True
-        )
+        return run_lfprop(propeller, tables, j, rpm=rpm, use_polar_confidence=True)
 
 
 def _run_vectorized(propeller, tables, rpm: float, j: float):
@@ -51,9 +49,7 @@ def _run_vectorized(propeller, tables, rpm: float, j: float):
         return original_select(section, previous_phi)
 
     with patch.object(SectionForces, "_select_inflow_root", track_fallback):
-        result = run_lfprop(
-            propeller, tables, j, rpm=rpm, use_polar_confidence=True
-        )
+        result = run_lfprop(propeller, tables, j, rpm=rpm, use_polar_confidence=True)
     return result, np.asarray(fallback_radii)
 
 
@@ -147,8 +143,8 @@ def main() -> None:
                     f"  CT/CP delta={ct_error:+.4f}%/{cp_error:+.4f}% "
                     f"phi max={rows[-1]['max_phi_error_deg_vs_robust']:.3e} deg "
                     f"fallback={len(fallback_radii)}/{len(vectorized.radius)} "
-                    f"speedup robust={robust_ms/vector_ms:.1f}x "
-                    f"scalar Picard={scalar_fast_ms/vector_ms:.1f}x"
+                    f"speedup robust={robust_ms / vector_ms:.1f}x "
+                    f"scalar Picard={scalar_fast_ms / vector_ms:.1f}x"
                 )
 
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)

@@ -222,9 +222,7 @@ class ProblemOutputs:
             else float(r_hub)
         )
         self.fixed_root_chord = (
-            APC_10X7E_ROOT_CHORD
-            if self.parametrization == "apc_bezier"
-            else None
+            APC_10X7E_ROOT_CHORD if self.parametrization == "apc_bezier" else None
         )
         if not np.isfinite(self.r_hub) or self.r_hub <= 0.0:
             raise ValueError("r_hub must be finite and positive.")
@@ -244,9 +242,7 @@ class ProblemOutputs:
             if not np.isfinite(self.r_tip):
                 raise ValueError("r_tip must be finite.")
             if not self.r_hub < self.r_tip - 0.002:
-                raise ValueError(
-                    "Geometry radii must satisfy r_hub < r_tip - 0.002 m."
-                )
+                raise ValueError("Geometry radii must satisfy r_hub < r_tip - 0.002 m.")
         self.reference_planform_area: float | None = None
         self.reference_planform_distribution: tuple[np.ndarray, np.ndarray] | None = (
             None
@@ -290,9 +286,7 @@ class ProblemOutputs:
 
         self.dim = self.bounds.shape[1]
         largest_tip_radius = (
-            self.r_tip_bounds[1]
-            if self.r_tip_bounds is not None
-            else self.r_tip
+            self.r_tip_bounds[1] if self.r_tip_bounds is not None else self.r_tip
         )
         if largest_tip_radius is None:
             raise RuntimeError("A fixed or bounded tip radius is required.")

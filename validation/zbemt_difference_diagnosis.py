@@ -84,23 +84,22 @@ def tangential_induction_profile(propeller, result: SolverResult) -> np.ndarray:
     radius = result.radius * float(geometry["tip_radius"])
     chord = np.interp(radius, geometry["r"], geometry["chord"])
     phi = np.radians(result.inflow_angle_deg)
-    normal_tangential = (
-        result.lift_coefficient * np.sin(phi)
-        + result.drag_coefficient * np.cos(phi)
-    )
+    normal_tangential = result.lift_coefficient * np.sin(
+        phi
+    ) + result.drag_coefficient * np.cos(phi)
     sigma = propeller.n_blades * chord / (2.0 * np.pi * radius)
     denominator = 2.0 * radius * np.maximum(np.abs(np.sin(phi)), 1.0e-12)
     f_tip = propeller.n_blades * (geometry["tip_radius"] - radius) / denominator
     f_hub = propeller.n_blades * (radius - geometry["hub_radius"]) / denominator
     loss = (
-        2.0 * np.arccos(np.exp(-np.clip(f_tip, 0.0, 500.0))) / np.pi
+        2.0
+        * np.arccos(np.exp(-np.clip(f_tip, 0.0, 500.0)))
+        / np.pi
         * 2.0
         * np.arccos(np.exp(-np.clip(f_hub, 0.0, 500.0)))
         / np.pi
     )
-    term = sigma * normal_tangential / (
-        4.0 * loss * np.sin(phi) * np.cos(phi)
-    )
+    term = sigma * normal_tangential / (4.0 * loss * np.sin(phi) * np.cos(phi))
     return term / (1.0 + term)
 
 

@@ -44,7 +44,9 @@ def _run_lfprop(propeller, tables, advance_ratio: float, *, fast: bool):
         original_init(self, *args, **kwargs)
 
     with (
-        patch.object(SectionForces, "section_parameters", _section_parameters_without_swirl),
+        patch.object(
+            SectionForces, "section_parameters", _section_parameters_without_swirl
+        ),
         patch.object(BEMT, "__init__", init_with_root_policy),
     ):
         return run_lfprop(propeller, tables, advance_ratio)
@@ -120,40 +122,56 @@ def main() -> None:
     for j in CASES:
         print(f"Preparing shared APC 10x7E polars at J={j:.3f}")
         tables = build_shared_polars(propeller, RPM, j)
-        for label, fast in (("LFProp robust scan + Brent", False), ("LFProp Picard warm-start", True)):
+        for label, fast in (
+            ("LFProp robust scan + Brent", False),
+            ("LFProp Picard warm-start", True),
+        ):
             timings = []
             result = None
             for _ in range(REPEATS):
                 start = time.perf_counter()
                 result = _run_lfprop(propeller, tables, j, fast=fast)
                 timings.append((time.perf_counter() - start) * 1000)
-            rows.append({
-                "J": j, "method": label,
-                "CT": result.thrust_coefficient,
-                "CP": result.power_coefficient,
-                "median_ms": statistics.median(timings),
-                "iterations": "", "converged_pct": 100.0,
-                "max_residual": "", "timing_scope": "end-to-end BEMT",
-            })
+            rows.append(
+                {
+                    "J": j,
+                    "method": label,
+                    "CT": result.thrust_coefficient,
+                    "CP": result.power_coefficient,
+                    "median_ms": statistics.median(timings),
+                    "iterations": "",
+                    "converged_pct": 100.0,
+                    "max_residual": "",
+                    "timing_scope": "end-to-end BEMT",
+                }
+            )
         for method in ZBEMT_METHODS:
             results = [_run_zbemt(propeller, tables, j, method) for _ in range(REPEATS)]
             final = results[-1]
-            rows.append({
-                "J": j, "method": f"zBEMT {method}",
-                "CT": final["CT"], "CP": final["CP"],
-                "median_ms": statistics.median(item["elapsed_ms"] for item in results),
-                "iterations": final["iterations"],
-                "converged_pct": final["converged_pct"],
-                "max_residual": final["residual_max"],
-                "timing_scope": "end-to-end solve_bemt",
-            })
+            rows.append(
+                {
+                    "J": j,
+                    "method": f"zBEMT {method}",
+                    "CT": final["CT"],
+                    "CP": final["CP"],
+                    "median_ms": statistics.median(
+                        item["elapsed_ms"] for item in results
+                    ),
+                    "iterations": final["iterations"],
+                    "converged_pct": final["converged_pct"],
+                    "max_residual": final["residual_max"],
+                    "timing_scope": "end-to-end solve_bemt",
+                }
+            )
 
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     with OUTPUT.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
-    print("J       method                          CT        CP       ms     iters  conv%  residual")
+    print(
+        "J       method                          CT        CP       ms     iters  conv%  residual"
+    )
     for row in rows:
         print(
             f"{row['J']:.3f}   {row['method']:<30s} "

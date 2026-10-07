@@ -49,8 +49,7 @@ OUTPUT_STEM = REPO_ROOT / "Figures" / "bemt_external"
 PYBEMT_COMMIT = "c5c7b6bb990f26e7fddafb8dca1199f1b5649bde"
 ZBEMT_COMMIT = "9cc41b255384a8644eb58c5a9a30f83994ffeae7"
 UIUC_SOURCE = (
-    "https://m-selig.ae.illinois.edu/props/volume-1/data/"
-    "apce_10x7_pg0812_4007.txt"
+    "https://m-selig.ae.illinois.edu/props/volume-1/data/apce_10x7_pg0812_4007.txt"
 )
 
 RPM = 4007.0
@@ -260,7 +259,9 @@ def run_lfprop(
     return SolverResult(
         thrust_coefficient=performance.thrust_coefficient,
         power_coefficient=2.0 * np.pi * performance.torque_coefficient,
-        radius=(sections.loc[finite, "r"] / propeller.geometry["tip_radius"]).to_numpy(),
+        radius=(
+            sections.loc[finite, "r"] / propeller.geometry["tip_radius"]
+        ).to_numpy(),
         inflow_angle_deg=sections.loc[finite, "inflow_angle_deg"].to_numpy(),
         angle_of_attack_deg=sections.loc[finite, "angle_of_attack_deg"].to_numpy(),
         lift_coefficient=sections.loc[finite, "lift_coefficient"].to_numpy(),
@@ -368,10 +369,7 @@ def run_zbemt(
     diameter = 2.0 * radius
     v_inf = advance_ratio * (rpm / 60.0) * diameter
     airfoil = MultiSectionTableAirfoil(
-        {
-            table.r_over_R: (table.alpha_deg, table.lift, table.drag)
-            for table in tables
-        }
+        {table.r_over_R: (table.alpha_deg, table.lift, table.drag) for table in tables}
     )
     rotor = Rotor(
         R=radius,
@@ -525,7 +523,9 @@ def main() -> None:
 
     check_external_solvers()
     propeller = make_propeller()
-    indices = list(range(0, len(UIUC_4007), 2)) if args.quick else list(range(len(UIUC_4007)))
+    indices = (
+        list(range(0, len(UIUC_4007), 2)) if args.quick else list(range(len(UIUC_4007)))
+    )
     if 7 not in indices:
         indices.append(7)
         indices.sort()
@@ -573,18 +573,14 @@ def main() -> None:
             for coefficient in ("CT", "CP"):
                 errors = np.asarray(
                     [
-                        float(row[coefficient])
-                        - float(row[f"{coefficient}_uiuc"])
+                        float(row[coefficient]) - float(row[f"{coefficient}_uiuc"])
                         for row in selected
                     ]
                 )
                 relative = np.asarray(
                     [
                         100.0
-                        * (
-                            float(row[coefficient])
-                            - float(row[f"{coefficient}_uiuc"])
-                        )
+                        * (float(row[coefficient]) - float(row[f"{coefficient}_uiuc"]))
                         / float(row[f"{coefficient}_uiuc"])
                         for row in selected
                     ]
@@ -598,9 +594,7 @@ def main() -> None:
                         "mean_bias": float(np.mean(errors)),
                         "mae": float(np.mean(np.abs(errors))),
                         "rmse": float(np.sqrt(np.mean(errors**2))),
-                        "mean_absolute_percent_error": float(
-                            np.mean(np.abs(relative))
-                        ),
+                        "mean_absolute_percent_error": float(np.mean(np.abs(relative))),
                     }
                 )
 

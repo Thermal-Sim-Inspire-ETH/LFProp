@@ -263,8 +263,15 @@ def _save_bpm_sources(
         axis.spines["right"].set_visible(False)
         axis.grid(True, which="both", linestyle=":", linewidth=0.5, alpha=0.45)
     axes[0].legend(frameon=False, fontsize=9, loc="best")
-    break_kwargs = dict(marker=[(-1, -0.55), (1, 0.55)], markersize=10,
-                        linestyle="none", color="k", mec="k", mew=1, clip_on=False)
+    break_kwargs = dict(
+        marker=[(-1, -0.55), (1, 0.55)],
+        markersize=10,
+        linestyle="none",
+        color="k",
+        mec="k",
+        mew=1,
+        clip_on=False,
+    )
     axes[0].plot([0, 1], [0, 0], transform=axes[0].transAxes, **break_kwargs)
     axes[1].plot([0, 1], [1, 1], transform=axes[1].transAxes, **break_kwargs)
     figure.subplots_adjust(left=0.14, right=0.99, bottom=0.11, top=0.99)

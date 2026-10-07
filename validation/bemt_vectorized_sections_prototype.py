@@ -68,8 +68,12 @@ def _vectorized_no_swirl(propeller, tables, j: float) -> dict[str, float]:
     f_tip = propeller.n_blades * (radius - r[:, None]) / denom
     f_hub = propeller.n_blades * (r[:, None] - hub) / denom
     f_grid = (
-        2 * np.arccos(np.exp(-np.clip(f_tip, 0, 500))) / np.pi
-        * 2 * np.arccos(np.exp(-np.clip(f_hub, 0, 500))) / np.pi
+        2
+        * np.arccos(np.exp(-np.clip(f_tip, 0, 500)))
+        / np.pi
+        * 2
+        * np.arccos(np.exp(-np.clip(f_hub, 0, 500)))
+        / np.pi
     )
 
     phi = np.arctan2(v_inf + 0.08 * omega * r, omega * r)
@@ -84,7 +88,9 @@ def _vectorized_no_swirl(propeller, tables, j: float) -> dict[str, float]:
         phi_lo = phi_hi - 1
         row = np.arange(r.size)
         fraction = (phi - phi_grid[phi_lo]) / (phi_grid[phi_hi] - phi_grid[phi_lo])
-        loss = f_grid[row, phi_lo] + fraction * (f_grid[row, phi_hi] - f_grid[row, phi_lo])
+        loss = f_grid[row, phi_lo] + fraction * (
+            f_grid[row, phi_hi] - f_grid[row, phi_lo]
+        )
         axial_term = solidity * cn / (4 * loss * sin_phi * cos_phi)
         axial_velocity = v_inf + omega * r * axial_term
         target = np.arctan2(axial_velocity, omega * r)
@@ -142,8 +148,12 @@ def _enumerate_no_swirl_roots(propeller, tables, j: float):
     tip = propeller.n_blades * (radius - r[:, None]) / denom
     hub = propeller.n_blades * (r[:, None] - float(geometry["hub_radius"])) / denom
     loss_table = (
-        2 * np.arccos(np.exp(-np.clip(tip, 0, 500))) / np.pi
-        * 2 * np.arccos(np.exp(-np.clip(hub, 0, 500))) / np.pi
+        2
+        * np.arccos(np.exp(-np.clip(tip, 0, 500)))
+        / np.pi
+        * 2
+        * np.arccos(np.exp(-np.clip(hub, 0, 500)))
+        / np.pi
     )
 
     def loss_at(phi: float, section: int) -> float:
@@ -154,10 +164,14 @@ def _enumerate_no_swirl_roots(propeller, tables, j: float):
         cl = float(np.interp(alpha, alpha_grid, cl_table[section]))
         cd = float(np.interp(alpha, alpha_grid, cd_table[section]))
         cn = cl * np.cos(phi) - cd * np.sin(phi)
-        axial = solidity[section] * cn / (
-            4 * loss_at(phi, section) * np.sin(phi) * np.cos(phi)
+        axial = (
+            solidity[section]
+            * cn
+            / (4 * loss_at(phi, section) * np.sin(phi) * np.cos(phi))
         )
-        return float(np.tan(phi) - (v_inf + omega * r[section] * axial) / (omega * r[section]))
+        return float(
+            np.tan(phi) - (v_inf + omega * r[section] * axial) / (omega * r[section])
+        )
 
     phi_scan = np.linspace(np.radians(0.1), np.radians(89.9), 721)
     roots_by_section = []
@@ -165,7 +179,11 @@ def _enumerate_no_swirl_roots(propeller, tables, j: float):
         residual_scan = np.asarray([residual(phi, section) for phi in phi_scan])
         roots = []
         for lo, hi, flo, fhi in zip(
-            phi_scan[:-1], phi_scan[1:], residual_scan[:-1], residual_scan[1:], strict=True
+            phi_scan[:-1],
+            phi_scan[1:],
+            residual_scan[:-1],
+            residual_scan[1:],
+            strict=True,
         ):
             if flo == 0:
                 root = float(lo)
@@ -185,10 +203,14 @@ def _enumerate_no_swirl_roots(propeller, tables, j: float):
                 cl = float(np.interp(alpha, alpha_grid, cl_table[section]))
                 cd = float(np.interp(alpha, alpha_grid, cd_table[section]))
                 cn = cl * np.cos(angle) - cd * np.sin(angle)
-                axial = solidity[section] * cn / (
-                    4 * loss_at(angle, section) * np.sin(angle) * np.cos(angle)
+                axial = (
+                    solidity[section]
+                    * cn
+                    / (4 * loss_at(angle, section) * np.sin(angle) * np.cos(angle))
                 )
-                return float(np.arctan2(v_inf + omega * r[section] * axial, omega * r[section]))
+                return float(
+                    np.arctan2(v_inf + omega * r[section] * axial, omega * r[section])
+                )
 
             slope = (mapping(root + eps) - mapping(root - eps)) / (2 * eps)
             candidates.append((root, slope, residual(root, section)))
@@ -198,7 +220,9 @@ def _enumerate_no_swirl_roots(propeller, tables, j: float):
 
 def main() -> None:
     propeller = make_propeller()
-    print("J     method                      CT         CP       median ms   iters  residual")
+    print(
+        "J     method                      CT         CP       median ms   iters  residual"
+    )
     for j in CASES:
         tables = build_shared_polars(propeller, RPM, j)
         scalar_ms = []
@@ -228,8 +252,8 @@ def main() -> None:
         )
         print(
             f"      delta vs scalar: CT="
-            f"{100*(vector['CT']/scalar.thrust_coefficient-1):+.4f}%  "
-            f"CP={100*(vector['CP']/scalar.power_coefficient-1):+.4f}%"
+            f"{100 * (vector['CT'] / scalar.thrust_coefficient - 1):+.4f}%  "
+            f"CP={100 * (vector['CP'] / scalar.power_coefficient - 1):+.4f}%"
         )
         roots = _enumerate_no_swirl_roots(propeller, tables, j)
         lf_phi = np.radians(scalar.inflow_angle_deg)
@@ -287,7 +311,9 @@ def main() -> None:
                     f"LFProp chose phi={np.degrees(lf_angle):.4f} deg: {details}"
                 )
         if np.max(vector_errors) > np.radians(0.01):
-            print("      section-level discrepancies: r/R, LF phi, vector phi, roots(phi/slope)")
+            print(
+                "      section-level discrepancies: r/R, LF phi, vector phi, roots(phi/slope)"
+            )
             for radius_ratio, lf_angle, vector_angle, candidates in zip(
                 scalar.radius, lf_phi, vector_phi, roots, strict=True
             ):

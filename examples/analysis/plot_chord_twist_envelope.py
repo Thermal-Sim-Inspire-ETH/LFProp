@@ -67,9 +67,7 @@ def sample_distributions() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     rng = np.random.default_rng(RANDOM_SEED)
     chord_parameters = np.column_stack(
         (
-            rng.uniform(
-                chord_bounds[:, 0], chord_bounds[:, 1], (SAMPLE_COUNT, 2)
-            ),
+            rng.uniform(chord_bounds[:, 0], chord_bounds[:, 1], (SAMPLE_COUNT, 2)),
             rng.random((SAMPLE_COUNT, n_controls - 3)),
         )
     )
@@ -91,9 +89,7 @@ def sample_distributions() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     twist_deg = np.empty_like(chord_mm)
     hub_radius = 0.01016
     for sample_index, tip_radius in enumerate(tip_radii):
-        chord_controls = _apc_bezier_chord_controls(
-            chord_parameters[sample_index]
-        )
+        chord_controls = _apc_bezier_chord_controls(chord_parameters[sample_index])
         twist_controls = _apc_inverse_twist_controls(
             twist_parameters[sample_index],
             r_hub=hub_radius,

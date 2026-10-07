@@ -418,7 +418,9 @@ def generate_blade_dict(
         code_dim,
     )
 
-    root_section_margin = float(parametrization_kwargs.get("root_section_margin", 0.001))
+    root_section_margin = float(
+        parametrization_kwargs.get("root_section_margin", 0.001)
+    )
     tip_section_margin = 0.001
     if (
         not np.isfinite(root_section_margin)
