@@ -116,6 +116,12 @@ Optimization is configured with TOML. The checked-in
 the selectable TBL noise model (`bpm` or `amiet`),
 constraints, algorithms, observers, and output settings.
 
+Set `reference_blade_path` and `reference_rpm` under `[problem]` to evaluate a
+reference propeller with the active solver and observer settings before the
+optimization begins. Its thrust, aerodynamic efficiency, acoustic intensity,
+and maximum stress become the objective and constraint baselines, avoiding
+stale hardcoded values when an analysis model changes.
+
 Population evaluation can use `bemt_workers` under `[simulation]` to solve
 independent candidates concurrently on the CPU. `acoustic_batch_size` adds a
 candidate dimension to the F1A and BPM tensor kernels; together with

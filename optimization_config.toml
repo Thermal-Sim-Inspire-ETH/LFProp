@@ -42,16 +42,15 @@ rpm = 7000.0
 rpm_bounds = [5000.0, 15000.0]
 rpm_search_tolerance = 10
 rpm_search_max_iterations = 50
-# APC 10x7E thrust predicted by LFProp at 7000 RPM for each advance ratio.
-# Objectives are averaged equally; thrust and stress constraints use the
-# worst normalized margin across the operating points.
+# Evaluate the APC 10x7E with the active aerodynamic, acoustic, stress, and
+# observer settings before optimization. Its results define both objectives,
+# the minimum-thrust constraints, and the relative-stress constraints.
+reference_blade_path = "Data/10x7E.pkl"
+reference_rpm = 7000.0
+# Objectives are averaged equally; thrust and stress constraints use the worst
+# normalized margin across the operating points.
 advance_ratios = [0.0, 0.3, 0.6]
 advance_ratio_weights = [1.0, 1.0, 1.0]
-# APC 10x7E objective references at 7000 RPM, evaluated with the same
-# aerodynamic, acoustic, observer, and turbulence settings used below.
-# FoM at J=0; propulsive efficiency eta=J*C_T/(2*pi*C_Q) for J>0.
-reference_aerodynamic_efficiency = [0.627290540, 0.532021395, 0.728027374]
-reference_acoustic_intensity = [1.626758090e-7, 9.665806717e-8, 4.897314265e-8]
 # Equal-area Fibonacci samples on the downward (y < 0) hemisphere.
 n_downward_hemisphere_observers = 200
 sphere_radius = 5.0
@@ -60,13 +59,9 @@ n_observers_per_side = 20
 size = 5.0
 contour_level = 60.0
 downwards_surface_weight = 10.0
-min_thrust = [7.986377298, 6.979063303, 3.152674673]
-# APC 10x7E reference stresses at 7000 RPM. The constraint is the worst
-# relative margin across operating points: max_J(sigma/sigma_APC - 1) <= 0.
 # A density of 1700 kg/m^3 is representative for PA6-GF60 and is applied to
 # both the APC references and candidate blades.
 material_density = 1700.0
-reference_max_stress = [134.718183, 103.955498, 50.1094999]
 parametrization = "apc_bezier"
 n_sections = 30
 n_blades = 2

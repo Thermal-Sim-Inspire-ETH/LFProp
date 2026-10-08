@@ -89,7 +89,7 @@ class ProblemOutputs:
         gan: Any,
         n_downward_hemisphere_observers: int,
         sphere_radius: float,
-        min_thrust: float | Sequence[float],
+        min_thrust: float | Sequence[float] | None = None,
         material_strength: float | None = None,
         n_observers_per_side: int = 20,
         size: float = 5.0,
@@ -116,6 +116,8 @@ class ProblemOutputs:
         reference_aerodynamic_efficiency: Sequence[float] | None = None,
         reference_acoustic_intensity: Sequence[float] | None = None,
         reference_max_stress: Sequence[float] | None = None,
+        reference_blade_path: str | Path | None = None,
+        reference_rpm: float | None = None,
         tbl_noise_model: str = "bpm",
         bpm_turbulence_length_scale: float = 1,
         bpm_turbulence_intensity: float = 1e-4,
@@ -135,7 +137,8 @@ class ProblemOutputs:
                 samples on the downward ``y < 0`` acoustic hemisphere.
             sphere_radius: Radius of the observer sphere in metres.
             min_thrust: Minimum thrust constraint value, or one value per
-                configured advance ratio.
+                configured advance ratio. Omit when ``reference_blade_path``
+                is used.
             material_strength: Maximum allowable stress in MPa. Mutually
                 exclusive with ``reference_max_stress``.
             n_observers_per_side: Resolution of the planar grid used only for
@@ -180,6 +183,11 @@ class ProblemOutputs:
             reference_max_stress: APC reference maximum von Mises stress in
                 MPa at each configured advance ratio. When provided, the
                 stress constraint is the worst per-condition relative margin.
+            reference_blade_path: Optional blade dictionary evaluated before
+                optimization to set aerodynamic, acoustic, thrust, and stress
+                references. Mutually exclusive with manual reference values.
+            reference_rpm: RPM used to evaluate ``reference_blade_path``.
+                Defaults to ``rpm``.
             tbl_noise_model: TBL noise model: ``"bpm"``,
                 ``"amiet"``.
             bpm_turbulence_length_scale: BPM turbulence length scale.
@@ -238,17 +246,46 @@ class ProblemOutputs:
             raise ValueError(
                 "downwards_surface_weight must be finite and non-negative."
             )
-        self.min_thrust = _validate_condition_values(
+        n_conditions = 1 if self.advance_ratios is None else self.advance_ratios.size
+        self.reference_blade_path = (
+            None if reference_blade_path is None else Path(reference_blade_path)
+        )
+        dynamic_reference = self.reference_blade_path is not None
+        manual_reference_values = (
             min_thrust,
-            n_conditions=(
-                1 if self.advance_ratios is None else self.advance_ratios.size
-            ),
-            name="min_thrust",
-            positive=True,
+            reference_aerodynamic_efficiency,
+            reference_acoustic_intensity,
+            reference_max_stress,
+        )
+        if dynamic_reference and any(
+            value is not None for value in manual_reference_values
+        ):
+            raise ValueError(
+                "reference_blade_path is mutually exclusive with min_thrust and "
+                "manual objective/stress references."
+            )
+        if not dynamic_reference and reference_rpm is not None:
+            raise ValueError("reference_rpm requires reference_blade_path.")
+        if not dynamic_reference and min_thrust is None:
+            raise ValueError("min_thrust is required without reference_blade_path.")
+        self.reference_rpm = (
+            self.rpm if reference_rpm is None else float(reference_rpm)
+        )
+        if not np.isfinite(self.reference_rpm) or self.reference_rpm <= 0.0:
+            raise ValueError("reference_rpm must be finite and positive.")
+        self.min_thrust = (
+            None
+            if dynamic_reference
+            else _validate_condition_values(
+                min_thrust,
+                n_conditions=n_conditions,
+                name="min_thrust",
+                positive=True,
+            )
         )
         self.advance_ratio_weights = _validate_condition_weights(
             advance_ratio_weights,
-            n_conditions=self.min_thrust.size,
+            n_conditions=n_conditions,
         )
         if (reference_aerodynamic_efficiency is None) != (
             reference_acoustic_intensity is None
@@ -260,13 +297,13 @@ class ProblemOutputs:
         self.reference_aerodynamic_efficiency = (
             _validate_optional_condition_reference(
                 reference_aerodynamic_efficiency,
-                n_conditions=self.min_thrust.size,
+                n_conditions=n_conditions,
                 name="reference_aerodynamic_efficiency",
             )
         )
         self.reference_acoustic_intensity = _validate_optional_condition_reference(
             reference_acoustic_intensity,
-            n_conditions=self.min_thrust.size,
+            n_conditions=n_conditions,
             name="reference_acoustic_intensity",
         )
         self.objectives_are_relative = (
@@ -275,7 +312,13 @@ class ProblemOutputs:
         self.material_density = float(material_density)
         if not np.isfinite(self.material_density) or self.material_density <= 0.0:
             raise ValueError("material_density must be finite and positive.")
-        if (material_strength is None) == (reference_max_stress is None):
+        if dynamic_reference and material_strength is not None:
+            raise ValueError(
+                "material_strength cannot be combined with reference_blade_path."
+            )
+        if not dynamic_reference and (
+            (material_strength is None) == (reference_max_stress is None)
+        ):
             raise ValueError(
                 "Exactly one of material_strength and reference_max_stress "
                 "must be provided."
@@ -289,7 +332,7 @@ class ProblemOutputs:
             raise ValueError("material_strength must be finite and positive.")
         self.reference_max_stress = _validate_optional_condition_reference(
             reference_max_stress,
-            n_conditions=self.min_thrust.size,
+            n_conditions=n_conditions,
             name="reference_max_stress",
         )
         self.parametrization = parametrization.strip().lower()
@@ -408,6 +451,85 @@ class ProblemOutputs:
                 self.acoustic_area_observers,
             )
         )
+        if dynamic_reference:
+            self._calibrate_reference_blade()
+
+    def _calibrate_reference_blade(self) -> None:
+        """Evaluate one blade to define all relative objectives and constraints."""
+        path = self.reference_blade_path
+        if path is None:
+            raise RuntimeError("No dynamic reference blade is configured.")
+        if not path.is_file():
+            raise FileNotFoundError(f"Reference blade dictionary not found: {path}")
+        with path.open("rb") as handle:
+            geometry = pickle.load(handle)
+        if not isinstance(geometry, Mapping):
+            raise ValueError("Reference blade pickle must contain a mapping.")
+
+        propeller = Propeller(
+            geometry=geometry,
+            environment=self.environment,
+            simulation=self.simulation,
+        )
+        condition_ratios = (
+            np.zeros(1, dtype=float)
+            if self.advance_ratios is None
+            else self.advance_ratios
+        )
+        thrust = []
+        efficiency = []
+        intensity = []
+        stress = []
+        for advance_ratio in condition_ratios:
+            if self.advance_ratios is None:
+                bemt = BEMT(
+                    propeller=propeller,
+                    rpm=self.reference_rpm,
+                    v_inf=self.v_inf,
+                )
+            else:
+                bemt = BEMT(
+                    propeller=propeller,
+                    rpm=self.reference_rpm,
+                    J=float(advance_ratio),
+                )
+            performance = bemt.performance_for()
+            result = self._evaluate_operating_point(
+                propeller,
+                bemt,
+                performance,
+                advance_ratio=float(advance_ratio),
+            )
+            thrust.append(float(performance.thrust))
+            efficiency.append(result[0])
+            intensity.append(result[1])
+            stress.append(result[3])
+
+        n_conditions = len(condition_ratios)
+        self.min_thrust = _validate_condition_values(
+            thrust,
+            n_conditions=n_conditions,
+            name="calibrated reference thrust",
+            positive=True,
+        )
+        self.reference_aerodynamic_efficiency = (
+            _validate_optional_condition_reference(
+                efficiency,
+                n_conditions=n_conditions,
+                name="calibrated aerodynamic efficiency",
+            )
+        )
+        self.reference_acoustic_intensity = _validate_optional_condition_reference(
+            intensity,
+            n_conditions=n_conditions,
+            name="calibrated acoustic intensity",
+        )
+        self.reference_max_stress = _validate_optional_condition_reference(
+            stress,
+            n_conditions=n_conditions,
+            name="calibrated maximum stress",
+        )
+        self.objectives_are_relative = True
 
     def _configure_area_spline_reference(self) -> None:
         """Load active-span reference area and twist envelope for area splines."""
@@ -1720,7 +1842,7 @@ class ProblemOutputs:
         except Exception as exc:
             warnings.warn(
                 "Candidate plotting failed; the next candidate will retry the "
-                f"update: {exc}",
+                f"update: {type(exc).__name__}: {exc}",
                 RuntimeWarning,
                 stacklevel=2,
             )

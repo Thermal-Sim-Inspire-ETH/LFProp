@@ -1,11 +1,16 @@
 from __future__ import annotations
 
+import pickle
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 
 from LFProp import Propeller
 from LFProp.Analyze import BladeStressCalculator, Kinematics, Simulation
+from LFProp.Optimize.plotting import LiveOptimizationPlotter
 from LFProp.Optimize.problem import ProblemOutputs
 
 
@@ -84,6 +89,91 @@ class OptimizationCallbackTests(unittest.TestCase):
         self.assertIs(problem.candidate_callback, fail_once)
         problem._notify_candidate(event)
         self.assertEqual(received, [event, event])
+
+    def test_live_plot_refresh_recovers_from_layout_recursion(self) -> None:
+        class RecursingFigure:
+            def __init__(self) -> None:
+                self.savefig_calls = 0
+                self.layout_engine = "constrained"
+
+            def savefig(self, *_args: object, **_kwargs: object) -> None:
+                self.savefig_calls += 1
+                if self.savefig_calls == 1:
+                    raise RecursionError("layout recursion")
+
+            def set_layout_engine(self, engine: object) -> None:
+                self.layout_engine = engine
+
+        plotter = object.__new__(LiveOptimizationPlotter)
+        plotter.figure = RecursingFigure()
+        plotter.output_path = "progress.png"
+
+        plotter._refresh()
+
+        self.assertEqual(plotter.figure.savefig_calls, 2)
+        self.assertIsNone(plotter.figure.layout_engine)
+
+
+class OptimizationReferenceCalibrationTests(unittest.TestCase):
+    def test_reference_blade_sets_objectives_and_constraints(self) -> None:
+        class FakePerformance:
+            def __init__(self, thrust: float) -> None:
+                self.thrust = thrust
+
+        class FakeBEMT:
+            def __init__(self, *, J: float = 0.0, **_kwargs: object) -> None:
+                self.advance_ratio = J
+
+            def performance_for(self) -> FakePerformance:
+                return FakePerformance(10.0 - self.advance_ratio)
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "reference.pkl"
+            with path.open("wb") as handle:
+                pickle.dump({"geometry": "reference"}, handle)
+
+            problem = object.__new__(ProblemOutputs)
+            problem.reference_blade_path = path
+            problem.reference_rpm = 7000.0
+            problem.advance_ratios = np.asarray([0.0, 0.5])
+            problem.v_inf = 0.0
+            problem.environment = object()
+            problem.simulation = object()
+
+            def evaluate(
+                _propeller: object,
+                bemt: FakeBEMT,
+                _performance: FakePerformance,
+                *,
+                advance_ratio: float,
+            ) -> tuple[float, float, float, float, np.ndarray]:
+                del bemt
+                return (
+                    0.6 + advance_ratio,
+                    1.0e-7 + advance_ratio * 1.0e-8,
+                    0.0,
+                    100.0 + advance_ratio,
+                    np.zeros((1, 1)),
+                )
+
+            problem._evaluate_operating_point = evaluate
+            with (
+                patch("LFProp.Optimize.problem.Propeller", return_value=object()),
+                patch("LFProp.Optimize.problem.BEMT", FakeBEMT),
+            ):
+                problem._calibrate_reference_blade()
+
+        np.testing.assert_allclose(problem.min_thrust, [10.0, 9.5])
+        np.testing.assert_allclose(
+            problem.reference_aerodynamic_efficiency,
+            [0.6, 1.1],
+        )
+        np.testing.assert_allclose(
+            problem.reference_acoustic_intensity,
+            [1.0e-7, 1.05e-7],
+        )
+        np.testing.assert_allclose(problem.reference_max_stress, [100.0, 100.5])
+        self.assertTrue(problem.objectives_are_relative)
 
 
 class OptimizationStressConstraintTests(unittest.TestCase):

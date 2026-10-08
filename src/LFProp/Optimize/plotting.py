@@ -667,7 +667,15 @@ class LiveOptimizationPlotter:
         self.stress_colorbar_axis.set_visible(False)
 
     def _refresh(self) -> None:
-        self.figure.savefig(self.output_path, dpi=150)
+        try:
+            self.figure.savefig(self.output_path, dpi=150)
+        except RecursionError:
+            # Constrained layout can recurse while resolving a figure that
+            # combines nested GridSpecs, a 3D axis, and a colorbar.  The axes
+            # still have their GridSpec positions, so disable further layout
+            # resolution and render again.
+            self.figure.set_layout_engine(None)
+            self.figure.savefig(self.output_path, dpi=150)
 
 
 def _pareto_front(

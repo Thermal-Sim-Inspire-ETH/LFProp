@@ -273,6 +273,11 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
             f"{problem.rpm_bounds[0]:.0f} to {problem.rpm_bounds[1]:.0f} RPM, "
             f"tolerance {problem.rpm_search_tolerance:g} RPM"
         )
+    if problem.reference_blade_path is not None:
+        print(
+            "Reference calibration: "
+            f"{problem.reference_blade_path} at {problem.reference_rpm:.0f} RPM"
+        )
     if problem.advance_ratios is not None:
         conditions = ", ".join(
             f"J={ratio:g}: {thrust:.4f} N"
@@ -369,6 +374,8 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
                     "rpm_search_max_iterations": (problem.rpm_search_max_iterations),
                     "advance_ratios": problem.advance_ratios,
                     "advance_ratio_weights": problem.advance_ratio_weights,
+                    "reference_blade_path": problem.reference_blade_path,
+                    "reference_rpm": problem.reference_rpm,
                     "min_thrust": problem.min_thrust,
                     "reference_aerodynamic_efficiency": (
                         problem.reference_aerodynamic_efficiency
@@ -492,6 +499,13 @@ def _build_problem(
     pca_path = problem_config.get("pca_path")
     if pca_path:
         problem_config["pca_path"] = _resolve_path(pca_path, config_dir)
+
+    reference_blade_path = problem_config.get("reference_blade_path")
+    if reference_blade_path:
+        problem_config["reference_blade_path"] = _resolve_path(
+            reference_blade_path,
+            config_dir,
+        )
 
     return ProblemOutputs(
         environment=environment,
