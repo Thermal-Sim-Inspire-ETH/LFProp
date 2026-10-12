@@ -198,13 +198,13 @@ class LiveOptimizationPlotter:
         self.events: list[_ObjectivePoint] = []
         self.run_index: int | None = None
         self._closed = False
+        self._updating = False
         self._stress_colorbar: Any | None = None
 
-        # Do not use constrained layout here.  Matplotlib can recurse while
-        # resolving the combination of nested GridSpecs, a 3D axis, and a
-        # dynamically-added colorbar during ``savefig``.  Fixed subplot
-        # spacing is sufficient for this fixed-size progress figure and keeps
-        # candidate updates reliable.
+        # Keep this canvas deliberately simple.  In particular, do not put a
+        # colorbar in a nested GridSpec next to a 3D axes: recent Matplotlib
+        # versions can recursively resolve the nested axes locators while
+        # saving a figure after the colorbar is replaced many times.
         self.figure = plt.figure(figsize=(14.0, 8.0))
         self.figure.subplots_adjust(
             left=0.055,
@@ -216,18 +216,11 @@ class LiveOptimizationPlotter:
         )
         grid = self.figure.add_gridspec(2, 2)
         self.objective_axis = self.figure.add_subplot(grid[0, 0])
-        geometry_grid = grid[0, 1].subgridspec(
-            1,
-            2,
-            width_ratios=(1.0, 0.045),
-            wspace=0.02,
-        )
-        self.geometry_axis = self.figure.add_subplot(
-            geometry_grid[0, 0],
-            projection="3d",
-        )
+        self.geometry_axis = self.figure.add_subplot(grid[0, 1], projection="3d")
         self.geometry_axis.set_anchor("C")
-        self.stress_colorbar_axis = self.figure.add_subplot(geometry_grid[0, 1])
+        # A manually positioned axes has no GridSpec locator, so repeatedly
+        # creating/removing its colorbar cannot trigger layout recursion.
+        self.stress_colorbar_axis = self.figure.add_axes((0.948, 0.565, 0.012, 0.34))
         self.stress_colorbar_axis.set_visible(False)
         self.chord_axis = self.figure.add_subplot(grid[1, 0])
         self.twist_axis = self.figure.add_subplot(grid[1, 1])
@@ -249,22 +242,33 @@ class LiveOptimizationPlotter:
         if self._closed or not plt.fignum_exists(self.figure.number):
             self._closed = True
             return
+        if self._updating:
+            return
 
-        if event.run_index != self.run_index:
-            self.reset(event.run_index)
+        try:
+            self._updating = True
+            if event.run_index != self.run_index:
+                self.reset(event.run_index)
 
-        point = _ObjectivePoint.from_event(event)
-        self.events.append(point)
-        self._draw_objective_space(current=point)
-        try:
-            self._draw_propeller(event)
-        except Exception as exc:
-            self._draw_geometry_error(event, exc)
-        try:
-            self._draw_spanwise_distributions(event)
-        except Exception as exc:
-            self._draw_distribution_error(exc)
-        self._refresh()
+            point = _ObjectivePoint.from_event(event)
+            self.events.append(point)
+            self._draw_objective_space(current=point)
+            try:
+                self._draw_propeller(event)
+            except Exception as exc:
+                self._draw_geometry_error(event, exc)
+            try:
+                self._draw_spanwise_distributions(event)
+            except Exception as exc:
+                self._draw_distribution_error(exc)
+            self._refresh()
+        except RecursionError:
+            # A plotting observer must never make the optimizer recurse.  The
+            # canvas is no longer trustworthy after this point; retain its
+            # last image and make later callbacks no-ops.
+            self.close()
+        finally:
+            self._updating = False
 
     def close(self) -> None:
         """Close the headless figure and ignore subsequent updates."""
@@ -705,8 +709,12 @@ class LiveOptimizationPlotter:
             self.figure.savefig(self.output_path, dpi=150)
         except RecursionError:
             # Retain a recovery path for figures created by older callers or
-            # custom Matplotlib layout engines.
-            self.figure.set_layout_engine(None)
+            # custom Matplotlib layout engines.  A second recursion is left
+            # for ``update`` to contain and retire the broken canvas.
+            try:
+                self.figure.set_layout_engine(None)
+            except AttributeError:
+                pass
             self.figure.savefig(self.output_path, dpi=150)
 
 
