@@ -75,14 +75,14 @@ bpm_turbulence_length_scale = 1.0
 bpm_turbulence_intensity = 1e-4
 
 [problem.parametrization_kwargs]
-# APC-inspired parametrization: a global degree-9, nonnegative, single-peaked
-# dimensional chord curve and a decreasing inverse-power twist law.
+# APC-inspired continuous chord law and decreasing inverse-power twist law.
 n_bezier_control_points = 10
-chord_peak_fraction_bounds = [0, 1]
-# Peak chord is independent of radius. The root endpoint is fixed internally to
-# 0.01677416 m: the first 10x7E chord station outside its physical hub.
-chord_peak_bounds = [0.01677416, 0.05]
-# The degree-9 chord curve is constrained to zero at the physical tip.
+# All nine log-Q Bernstein offsets have identical optimization bounds.
+# Zero is an APC-like shape shifted toward smaller chords; +1 on every
+# coordinate recovers the APC fit. A common negative shift admits decline.
+# Root chord is optimized; the physical tip chord remains zero.
+chord_log_q_offset_bounds = [-2.0, 2.0]
+chord_root_bounds = [0.01, 0.03]
 # Widen the corpus-derived envelope to admit twists from 0 to 60 degrees while
 # keeping root and tip ranges disjoint, so every generated law decreases.
 twist_root_bounds = [20, 60.0]

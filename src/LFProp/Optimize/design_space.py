@@ -25,7 +25,7 @@ def generate_bounds(
 
     Args:
         parametrization: Parametrization mode (``parametric``, ``pca``,
-            ``nurbs``, ``area_spline``, or ``apc_bezier``).
+            ``nurbs``, ``area_spline``, ``apc_bezier``, or ``apc_continuous``).
         latent_dim: Latent dimension used by the GAN for airfoil generation.
         noise_dim: Noise dimension used by the GAN for airfoil generation.
         n_airfoils: Number of independently parametrized GAN anchors.
@@ -62,6 +62,12 @@ def generate_bounds(
             station outside the physical hub, its tip chord is fixed to zero,
             and its peak chord is independent of blade radius. Four twist
             variables define a decreasing inverse-power law.
+
+        For 'apc_continuous':
+            Nine equally bounded offsets to APC-fitted Bernstein coefficients
+            define the logarithm of a positive derivative factor. A tenth
+            variable sets the root chord; the tip chord remains zero. Four
+            twist variables use the APC law.
 
         For GAN noise (all modes):
             z_bounds (tuple): Bounds for noise dimensions (default: (-1.5, 1.5)).
@@ -219,7 +225,7 @@ def generate_bounds(
         bounds[n_airfoil_params:] = (0.0, 1.0)
         return bounds
 
-    if normalized_parametrization == "apc_bezier":
+    if normalized_parametrization in {"apc_bezier", "apc_continuous"}:
         n_bezier_control_points = parametrization_kwargs.get(
             "n_bezier_control_points",
             10,
@@ -234,6 +240,34 @@ def generate_bounds(
                 "degree-9 parametrization."
             )
 
+        if normalized_parametrization == "apc_continuous":
+            chord_bounds = np.asarray(
+                parametrization_kwargs.get("chord_log_q_offset_bounds", (-2.0, 2.0)),
+                dtype=float,
+            )
+            if (
+                chord_bounds.shape != (2,)
+                or not np.all(np.isfinite(chord_bounds))
+                or chord_bounds[0] >= chord_bounds[1]
+            ):
+                raise ValueError(
+                    "chord_log_q_offset_bounds must contain two finite, "
+                    "strictly increasing values."
+                )
+            root_chord_bounds = np.asarray(
+                parametrization_kwargs.get("chord_root_bounds", (0.01, 0.03)),
+                dtype=float,
+            )
+            if (
+                root_chord_bounds.shape != (2,)
+                or not np.all(np.isfinite(root_chord_bounds))
+                or root_chord_bounds[0] <= 0.0
+                or root_chord_bounds[0] >= root_chord_bounds[1]
+            ):
+                raise ValueError(
+                    "chord_root_bounds must contain two positive, finite, "
+                    "strictly increasing values."
+                )
         inferred_bounds = (
             parametrization_kwargs.get(
                 "chord_peak_fraction_bounds",
@@ -263,13 +297,16 @@ def generate_bounds(
             ),
         )
         named_bounds = (
-            ("chord_peak_fraction_bounds", inferred_bounds[0]),
-            ("chord_peak_bounds", inferred_bounds[1]),
             ("twist_root_bounds", twist_bounds[0]),
             ("twist_tip_bounds", twist_bounds[1]),
             ("twist_exponent_bounds", twist_bounds[2]),
             ("twist_offset_bounds", twist_bounds[3]),
         )
+        if normalized_parametrization == "apc_bezier":
+            named_bounds = (
+                ("chord_peak_fraction_bounds", inferred_bounds[0]),
+                ("chord_peak_bounds", inferred_bounds[1]),
+            ) + named_bounds
         validated = {}
         for name, values in named_bounds:
             pair = np.asarray(values, dtype=float)
@@ -282,18 +319,16 @@ def generate_bounds(
                     f"{name} must contain two finite, strictly increasing values."
                 )
             validated[name] = pair
-        if validated["chord_peak_fraction_bounds"][0] < 0.0 or (
-            validated["chord_peak_fraction_bounds"][1] > 1.0
-        ):
-            raise ValueError("chord_peak_fraction_bounds must remain within [0, 1].")
-        for name in ("chord_peak_bounds",):
-            if validated[name][0] <= 0.0:
-                raise ValueError(f"{name} must be positive.")
-        if validated["chord_peak_bounds"][0] < APC_10X7E_ROOT_CHORD:
-            raise ValueError(
-                "chord_peak_bounds must not fall below the fixed 10x7E root "
-                f"chord ({APC_10X7E_ROOT_CHORD:.8f} m)."
-            )
+        if normalized_parametrization == "apc_bezier":
+            if validated["chord_peak_fraction_bounds"][0] < 0.0 or (
+                validated["chord_peak_fraction_bounds"][1] > 1.0
+            ):
+                raise ValueError("chord_peak_fraction_bounds must remain within [0, 1].")
+            if validated["chord_peak_bounds"][0] < APC_10X7E_ROOT_CHORD:
+                raise ValueError(
+                    "chord_peak_bounds must not fall below the fixed 10x7E root "
+                    f"chord ({APC_10X7E_ROOT_CHORD:.8f} m)."
+                )
         if validated["twist_tip_bounds"][1] >= validated["twist_root_bounds"][0]:
             raise ValueError(
                 "twist_tip_bounds must remain strictly below twist_root_bounds."
@@ -305,15 +340,23 @@ def generate_bounds(
 
         # The root and tip controls are fixed. The peak location and magnitude
         # plus seven shape coordinates define the remaining chord controls.
-        n_chord_variables = n_bezier_control_points - 1
+        n_chord_variables = (
+            n_bezier_control_points
+            if normalized_parametrization == "apc_continuous"
+            else n_bezier_control_points - 1
+        )
         n_twist_variables = 4
         n_params = n_airfoil_params + n_chord_variables + n_twist_variables
         bounds = np.zeros((n_params, 2))
         _set_airfoil_bounds(bounds)
         offset = n_airfoil_params
-        bounds[offset] = validated["chord_peak_fraction_bounds"]
-        bounds[offset + 1] = validated["chord_peak_bounds"]
-        bounds[offset + 2 : offset + n_chord_variables] = (0.0, 1.0)
+        if normalized_parametrization == "apc_bezier":
+            bounds[offset] = validated["chord_peak_fraction_bounds"]
+            bounds[offset + 1] = validated["chord_peak_bounds"]
+            bounds[offset + 2 : offset + n_chord_variables] = (0.0, 1.0)
+        else:
+            bounds[offset : offset + 9] = chord_bounds
+            bounds[offset + 9] = root_chord_bounds
         offset += n_chord_variables
         bounds[offset] = validated["twist_root_bounds"]
         bounds[offset + 1] = validated["twist_tip_bounds"]
@@ -324,5 +367,5 @@ def generate_bounds(
     raise ValueError(
         f"Unknown parametrization mode: {parametrization}. "
         'Must be "parametric", "pca", "nurbs", "area_spline", or '
-        '"apc_bezier".'
+        '"apc_bezier", or "apc_continuous".'
     )
