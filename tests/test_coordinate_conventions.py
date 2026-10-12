@@ -4,12 +4,15 @@ import pickle
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
+import torch
 
 from LFProp import Propeller
 from LFProp.Analyze import BladeStressCalculator, Kinematics, Simulation
+from LFProp.Analyze.acoustic_metrics import get_downward_hemisphere_acoustic_intensity
 from LFProp.Optimize.launcher import RuntimeCallback
 from LFProp.Optimize.plotting import LiveOptimizationPlotter
 from LFProp.Optimize.problem import ProblemOutputs
@@ -166,6 +169,34 @@ class OptimizationCallbackTests(unittest.TestCase):
 
 
 class OptimizationReferenceCalibrationTests(unittest.TestCase):
+    def test_acoustic_objective_uses_a_weighted_levels(self) -> None:
+        problem = object.__new__(ProblemOutputs)
+        problem.environment = SimpleNamespace(p_ref=2.0, rho=1.25, a_inf=340.0)
+        problem.n_downward_hemisphere_observers = 2
+        problem.sphere_radius = 5.0
+        problem.n_observers_per_side = 2
+        problem.contour_level = 60.0
+        problem.size = 5.0
+        problem.downwards_surface_weight = 10.0
+
+        # The A-weighted levels are converted back to pressure ratios before
+        # combining the incoherent F1A and broadband contributions.
+        f1a_oaspl = torch.tensor([10.0, 20.0, 0.0, 0.0, 0.0, 0.0])
+        broadband_oaspl = torch.tensor([20.0, 10.0, 0.0, 0.0, 0.0, 0.0])
+        intensity, _area = problem._acoustic_metrics_from_levels(
+            f1a_oaspl,
+            broadband_oaspl,
+        )
+
+        expected_pressure_squared = 2.0**2 * np.array([110.0, 110.0])
+        expected_intensity = get_downward_hemisphere_acoustic_intensity(
+            expected_pressure_squared,
+            radius=5.0,
+            density=1.25,
+            speed_of_sound=340.0,
+        )
+        self.assertAlmostEqual(intensity, expected_intensity)
+
     def test_reference_blade_sets_objectives_and_constraints(self) -> None:
         class FakePerformance:
             def __init__(self, thrust: float) -> None:

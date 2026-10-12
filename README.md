@@ -156,8 +156,8 @@ results = Optimize.run_optimization_from_config("optimization_config.toml")
 
 Each candidate is generated locally, converted to a `Propeller`, and evaluated
 by the same analysis models used in the standalone workflow. The default
-problem maximizes figure of merit and minimizes downward-hemisphere acoustic
-intensity subject to thrust and material-strength constraints. When RPM bounds
+problem maximizes figure of merit and minimizes A-weighted downward-hemisphere
+acoustic intensity subject to thrust and material-strength constraints. When RPM bounds
 are configured, LFProp finds the lowest thrust-feasible RPM before evaluating
 noise and stress.
 

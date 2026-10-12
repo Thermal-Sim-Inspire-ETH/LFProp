@@ -693,7 +693,7 @@ class ProblemOutputs:
 
         Returns objectives and constraints for each blade configuration:
         - Hover FoM / nonzero-J propulsive efficiency (higher is better)
-        - Negative downward-hemisphere acoustic intensity contribution
+        - Negative A-weighted downward-hemisphere acoustic intensity contribution
         - Constraint: min_thrust - actual_thrust (feasible when <= 0)
         - Constraint: worst normalized stress margin (feasible when <= 0)
 
@@ -705,7 +705,7 @@ class ProblemOutputs:
 
         Returns:
             Tensor of shape (batch_size, 4) with
-            [aerodynamic_efficiency, -I_a_down, thrust_margin, stress_margin].
+            [aerodynamic_efficiency, -I_A_down, thrust_margin, stress_margin].
             When APC references are configured, the first two values are
             weighted sums of per-condition reference ratios.
         """
@@ -837,11 +837,11 @@ class ProblemOutputs:
                 outputs.append(output)
                 objective_summary = (
                     f"eta/eta_APC = {aerodynamic_efficiency:.4f} | "
-                    f"I_a,down/APC = {acoustic_intensity:.4f}"
+                    f"I_A,down/APC = {acoustic_intensity:.4f}"
                     if self.objectives_are_relative
                     else (
                         f"FoM = {aerodynamic_efficiency:.4f} | "
-                        f"I_a,down = {acoustic_intensity:.6e} W/m^2"
+                        f"I_A,down = {acoustic_intensity:.6e} W/m^2"
                     )
                 )
                 print(
@@ -1078,20 +1078,18 @@ class ProblemOutputs:
                 if self.observer_batch_size is None
                 else max(1, int(self.observer_batch_size) // len(candidates))
             )
-            f1a_ospl, f1a_oaspl = run_f1a_batch(
+            _f1a_ospl, f1a_oaspl = run_f1a_batch(
                 f1a_models,
                 self.r_observers,
                 observer_batch_size=acoustic_observer_batch_size,
             )
-            bpm_ospl, bpm_oaspl = run_bpm_batch(
+            _bpm_ospl, bpm_oaspl = run_bpm_batch(
                 bpm_models,
                 self.r_observers,
                 observer_batch_size=acoustic_observer_batch_size,
             )
             for index, candidate in enumerate(candidates):
                 acoustic_intensity, acoustic_area = self._acoustic_metrics_from_levels(
-                    f1a_ospl[index],
-                    bpm_ospl[index],
                     f1a_oaspl[index],
                     bpm_oaspl[index],
                 )
@@ -1133,17 +1131,16 @@ class ProblemOutputs:
 
     def _acoustic_metrics_from_levels(
         self,
-        f1a_ospl: torch.Tensor,
-        broadband_ospl: torch.Tensor,
         f1a_oaspl: torch.Tensor,
         broadband_oaspl: torch.Tensor,
     ) -> tuple[float, float]:
-        mean_square_pressure = float(self.environment.p_ref) ** 2 * (
-            torch.pow(10.0, f1a_ospl / 10.0)
-            + torch.pow(10.0, broadband_ospl / 10.0)
+        """Return A-weighted hemisphere intensity and A-weighted contour area."""
+        a_weighted_mean_square_pressure = float(self.environment.p_ref) ** 2 * (
+            torch.pow(10.0, f1a_oaspl / 10.0)
+            + torch.pow(10.0, broadband_oaspl / 10.0)
         )
         acoustic_intensity = get_downward_hemisphere_acoustic_intensity(
-            mean_square_pressure[: self.n_downward_hemisphere_observers]
+            a_weighted_mean_square_pressure[: self.n_downward_hemisphere_observers]
             .detach()
             .cpu()
             .numpy(),
@@ -1234,9 +1231,9 @@ class ProblemOutputs:
             )
             objective_summary = (
                 f"eta/eta_APC = {efficiency:.4f} | "
-                f"I_a,down/APC = {intensity:.4f}"
+                f"I_A,down/APC = {intensity:.4f}"
                 if self.objectives_are_relative
-                else f"FoM = {efficiency:.4f} | I_a,down = {intensity:.6e} W/m^2"
+                else f"FoM = {efficiency:.4f} | I_A,down = {intensity:.6e} W/m^2"
             )
             print(
                 f"{objective_summary} | RPM = "
@@ -1314,16 +1311,22 @@ class ProblemOutputs:
             observer_batch_size=self.observer_batch_size,
         )
 
-        # F1A and TBL noise are incoherent, so their mean-square pressures add.
-        total_mean_square_pressure = float(self.environment.p_ref) ** 2 * torch.sum(
-            torch.pow(
-                10.0,
-                torch.stack((f1a.ospl, tbl_noise.ospl)) / 10.0,
-            ),
-            dim=0,
+        # F1A and TBL noise are incoherent, so their A-weighted mean-square
+        # pressures add. This also calibrates the reference blade's objective.
+        total_a_weighted_mean_square_pressure = (
+            float(self.environment.p_ref) ** 2
+            * torch.sum(
+                torch.pow(
+                    10.0,
+                    torch.stack((f1a.oaspl, tbl_noise.oaspl)) / 10.0,
+                ),
+                dim=0,
+            )
         )
         acoustic_intensity = get_downward_hemisphere_acoustic_intensity(
-            total_mean_square_pressure[: self.n_downward_hemisphere_observers]
+            total_a_weighted_mean_square_pressure[
+                : self.n_downward_hemisphere_observers
+            ]
             .detach()
             .cpu()
             .numpy(),
