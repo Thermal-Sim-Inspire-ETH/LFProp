@@ -83,10 +83,10 @@ n_bezier_control_points = 10
 # Root chord is optimized; the physical tip chord remains zero.
 chord_log_q_offset_bounds = [-2.0, 2.0]
 chord_root_bounds = [0.01, 0.03]
-# Widen the corpus-derived envelope to admit twists from 0 to 60 degrees while
-# keeping root and tip ranges disjoint, so every generated law decreases.
-twist_root_bounds = [20, 60.0]
-twist_tip_bounds = [0.0, 19.99999999]
+# Tip twist and a strictly positive root-to-tip difference make the feasible
+# ranges independent while retaining decreasing profiles. Root = tip + difference.
+twist_tip_bounds = [0.0, 20.0]
+twist_root_tip_difference_bounds = [10.0, 50.0]
 twist_exponent_bounds = [0.05, 7.66838106]
 twist_offset_bounds = [0.13449954, 2.0]
 # Sections are stacked on their geometric midchord by LFProp.

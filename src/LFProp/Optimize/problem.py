@@ -1633,14 +1633,15 @@ class ProblemOutputs:
                 "family": "normalized_inverse_power",
                 "formula_latex": (
                     r"\theta(x)=\theta_{\rm tip}"
-                    r"+(\theta_{\rm root}-\theta_{\rm tip})"
+                    r"+\Delta\theta_{\rm root-tip}"
                     r"\frac{(x+\delta)^{-p}-(1+\delta)^{-p}}"
                     r"{(x_0+\delta)^{-p}-(1+\delta)^{-p}}"
                 ),
                 "radial_coordinate_latex": r"x=r/r_{\rm tip}",
                 "root_coordinate_latex": r"x_0=r_{\rm hub}/r_{\rm tip}",
-                "root_deg": float(twist_values[0]),
-                "tip_deg": float(twist_values[1]),
+                "tip_deg": float(twist_values[0]),
+                "root_tip_difference_deg": float(twist_values[1]),
+                "root_deg": float(twist_values[0] + twist_values[1]),
                 "exponent": float(twist_values[2]),
                 "offset": float(twist_values[3]),
                 "x0": float(hub_radius / tip_radius),
@@ -2122,13 +2123,17 @@ def _apc_inverse_twist_controls(
     r_tip: float,
     n_control_points: int = 10,
 ) -> np.ndarray:
-    """Sample the fitted decreasing inverse-power law at Bezier control nodes."""
+    """Sample the decreasing inverse-power law at Bezier control nodes.
+
+    ``parameters`` are ``(tip_twist, root_tip_difference, exponent, offset)``.
+    A positive difference guarantees that the profile decreases from root to tip.
+    """
     values = np.asarray(parameters, dtype=float)
     if values.shape != (4,) or not np.all(np.isfinite(values)):
         raise ValueError("APC inverse-twist parameters must be four finite values.")
-    root_twist, tip_twist, exponent, offset = values
-    if root_twist <= tip_twist:
-        raise ValueError("Root twist must be greater than tip twist.")
+    tip_twist, root_tip_difference, exponent, offset = values
+    if root_tip_difference <= 0.0:
+        raise ValueError("Root-to-tip twist difference must be positive.")
     if exponent <= 0.0 or offset < 0.0:
         raise ValueError("Twist exponent must be positive and offset nonnegative.")
     if not np.isfinite(r_hub) or not np.isfinite(r_tip) or not 0.0 < r_hub < r_tip:
@@ -2144,8 +2149,8 @@ def _apc_inverse_twist_controls(
     if not np.isfinite(denominator) or denominator <= 0.0:
         raise ValueError("Inverse-twist normalization is not positive and finite.")
     shape = (shifted ** (-exponent) - tip_term) / denominator
-    controls = tip_twist + (root_twist - tip_twist) * shape
-    controls[0] = root_twist
+    controls = tip_twist + root_tip_difference * shape
+    controls[0] = tip_twist + root_tip_difference
     controls[-1] = tip_twist
     return controls
 
@@ -2157,7 +2162,10 @@ def _apc_inverse_twist_distribution(
     r_hub: float,
     r_tip: float,
 ) -> np.ndarray:
-    """Evaluate the normalized inverse-power twist law at physical radii."""
+    """Evaluate the normalized decreasing inverse-power twist law at radii.
+
+    ``parameters`` are ``(tip_twist, root_tip_difference, exponent, offset)``.
+    """
     values = np.asarray(parameters, dtype=float)
     radial_positions = np.asarray(radii, dtype=float)
     if values.shape != (4,) or not np.all(np.isfinite(values)):
@@ -2169,9 +2177,9 @@ def _apc_inverse_twist_distribution(
     if np.any(radial_positions < r_hub) or np.any(radial_positions > r_tip):
         raise ValueError("Twist evaluation radii must lie between hub and tip.")
 
-    root_twist, tip_twist, exponent, offset = values
-    if root_twist <= tip_twist:
-        raise ValueError("Root twist must be greater than tip twist.")
+    tip_twist, root_tip_difference, exponent, offset = values
+    if root_tip_difference <= 0.0:
+        raise ValueError("Root-to-tip twist difference must be positive.")
     if exponent <= 0.0 or offset < 0.0:
         raise ValueError("Twist exponent must be positive and offset nonnegative.")
 
@@ -2182,7 +2190,7 @@ def _apc_inverse_twist_distribution(
     if not np.isfinite(denominator) or denominator <= 0.0:
         raise ValueError("Inverse-twist normalization is not positive and finite.")
     shape = ((x + offset) ** (-exponent) - tip_term) / denominator
-    return tip_twist + (root_twist - tip_twist) * shape
+    return tip_twist + root_tip_difference * shape
 
 
 def _single_peak_chord_controls(

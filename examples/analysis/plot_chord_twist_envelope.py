@@ -59,8 +59,8 @@ def sample_distributions() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         )
     twist_bounds = np.asarray(
         [
-            bounds["twist_root_bounds"],
             bounds["twist_tip_bounds"],
+            bounds["twist_root_tip_difference_bounds"],
             bounds["twist_exponent_bounds"],
             bounds["twist_offset_bounds"],
         ],

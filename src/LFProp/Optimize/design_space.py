@@ -61,13 +61,15 @@ def generate_bounds(
             Bezier curve in metres. Its root chord is fixed to the first 10x7E
             station outside the physical hub, its tip chord is fixed to zero,
             and its peak chord is independent of blade radius. Four twist
-            variables define a decreasing inverse-power law.
+            variables define a decreasing inverse-power law: tip twist,
+            positive root-to-tip twist difference, exponent, and offset.
 
         For 'apc_continuous':
             Nine equally bounded offsets to APC-fitted Bernstein coefficients
             define the logarithm of a positive derivative factor. A tenth
             variable sets the root chord; the tip chord remains zero. Four
-            twist variables use the APC law.
+            twist variables use the APC law: tip twist, positive root-to-tip
+            twist difference, exponent, and offset.
 
         For GAN noise (all modes):
             z_bounds (tuple): Bounds for noise dimensions (default: (-1.5, 1.5)).
@@ -280,12 +282,12 @@ def generate_bounds(
         )
         twist_bounds = (
             parametrization_kwargs.get(
-                "twist_root_bounds",
-                (24.4765, 53.1006),
-            ),
-            parametrization_kwargs.get(
                 "twist_tip_bounds",
                 (5.6191, 19.1600),
+            ),
+            parametrization_kwargs.get(
+                "twist_root_tip_difference_bounds",
+                (5.3165, 47.4815),
             ),
             parametrization_kwargs.get(
                 "twist_exponent_bounds",
@@ -297,8 +299,8 @@ def generate_bounds(
             ),
         )
         named_bounds = (
-            ("twist_root_bounds", twist_bounds[0]),
-            ("twist_tip_bounds", twist_bounds[1]),
+            ("twist_tip_bounds", twist_bounds[0]),
+            ("twist_root_tip_difference_bounds", twist_bounds[1]),
             ("twist_exponent_bounds", twist_bounds[2]),
             ("twist_offset_bounds", twist_bounds[3]),
         )
@@ -329,9 +331,10 @@ def generate_bounds(
                     "chord_peak_bounds must not fall below the fixed 10x7E root "
                     f"chord ({APC_10X7E_ROOT_CHORD:.8f} m)."
                 )
-        if validated["twist_tip_bounds"][1] >= validated["twist_root_bounds"][0]:
+        if validated["twist_root_tip_difference_bounds"][0] <= 0.0:
             raise ValueError(
-                "twist_tip_bounds must remain strictly below twist_root_bounds."
+                "twist_root_tip_difference_bounds must be positive to retain "
+                "decreasing twist profiles."
             )
         if validated["twist_exponent_bounds"][0] <= 0.0:
             raise ValueError("twist_exponent_bounds must be positive.")
@@ -358,8 +361,8 @@ def generate_bounds(
             bounds[offset : offset + 9] = chord_bounds
             bounds[offset + 9] = root_chord_bounds
         offset += n_chord_variables
-        bounds[offset] = validated["twist_root_bounds"]
-        bounds[offset + 1] = validated["twist_tip_bounds"]
+        bounds[offset] = validated["twist_tip_bounds"]
+        bounds[offset + 1] = validated["twist_root_tip_difference_bounds"]
         bounds[offset + 2] = validated["twist_exponent_bounds"]
         bounds[offset + 3] = validated["twist_offset_bounds"]
         return bounds
