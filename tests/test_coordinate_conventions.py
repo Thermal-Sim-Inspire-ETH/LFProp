@@ -6,6 +6,7 @@ import numpy as np
 
 from LFProp import Propeller
 from LFProp.Analyze import BladeStressCalculator, Kinematics, Simulation
+from LFProp.Optimize.problem import ProblemOutputs
 
 
 def _test_geometry() -> dict:
@@ -62,6 +63,27 @@ class CoordinateConventionTests(unittest.TestCase):
             rtol=1.0e-6,
             atol=1.0e-8,
         )
+
+
+class OptimizationCallbackTests(unittest.TestCase):
+    def test_candidate_callback_retries_after_failure(self) -> None:
+        problem = object.__new__(ProblemOutputs)
+        event = object()
+        received: list[object] = []
+
+        def fail_once(candidate: object) -> None:
+            received.append(candidate)
+            if len(received) == 1:
+                raise RuntimeError("temporary plotting failure")
+
+        problem.candidate_callback = fail_once
+
+        with self.assertWarnsRegex(RuntimeWarning, "next candidate will retry"):
+            problem._notify_candidate(event)
+
+        self.assertIs(problem.candidate_callback, fail_once)
+        problem._notify_candidate(event)
+        self.assertEqual(received, [event, event])
 
 
 if __name__ == "__main__":
