@@ -200,7 +200,20 @@ class LiveOptimizationPlotter:
         self._closed = False
         self._stress_colorbar: Any | None = None
 
-        self.figure = plt.figure(figsize=(14.0, 8.0), layout="constrained")
+        # Do not use constrained layout here.  Matplotlib can recurse while
+        # resolving the combination of nested GridSpecs, a 3D axis, and a
+        # dynamically-added colorbar during ``savefig``.  Fixed subplot
+        # spacing is sufficient for this fixed-size progress figure and keeps
+        # candidate updates reliable.
+        self.figure = plt.figure(figsize=(14.0, 8.0))
+        self.figure.subplots_adjust(
+            left=0.055,
+            right=0.965,
+            bottom=0.075,
+            top=0.94,
+            wspace=0.24,
+            hspace=0.30,
+        )
         grid = self.figure.add_gridspec(2, 2)
         self.objective_axis = self.figure.add_subplot(grid[0, 0])
         geometry_grid = grid[0, 1].subgridspec(
@@ -385,6 +398,22 @@ class LiveOptimizationPlotter:
             event.objectives_are_relative for event in successful
         ) or (current is not None and current.objectives_are_relative)
         if relative_objectives:
+            axis.axvline(
+                1.0,
+                color="red",
+                linestyle="--",
+                linewidth=1.2,
+                alpha=0.8,
+                zorder=1,
+            )
+            axis.axhline(
+                1.0,
+                color="red",
+                linestyle="--",
+                linewidth=1.2,
+                alpha=0.8,
+                zorder=1,
+            )
             axis.set_xlabel(r"$I_{a,\mathrm{down}}/I_{a,\mathrm{down,APC}}$ [-]")
             axis.set_ylabel(r"$\eta/\eta_{\mathrm{APC}}$ [-]")
         else:
@@ -421,6 +450,11 @@ class LiveOptimizationPlotter:
             if finite_intensities
             else intensity_upper / 100.0
         )
+        if relative_objectives:
+            intensity_lower = min(
+                intensity_lower,
+                1.0 / _OBJECTIVE_AXIS_HEADROOM,
+            )
         intensity_upper = max(
             intensity_upper,
             _OBJECTIVE_AXIS_HEADROOM * min(finite_intensities, default=intensity_upper),
@@ -670,10 +704,8 @@ class LiveOptimizationPlotter:
         try:
             self.figure.savefig(self.output_path, dpi=150)
         except RecursionError:
-            # Constrained layout can recurse while resolving a figure that
-            # combines nested GridSpecs, a 3D axis, and a colorbar.  The axes
-            # still have their GridSpec positions, so disable further layout
-            # resolution and render again.
+            # Retain a recovery path for figures created by older callers or
+            # custom Matplotlib layout engines.
             self.figure.set_layout_engine(None)
             self.figure.savefig(self.output_path, dpi=150)
 

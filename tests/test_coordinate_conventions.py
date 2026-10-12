@@ -10,6 +10,7 @@ import numpy as np
 
 from LFProp import Propeller
 from LFProp.Analyze import BladeStressCalculator, Kinematics, Simulation
+from LFProp.Optimize.launcher import RuntimeCallback
 from LFProp.Optimize.plotting import LiveOptimizationPlotter
 from LFProp.Optimize.problem import ProblemOutputs
 
@@ -71,6 +72,46 @@ class CoordinateConventionTests(unittest.TestCase):
 
 
 class OptimizationCallbackTests(unittest.TestCase):
+    def test_runtime_callback_writes_generation_checkpoint(self) -> None:
+        class FakePopulation:
+            def __init__(self) -> None:
+                self.values = {
+                    "X": np.asarray([[0.25, 0.75]]),
+                    "F": np.asarray([[-0.5, 0.2]]),
+                    "G": np.asarray([[1.0, 1.0]]),
+                }
+
+            def get(self, name: str) -> np.ndarray:
+                return self.values[name]
+
+        class FakeAlgorithm:
+            def __init__(self) -> None:
+                self.n_gen = 3
+                self.pop = FakePopulation()
+                self.mating = None
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "run_001.pkl"
+            callback = RuntimeCallback(
+                [0.0, -1.0],
+                checkpoint_path=path,
+                design_space={"dim": 2},
+            )
+            callback(FakeAlgorithm())
+
+            with path.open("rb") as handle:
+                result = pickle.load(handle)
+
+        self.assertEqual(result["status"], "running")
+        self.assertEqual(result["generation"], 3)
+        self.assertIsNone(result["design_rpm"])
+        self.assertEqual(result["design_space"], {"dim": 2})
+        np.testing.assert_allclose(result["X"], [[0.25, 0.75]])
+        np.testing.assert_allclose(result["F"], [[-0.5, 0.2]])
+        np.testing.assert_allclose(result["G"], [[1.0, 1.0]])
+        self.assertEqual(len(result["hv_history"]), 1)
+        self.assertEqual(len(result["points_history"]), 1)
+
     def test_candidate_callback_retries_after_failure(self) -> None:
         problem = object.__new__(ProblemOutputs)
         event = object()
@@ -112,6 +153,16 @@ class OptimizationCallbackTests(unittest.TestCase):
 
         self.assertEqual(plotter.figure.savefig_calls, 2)
         self.assertIsNone(plotter.figure.layout_engine)
+
+    def test_live_plotter_does_not_enable_constrained_layout(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            plotter = LiveOptimizationPlotter(
+                output_path=Path(directory) / "progress.png",
+            )
+            try:
+                self.assertIsNone(plotter.figure.get_layout_engine())
+            finally:
+                plotter.close()
 
 
 class OptimizationReferenceCalibrationTests(unittest.TestCase):

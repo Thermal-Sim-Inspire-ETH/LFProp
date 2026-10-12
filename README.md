@@ -128,6 +128,12 @@ candidate dimension to the F1A and BPM tensor kernels; together with
 `observer_batch_size`, it controls the main acoustic memory/speed tradeoff.
 The Amiet broadband model currently falls back to scalar candidate evaluation.
 
+Each completed generation atomically updates its `run_NNN.pkl` file. While a
+run is in progress, the file contains the current population and has
+`status="running"`; an interrupted run is marked `status="interrupted"`.
+Successful completion replaces it with the final Pareto result and
+`status="complete"`.
+
 The learned airfoil generator needs a compatible checkpoint. Large `*.pth`
 files are intentionally not tracked; place the checkpoint at the path specified
 by `[gan].checkpoint` (the default is `checkpoint_50000.pth` in the

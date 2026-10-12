@@ -113,13 +113,20 @@ class RuntimeCallback:
         self,
         ref_point: Sequence[float],
         eta_schedule: Sequence[float] | None = None,
+        *,
+        checkpoint_path: Path | None = None,
+        design_space: Mapping[str, Any] | None = None,
     ) -> None:
         self.ref_point = np.asarray(ref_point, dtype=float)
         self.hv_history: list[float] = []
         self.points_history: list[dict[str, Any]] = []
         self.eta_schedule = None if eta_schedule is None else tuple(eta_schedule)
+        self.checkpoint_path = checkpoint_path
+        self.design_space = dict(design_space or {})
+        self.last_algorithm: Any | None = None
 
     def __call__(self, algorithm: Any) -> None:
+        self.last_algorithm = algorithm
         if self.eta_schedule is not None:
             self._update_mutation_eta(algorithm)
 
@@ -150,6 +157,27 @@ class RuntimeCallback:
             f"Generation {n_gen}: epsilon = {epsilon_value:.3f}, eta = {eta_value:.3f}"
         )
         print(f"Hypervolume = {hv_value}")
+        self.write_checkpoint(status="running")
+
+    def write_checkpoint(self, *, status: str) -> None:
+        """Atomically save the latest completed optimizer generation."""
+        if self.checkpoint_path is None or self.last_algorithm is None:
+            return
+        population = getattr(self.last_algorithm, "pop", None)
+        if population is None:
+            return
+        result = {
+            "X": _to_numpy(population.get("X")),
+            "F": _to_numpy(population.get("F")),
+            "G": _to_numpy(population.get("G")),
+            "design_rpm": None,
+            "hv_history": self.hv_history,
+            "points_history": self.points_history,
+            "design_space": self.design_space,
+            "status": status,
+            "generation": int(getattr(self.last_algorithm, "n_gen", -1)),
+        }
+        _write_pickle_atomic(self.checkpoint_path, result)
 
     def _current_eta(self, algorithm: Any) -> float:
         mutation = getattr(getattr(algorithm, "mating", None), "mutation", None)
@@ -332,23 +360,34 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
         output_dir,
     )
     results: list[dict[str, Any]] = []
+    design_space = _design_space_metadata(problem)
     try:
         for idx, seed in enumerate(seeds, start=1):
             algo = copy.deepcopy(algorithm)
-            callback = RuntimeCallback(ref_point, eta_schedule=eta_schedule)
+            file_path = output_dir / f"{filename_prefix}_{idx:03d}.pkl"
+            callback = RuntimeCallback(
+                ref_point,
+                eta_schedule=eta_schedule,
+                checkpoint_path=file_path,
+                design_space=design_space,
+            )
             wrapped_problem.begin_run(idx)
             if live_plotter is not None:
                 live_plotter.reset(run_index=idx)
                 problem.candidate_callback = live_plotter.update
 
-            res = minimize(
-                wrapped_problem,
-                algo,
-                termination=termination,
-                verbose=verbose,
-                seed=seed,
-                callback=callback,
-            )
+            try:
+                res = minimize(
+                    wrapped_problem,
+                    algo,
+                    termination=termination,
+                    verbose=verbose,
+                    seed=seed,
+                    callback=callback,
+                )
+            except KeyboardInterrupt:
+                callback.write_checkpoint(status="interrupted")
+                raise
 
             design_vectors = _to_numpy(getattr(res, "X", None))
             design_rpm = _resolve_design_rpms(problem, design_vectors)
@@ -359,57 +398,66 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
                 "design_rpm": design_rpm,
                 "hv_history": callback.hv_history,
                 "points_history": callback.points_history,
-                "design_space": {
-                    "shape_dim": problem.shape_dim,
-                    "dim": problem.dim,
-                    "rpm_index": problem.rpm_index,
-                    "r_tip_index": problem.r_tip_index,
-                    "radius_mode": (
-                        "optimized" if problem.r_tip_bounds is not None else "fixed"
-                    ),
-                    "rpm_bounds": problem.rpm_bounds,
-                    "rpm_search_tolerance": problem.rpm_search_tolerance,
-                    "rpm_search_max_iterations": (problem.rpm_search_max_iterations),
-                    "advance_ratios": problem.advance_ratios,
-                    "advance_ratio_weights": problem.advance_ratio_weights,
-                    "reference_blade_path": problem.reference_blade_path,
-                    "reference_rpm": problem.reference_rpm,
-                    "min_thrust": problem.min_thrust,
-                    "reference_aerodynamic_efficiency": (
-                        problem.reference_aerodynamic_efficiency
-                    ),
-                    "reference_acoustic_intensity": (
-                        problem.reference_acoustic_intensity
-                    ),
-                    "r_tip_bounds": problem.r_tip_bounds,
-                    "hub_radius_mode": "fixed",
-                    "hub_radius": problem.r_hub,
-                    "fixed_root_chord": problem.fixed_root_chord,
-                    "material_density": problem.material_density,
-                    "material_strength": problem.material_strength,
-                    "reference_max_stress": problem.reference_max_stress,
-                    "n_downward_hemisphere_observers": (
-                        problem.n_downward_hemisphere_observers
-                    ),
-                    "sphere_radius": problem.sphere_radius,
-                    "n_observers_per_side": problem.n_observers_per_side,
-                    "acoustic_area_size": problem.size,
-                    "contour_level": problem.contour_level,
-                    "downwards_surface_weight": (problem.downwards_surface_weight),
-                    "reference_planform_area": problem.reference_planform_area,
-                    "reference_twist_bounds": problem.reference_twist_bounds,
-                },
+                "design_space": design_space,
+                "status": "complete",
+                "generation": len(callback.points_history),
             }
             results.append(run_result)
-
-            file_path = output_dir / f"{filename_prefix}_{idx:03d}.pkl"
-            with file_path.open("wb") as handle:
-                pickle.dump(run_result, handle, protocol=pickle.HIGHEST_PROTOCOL)
+            _write_pickle_atomic(file_path, run_result)
     finally:
         if live_plotter is not None:
             live_plotter.finish()
 
     return results
+
+
+def _design_space_metadata(problem: ProblemOutputs) -> dict[str, Any]:
+    """Return configuration metadata stored with complete and partial runs."""
+    return {
+        "shape_dim": problem.shape_dim,
+        "dim": problem.dim,
+        "rpm_index": problem.rpm_index,
+        "r_tip_index": problem.r_tip_index,
+        "radius_mode": "optimized" if problem.r_tip_bounds is not None else "fixed",
+        "rpm_bounds": problem.rpm_bounds,
+        "rpm_search_tolerance": problem.rpm_search_tolerance,
+        "rpm_search_max_iterations": problem.rpm_search_max_iterations,
+        "advance_ratios": problem.advance_ratios,
+        "advance_ratio_weights": problem.advance_ratio_weights,
+        "reference_blade_path": problem.reference_blade_path,
+        "reference_rpm": problem.reference_rpm,
+        "min_thrust": problem.min_thrust,
+        "reference_aerodynamic_efficiency": (
+            problem.reference_aerodynamic_efficiency
+        ),
+        "reference_acoustic_intensity": problem.reference_acoustic_intensity,
+        "r_tip_bounds": problem.r_tip_bounds,
+        "hub_radius_mode": "fixed",
+        "hub_radius": problem.r_hub,
+        "fixed_root_chord": problem.fixed_root_chord,
+        "material_density": problem.material_density,
+        "material_strength": problem.material_strength,
+        "reference_max_stress": problem.reference_max_stress,
+        "n_downward_hemisphere_observers": (
+            problem.n_downward_hemisphere_observers
+        ),
+        "sphere_radius": problem.sphere_radius,
+        "n_observers_per_side": problem.n_observers_per_side,
+        "acoustic_area_size": problem.size,
+        "contour_level": problem.contour_level,
+        "downwards_surface_weight": problem.downwards_surface_weight,
+        "reference_planform_area": problem.reference_planform_area,
+        "reference_twist_bounds": problem.reference_twist_bounds,
+    }
+
+
+def _write_pickle_atomic(path: Path, value: Any) -> None:
+    """Replace a pickle only after its new contents have been written fully."""
+    temporary_path = path.with_name(f".{path.name}.tmp")
+    with temporary_path.open("wb") as handle:
+        pickle.dump(value, handle, protocol=pickle.HIGHEST_PROTOCOL)
+        handle.flush()
+    temporary_path.replace(path)
 
 
 def _resolve_design_rpms(
