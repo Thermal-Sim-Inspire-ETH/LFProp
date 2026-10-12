@@ -1,4 +1,4 @@
-"""Plot sampled chord and twist distributions for the APC-Bezier design space."""
+"""Plot sampled chord and twist distributions for the configured APC design space."""
 
 import tomllib
 from math import comb
@@ -13,7 +13,9 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
 from LFProp.Optimize.problem import (
+    APC_CONTINUOUS_LOG_Q_BASELINE,
     _apc_bezier_chord_controls,
+    _apc_continuous_chord_distribution,
     _apc_inverse_twist_distribution,
 )
 
@@ -46,13 +48,15 @@ def sample_distributions() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     if n_controls != 10:
         raise ValueError("The APC-Bezier parametrization requires 10 controls.")
 
-    chord_bounds = np.asarray(
-        [
-            bounds["chord_peak_fraction_bounds"],
-            bounds["chord_peak_bounds"],
-        ],
-        dtype=float,
-    )
+    continuous = problem_config["parametrization"] == "apc_continuous"
+    if continuous:
+        chord_bounds = np.asarray(bounds["chord_log_q_offset_bounds"], dtype=float)
+        root_chord_bounds = np.asarray(bounds["chord_root_bounds"], dtype=float)
+    else:
+        chord_bounds = np.asarray(
+            [bounds["chord_peak_fraction_bounds"], bounds["chord_peak_bounds"]],
+            dtype=float,
+        )
     twist_bounds = np.asarray(
         [
             bounds["twist_root_bounds"],
@@ -65,12 +69,16 @@ def sample_distributions() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     tip_radius_bounds = np.asarray(geometry_config["r_tip_bounds"], dtype=float)
 
     rng = np.random.default_rng(RANDOM_SEED)
-    chord_parameters = np.column_stack(
-        (
-            rng.uniform(chord_bounds[:, 0], chord_bounds[:, 1], (SAMPLE_COUNT, 2)),
-            rng.random((SAMPLE_COUNT, n_controls - 3)),
+    if continuous:
+        chord_parameters = rng.uniform(*chord_bounds, size=(SAMPLE_COUNT, 9))
+        root_chords = rng.uniform(*root_chord_bounds, size=SAMPLE_COUNT)
+    else:
+        chord_parameters = np.column_stack(
+            (
+                rng.uniform(chord_bounds[:, 0], chord_bounds[:, 1], (SAMPLE_COUNT, 2)),
+                rng.random((SAMPLE_COUNT, n_controls - 3)),
+            )
         )
-    )
     twist_parameters = rng.uniform(
         twist_bounds[:, 0], twist_bounds[:, 1], (SAMPLE_COUNT, 4)
     )
@@ -89,7 +97,15 @@ def sample_distributions() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     twist_deg = np.empty_like(chord_mm)
     hub_radius = 0.01016
     for sample_index, tip_radius in enumerate(tip_radii):
-        chord_controls = _apc_bezier_chord_controls(chord_parameters[sample_index])
+        if continuous:
+            chord = _apc_continuous_chord_distribution(
+                radius_fraction, chord_parameters[sample_index]
+                + APC_CONTINUOUS_LOG_Q_BASELINE,
+                root_chord=root_chords[sample_index],
+            )[0]
+        else:
+            chord_controls = _apc_bezier_chord_controls(chord_parameters[sample_index])
+            chord = bernstein_basis @ chord_controls
         radii = hub_radius + radius_fraction * (tip_radius - hub_radius)
         twist_deg[sample_index] = _apc_inverse_twist_distribution(
             radii,
@@ -97,7 +113,7 @@ def sample_distributions() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
             r_hub=hub_radius,
             r_tip=tip_radius,
         )
-        chord_mm[sample_index] = 1.0e3 * (bernstein_basis @ chord_controls)
+        chord_mm[sample_index] = 1.0e3 * chord
 
     return radius_fraction, chord_mm, twist_deg
 

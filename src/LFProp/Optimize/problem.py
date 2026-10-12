@@ -2,6 +2,7 @@ import pickle
 import warnings
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from math import comb
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +32,15 @@ from .design_space import (
     generate_bounds,
 )
 from .geometry_generation import generate_blade_dict
+
+APC_CONTINUOUS_LOG_Q_BASELINE = np.array(
+    [
+        -6.16802596, 4.0, -9.84735015, 4.0, -6.42655721,
+        -5.85731660, 4.0, -10.38099330, -1.06330235,
+    ],
+    dtype=float,
+)
+_CHORD_GAUSS_NODES, _CHORD_GAUSS_WEIGHTS = np.polynomial.legendre.leggauss(32)
 
 
 @dataclass(frozen=True, slots=True)
@@ -265,11 +275,13 @@ class ProblemOutputs:
         self.candidate_callback = candidate_callback
         self.r_hub = (
             APC_10X7E_HUB_RADIUS
-            if self.parametrization == "apc_bezier"
+            if self.parametrization in {"apc_bezier", "apc_continuous"}
             else float(r_hub)
         )
         self.fixed_root_chord = (
-            APC_10X7E_ROOT_CHORD if self.parametrization == "apc_bezier" else None
+            APC_10X7E_ROOT_CHORD
+            if self.parametrization == "apc_bezier"
+            else None
         )
         if not np.isfinite(self.r_hub) or self.r_hub <= 0.0:
             raise ValueError("r_hub must be finite and positive.")
@@ -278,13 +290,16 @@ class ProblemOutputs:
             name="r_tip_bounds",
             lower_limit=self.r_hub + 0.002,
         )
-        if self.parametrization == "apc_bezier" and self.r_tip_bounds is None:
+        if (
+            self.parametrization in {"apc_bezier", "apc_continuous"}
+            and self.r_tip_bounds is None
+        ):
             raise ValueError(
-                "r_tip_bounds are required for apc_bezier because tip radius "
-                "is an optimization variable."
+                f"r_tip_bounds are required for {self.parametrization} because "
+                "tip radius is an optimization variable."
             )
         self.r_tip: float | None = None
-        if self.parametrization != "apc_bezier":
+        if self.parametrization not in {"apc_bezier", "apc_continuous"}:
             self.r_tip = float(r_tip)
             if not np.isfinite(self.r_tip):
                 raise ValueError("r_tip must be finite.")
@@ -873,7 +888,7 @@ class ProblemOutputs:
                 generator_kwargs,
             ) = self._area_spline_generator_input(generator_parameters)
             generator_mode = "nurbs"
-        elif self.parametrization == "apc_bezier":
+        elif self.parametrization in {"apc_bezier", "apc_continuous"}:
             (
                 generator_parameters,
                 generator_kwargs,
@@ -903,7 +918,20 @@ class ProblemOutputs:
                 )
             generated = generated[0]
         blade_dict = dict(generated)
-        if self.parametrization == "apc_bezier":
+        if self.parametrization in {"apc_bezier", "apc_continuous"}:
+            if self.parametrization == "apc_continuous":
+                code_dim = int(self.gan.latent_dim) + int(
+                    getattr(self.gan, "noise_dim", 0)
+                )
+                offset = self.n_airfoils * code_dim
+                radii = np.asarray(blade_dict["r"], dtype=float)
+                span = (radii - hub_radius) / (tip_radius - hub_radius)
+                blade_dict["chord"] = _apc_continuous_chord_distribution(
+                    span,
+                    APC_CONTINUOUS_LOG_Q_BASELINE
+                    + np.asarray(shape_parameters, dtype=float)[offset : offset + 9],
+                    root_chord=float(np.asarray(shape_parameters)[offset + 9]),
+                )[0]
             blade_dict["twist"] = _apc_inverse_twist_distribution(
                 np.asarray(blade_dict["r"], dtype=float),
                 np.asarray(shape_parameters, dtype=float)[-4:],
@@ -913,7 +941,7 @@ class ProblemOutputs:
         if self.parametrization == "area_spline":
             blade_dict = self._align_sections_midchord(blade_dict)
             blade_dict = self._normalize_planform_area(blade_dict)
-        elif self.parametrization == "apc_bezier":
+        elif self.parametrization in {"apc_bezier", "apc_continuous"}:
             blade_dict = self._align_sections_midchord(blade_dict)
             blade_dict = self._annotate_apc_planform(blade_dict)
         blade_dict["metadata"] = self._parametrization_metadata(
@@ -981,24 +1009,44 @@ class ProblemOutputs:
         }
 
         geometry_values = values[n_airfoil_parameters:]
-        if self.parametrization == "apc_bezier":
+        if self.parametrization in {"apc_bezier", "apc_continuous"}:
             chord_values = geometry_values[:9]
-            twist_values = geometry_values[9:13]
-            metadata["chord"] = {
-                "family": "degree_9_single_peak_bezier",
-                "formula_latex": (
-                    r"c(s)=\sum_{i=0}^{9}\binom{9}{i}(1-s)^{9-i}s^i C_i"
-                ),
-                "span_coordinate_latex": (
-                    r"s=(r-r_{\rm hub})/(r_{\rm tip}-r_{\rm hub})"
-                ),
-                "peak_span_fraction": float(chord_values[0]),
-                "peak_chord_m": float(chord_values[1]),
-                "shape_coordinates": chord_values[2:].tolist(),
-                "control_points_m": _apc_bezier_chord_controls(
-                    chord_values
-                ).tolist(),
-            }
+            twist_values = geometry_values[-4:]
+            if self.parametrization == "apc_continuous":
+                root_chord = float(geometry_values[9])
+                peak = _apc_continuous_chord_distribution(
+                    np.array([0.0, 1.0]),
+                    APC_CONTINUOUS_LOG_Q_BASELINE + chord_values,
+                    root_chord=root_chord,
+                )[1]
+                metadata["chord"] = {
+                    "family": "positive_derivative_factor",
+                    "formula_latex": r"c(s)=c_0+\int_0^s(\mu-u)Q(u)\,du",
+                    "log_q_offsets": chord_values.tolist(),
+                    "log_q_coefficients": (
+                        APC_CONTINUOUS_LOG_Q_BASELINE + chord_values
+                    ).tolist(),
+                    "peak_span_fraction": float(peak),
+                    "root_chord_m": root_chord,
+                    "tip_chord_m": 0.0,
+                    "evaluation": "direct_at_radial_stations",
+                }
+            else:
+                metadata["chord"] = {
+                    "family": "degree_9_single_peak_bezier",
+                    "formula_latex": (
+                        r"c(s)=\sum_{i=0}^{9}\binom{9}{i}(1-s)^{9-i}s^i C_i"
+                    ),
+                    "span_coordinate_latex": (
+                        r"s=(r-r_{\rm hub})/(r_{\rm tip}-r_{\rm hub})"
+                    ),
+                    "peak_span_fraction": float(chord_values[0]),
+                    "peak_chord_m": float(chord_values[1]),
+                    "shape_coordinates": chord_values[2:].tolist(),
+                    "control_points_m": _apc_bezier_chord_controls(
+                        chord_values
+                    ).tolist(),
+                }
             metadata["twist"] = {
                 "family": "normalized_inverse_power",
                 "formula_latex": (
@@ -1117,7 +1165,11 @@ class ProblemOutputs:
             )
         code_dim = int(self.gan.latent_dim) + int(getattr(self.gan, "noise_dim", 0))
         n_airfoil_parameters = self.n_airfoils * code_dim
-        n_chord_variables = n_control_points - 1
+        n_chord_variables = (
+            n_control_points
+            if self.parametrization == "apc_continuous"
+            else n_control_points - 1
+        )
         n_twist_variables = 4
         expected_size = n_airfoil_parameters + n_chord_variables + n_twist_variables
         if shape_parameters.shape != (expected_size,):
@@ -1131,7 +1183,11 @@ class ProblemOutputs:
             n_airfoil_parameters : n_airfoil_parameters + n_chord_variables
         ]
         twist_parameters = shape_parameters[n_airfoil_parameters + n_chord_variables :]
-        chord_control_points = _apc_bezier_chord_controls(chord_coordinates)
+        chord_control_points = (
+            _apc_bezier_chord_controls(chord_coordinates)
+            if self.parametrization == "apc_bezier"
+            else np.linspace(float(chord_coordinates[9]), 0.0, n_control_points)
+        )
         twist_control_points = _apc_inverse_twist_controls(
             twist_parameters,
             r_hub=hub_radius,
@@ -1378,6 +1434,48 @@ def _normalize_tbl_noise_model(value: str) -> str:
     if normalized not in {"amiet", "bpm"}:
         raise ValueError("tbl_noise_model must be 'amiet' or 'bpm'.")
     return normalized
+
+
+def _apc_continuous_chord_distribution(
+    span: np.ndarray,
+    coefficients: np.ndarray,
+    *,
+    root_chord: float = APC_10X7E_ROOT_CHORD,
+) -> tuple[np.ndarray, float]:
+    """Evaluate the fixed-endpoint chord law with a continuously moving peak."""
+    s = np.asarray(span, dtype=float)
+    a = np.asarray(coefficients, dtype=float)
+    if s.ndim != 1 or not np.all(np.isfinite(s)) or np.any((s < 0) | (s > 1)):
+        raise ValueError("Chord span must be a finite vector within [0, 1].")
+    if a.shape != (9,) or not np.all(np.isfinite(a)):
+        raise ValueError("Continuous chord requires nine finite coefficients.")
+    if not np.isfinite(root_chord) or root_chord <= 0.0:
+        raise ValueError("Root chord must be finite and positive.")
+
+    def q(points: np.ndarray) -> np.ndarray:
+        basis = np.stack(
+            [
+                comb(8, i) * points**i * (1.0 - points) ** (8 - i)
+                for i in range(9)
+            ],
+            axis=-1,
+        )
+        return np.exp(basis @ a)
+
+    whole_nodes = (_CHORD_GAUSS_NODES + 1.0) / 2.0
+    whole_weights = _CHORD_GAUSS_WEIGHTS / 2.0
+    whole_q = q(whole_nodes)
+    integral_q = np.sum(whole_weights * whole_q)
+    integral_sq = np.sum(whole_weights * whole_nodes * whole_q)
+    mu = (integral_sq - root_chord) / integral_q
+
+    local_nodes = s[:, None] * whole_nodes[None, :]
+    local_weights = s[:, None] * whole_weights[None, :]
+    chord = root_chord + np.sum(
+        local_weights * (mu - local_nodes) * q(local_nodes), axis=1
+    )
+    chord[s == 1.0] = 0.0
+    return chord, float(mu)
 
 
 def _apc_bezier_chord_controls(coordinates: np.ndarray) -> np.ndarray:

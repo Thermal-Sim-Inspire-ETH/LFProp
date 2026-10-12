@@ -291,16 +291,14 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
             f"{problem.reference_twist_bounds[0]:.4f} to "
             f"{problem.reference_twist_bounds[1]:.4f} deg"
         )
-    elif problem.parametrization == "apc_bezier":
+    elif problem.parametrization in {"apc_bezier", "apc_continuous"}:
         print(
-            "Planform area: unconstrained; tip radius and dimensional peak "
-            "chord are independent optimization variables"
+            "Planform area: unconstrained; tip radius and dimensional chord "
+            "shape are independent optimization variables"
         )
-        print(
-            "Fixed 10x7E root geometry: "
-            f"hub radius {problem.r_hub:.8f} m, "
-            f"root chord {problem.fixed_root_chord:.8f} m"
-        )
+        print(f"Fixed 10x7E hub radius: {problem.r_hub:.8f} m")
+        if problem.fixed_root_chord is not None:
+            print(f"Fixed root chord: {problem.fixed_root_chord:.8f} m")
 
     live_plotter = _build_live_plotter(
         _optional_section(config, "plotting"),
