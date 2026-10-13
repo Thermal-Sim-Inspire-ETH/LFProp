@@ -29,7 +29,9 @@ def build_optimized_blade_section_mesh_numpy(
     """Build a display mesh restricted to the stored optimized stations.
 
     Only optimized span stations are included; no hub-construction sections
-    are added to this preview mesh.
+    are added to this preview mesh. Additional span stations must be created
+    by the parametrization-aware blade generator, not by interpolating an
+    already sampled blade dictionary.
     """
     required = ("r", "chord", "twist", "sweep", "rake", "airfoils")
     missing = [key for key in required if key not in blade_dict]
@@ -57,8 +59,11 @@ def build_optimized_blade_section_mesh_numpy(
         np.all(np.isfinite(values)) for values in (chord, twist, sweep, rake, profiles)
     ):
         raise ValueError("Blade geometry must contain only finite values.")
-    if span_interpolation_factor < 1:
-        raise ValueError("span_interpolation_factor must be at least 1.")
+    if span_interpolation_factor != 1:
+        raise ValueError(
+            "Span interpolation is disabled: choose n_sections in the blade "
+            "generator so the smooth parametrization is sampled directly."
+        )
 
     source_counts = [
         profile.shape[0] - int(np.linalg.norm(profile[0] - profile[-1]) <= 1.0e-12)
@@ -87,19 +92,6 @@ def build_optimized_blade_section_mesh_numpy(
         )
 
     section_stack = np.stack(sections)
-    if span_interpolation_factor > 1:
-        new_count = (radii.size - 1) * span_interpolation_factor + 1
-        query = np.linspace(radii[0], radii[-1], new_count)
-        interpolated = np.empty((new_count, point_count, 3), dtype=float)
-        for point_index in range(point_count):
-            for coordinate_index in range(3):
-                interpolated[:, point_index, coordinate_index] = np.interp(
-                    query,
-                    radii,
-                    section_stack[:, point_index, coordinate_index],
-                )
-        section_stack = interpolated
-
     closed = np.concatenate((section_stack, section_stack[:, :1]), axis=1)
     if verbose:
         print(
