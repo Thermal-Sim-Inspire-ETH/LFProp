@@ -43,15 +43,25 @@ def _bounds(config: dict, latent_dim: int) -> np.ndarray:
     bounds.extend(
         [tuple(parameters.get("chord_log_q_offset_bounds", (-2.0, 2.0)))] * 9
     )
-    bounds.append(tuple(parameters.get("chord_root_bounds", (0.01, 0.03))))
-    bounds.extend(
-        (
-            tuple(parameters.get("twist_tip_bounds", (0.0, 20.0))),
-            tuple(parameters.get("twist_root_tip_difference_bounds", (10.0, 50.0))),
-            tuple(parameters.get("twist_exponent_bounds", (0.05, 7.66838106))),
-            tuple(parameters.get("twist_offset_bounds", (0.13449954, 2.0))),
+    bounds.append(tuple(parameters.get("chord_root_bounds", (0.005, 0.03))))
+    if parameters.get("twist_parametrization", "inverse_power") == "peak_tail":
+        bounds.extend(
+            (
+                tuple(parameters.get("twist_peak_bounds", (10.0, 60.0))),
+                tuple(parameters.get("twist_tip_bounds", (0.0, 20.0))),
+                tuple(parameters.get("twist_peak_span_bounds", (0.05, 0.20))),
+                tuple(parameters.get("twist_exponent_bounds", (0.5, 4.0))),
+            )
         )
-    )
+    else:
+        bounds.extend(
+            (
+                tuple(parameters.get("twist_tip_bounds", (0.0, 20.0))),
+                tuple(parameters.get("twist_root_tip_difference_bounds", (10.0, 50.0))),
+                tuple(parameters.get("twist_exponent_bounds", (0.05, 7.66838106))),
+                tuple(parameters.get("twist_offset_bounds", (0.13449954, 2.0))),
+            )
+        )
     bounds.append(tuple(geometry.get("r_tip_bounds", (0.075, 0.127))))
     return np.asarray(bounds, dtype=float)
 
@@ -87,8 +97,26 @@ def _chord_distribution(
 
 
 def _twist_distribution(
-    radii: np.ndarray, values: np.ndarray, tip_radius: float
+    radii: np.ndarray,
+    values: np.ndarray,
+    tip_radius: float,
+    parametrization: str = "inverse_power",
 ) -> np.ndarray:
+    if parametrization == "peak_tail":
+        peak, tip, peak_span, exponent = values
+        tip = min(tip, peak)
+        span = radii / tip_radius
+        u = np.clip(span / peak_span, 0.0, 1.0)
+        peak_slope = -exponent * (peak - tip) / (1.0 - peak_span)
+        inner = (
+            (2.0 * u**3 - 3.0 * u**2 + 1.0) * 0.0
+            + (-2.0 * u**3 + 3.0 * u**2) * peak
+            + (u**3 - u**2) * peak_span * peak_slope
+        )
+        v = np.clip((span - peak_span) / (1.0 - peak_span), 0.0, 1.0)
+        outer = tip + (peak - tip) * (1.0 - v) ** exponent
+        return np.where(span <= peak_span, inner, outer)
+
     tip, difference, exponent, offset = values
     x = radii / tip_radius
     x0 = HUB_RADIUS / tip_radius
@@ -137,7 +165,12 @@ def _blade(
     airfoils = anchors[lower] * (1.0 - fraction) + anchors[upper] * fraction
 
     chord = _chord_distribution(span, coefficients, root_chord)
-    twist = _twist_distribution(radii, twist_values, tip_radius)
+    twist = _twist_distribution(
+        radii,
+        twist_values,
+        tip_radius,
+        parameters.get("twist_parametrization", "inverse_power"),
+    )
     theta = np.radians(twist)
     return {
         "r": radii,

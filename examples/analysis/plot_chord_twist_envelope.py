@@ -16,7 +16,6 @@ from LFProp.Optimize.problem import (
     APC_CONTINUOUS_LOG_Q_BASELINE,
     _apc_bezier_chord_controls,
     _apc_continuous_chord_distribution,
-    _apc_inverse_twist_distribution,
 )
 
 plt.style.use(["science", "no-latex"])
@@ -30,9 +29,33 @@ mpl.rcParams.update(
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG_PATH = ROOT / "optimization_config.toml"
+if not CONFIG_PATH.exists():
+    CONFIG_PATH = ROOT / "Datasets" / "SDSC" / "optimization_config.toml"
 OUTPUT_PATH = ROOT / "Figures" / "chord_twist_envelope.pdf"
 SAMPLE_COUNT = 1_000
 RANDOM_SEED = 42
+
+
+def _peak_tail_twist_distribution(
+    span: np.ndarray, parameters: np.ndarray
+) -> np.ndarray:
+    """Evaluate the smooth APC peak-and-tail twist parametrization.
+
+    Parameters are ``(root, peak, tip, peak_span, tail_exponent)``.  The
+    inboard segment is a cubic Hermite transition and the outboard segment is
+    a power-law tail whose slope is matched at the peak.
+    """
+    root, peak, tip, peak_span, exponent = np.asarray(parameters, dtype=float)
+    u = np.clip(span / peak_span, 0.0, 1.0)
+    peak_slope = -exponent * (peak - tip) / (1.0 - peak_span)
+    inner = (
+        (2.0 * u**3 - 3.0 * u**2 + 1.0) * root
+        + (-2.0 * u**3 + 3.0 * u**2) * peak
+        + (u**3 - u**2) * peak_span * peak_slope
+    )
+    v = np.clip((span - peak_span) / (1.0 - peak_span), 0.0, 1.0)
+    outer = tip + (peak - tip) * (1.0 - v) ** exponent
+    return np.where(span <= peak_span, inner, outer)
 
 
 def sample_distributions() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -48,7 +71,7 @@ def sample_distributions() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     if n_controls != 10:
         raise ValueError("The APC-Bezier parametrization requires 10 controls.")
 
-    continuous = problem_config["parametrization"] == "apc_continuous"
+    continuous = problem_config.get("parametrization", "apc_continuous") == "apc_continuous"
     if continuous:
         chord_bounds = np.asarray(bounds["chord_log_q_offset_bounds"], dtype=float)
         root_chord_bounds = np.asarray(bounds["chord_root_bounds"], dtype=float)
@@ -57,15 +80,6 @@ def sample_distributions() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
             [bounds["chord_peak_fraction_bounds"], bounds["chord_peak_bounds"]],
             dtype=float,
         )
-    twist_bounds = np.asarray(
-        [
-            bounds["twist_tip_bounds"],
-            bounds["twist_root_tip_difference_bounds"],
-            bounds["twist_exponent_bounds"],
-            bounds["twist_offset_bounds"],
-        ],
-        dtype=float,
-    )
     tip_radius_bounds = np.asarray(geometry_config["r_tip_bounds"], dtype=float)
 
     rng = np.random.default_rng(RANDOM_SEED)
@@ -79,8 +93,15 @@ def sample_distributions() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
                 rng.random((SAMPLE_COUNT, n_controls - 3)),
             )
         )
-    twist_parameters = rng.uniform(
-        twist_bounds[:, 0], twist_bounds[:, 1], (SAMPLE_COUNT, 4)
+    # Enforce the hub closure convention theta(0) = 0 deg.  The first
+    # aerodynamic stations can still rise smoothly toward the inboard peak.
+    peak_twist = rng.uniform(10.0, 60.0, SAMPLE_COUNT)
+    root_twist = np.zeros(SAMPLE_COUNT)
+    tip_twist = np.minimum(rng.uniform(0.0, 20.0, SAMPLE_COUNT), peak_twist)
+    peak_span = rng.uniform(0.05, 0.20, SAMPLE_COUNT)
+    tail_exponent = rng.uniform(0.5, 4.0, SAMPLE_COUNT)
+    twist_parameters = np.column_stack(
+        (root_twist, peak_twist, tip_twist, peak_span, tail_exponent)
     )
     tip_radii = rng.uniform(*tip_radius_bounds, size=SAMPLE_COUNT)
 
@@ -107,11 +128,8 @@ def sample_distributions() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
             chord_controls = _apc_bezier_chord_controls(chord_parameters[sample_index])
             chord = bernstein_basis @ chord_controls
         radii = hub_radius + radius_fraction * (tip_radius - hub_radius)
-        twist_deg[sample_index] = _apc_inverse_twist_distribution(
-            radii,
-            twist_parameters[sample_index],
-            r_hub=hub_radius,
-            r_tip=tip_radius,
+        twist_deg[sample_index] = _peak_tail_twist_distribution(
+            radius_fraction, twist_parameters[sample_index]
         )
         chord_mm[sample_index] = 1.0e3 * chord
 

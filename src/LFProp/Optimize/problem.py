@@ -28,7 +28,6 @@ from ..Analyze.simulation import Simulation
 from ..Analyze.stress import BladeStressCalculator
 from ..propeller import Propeller
 from .design_space import (
-    APC_10X7E_HUB_RADIUS,
     APC_10X7E_ROOT_CHORD,
     DEFAULT_NURBS_CONTROL_POINTS,
     generate_bounds,
@@ -158,8 +157,8 @@ class ProblemOutputs:
             downwards_surface_weight: Multiplier applied to the mirrored
                 downward half of the acoustic contour area.
             material_density: Propeller material density in kg/m^3.
-            r_hub: Fixed physical blade hub radius in metres. Ignored by
-                ``apc_bezier``, which uses the measured 10x7E hub radius.
+            r_hub: Fixed physical blade hub radius in metres. APC
+                parametrizations use a zero-radius mathematical closure.
             r_tip: Fixed blade tip radius in metres, or the nominal/fallback
                 value when ``r_tip_bounds`` is provided. Ignored by
                 ``apc_bezier``, which requires optimized radius bounds.
@@ -369,7 +368,7 @@ class ProblemOutputs:
             raise ValueError("acoustic_batch_size must be positive.")
         self.candidate_callback = candidate_callback
         self.r_hub = (
-            APC_10X7E_HUB_RADIUS
+            0.0
             if self.parametrization in {"apc_bezier", "apc_continuous"}
             else float(r_hub)
         )
@@ -378,8 +377,12 @@ class ProblemOutputs:
             if self.parametrization == "apc_bezier"
             else None
         )
-        if not np.isfinite(self.r_hub) or self.r_hub <= 0.0:
-            raise ValueError("r_hub must be finite and positive.")
+        if not np.isfinite(self.r_hub) or self.r_hub < 0.0:
+            raise ValueError("r_hub must be finite and nonnegative.")
+        if self.parametrization not in {"apc_bezier", "apc_continuous"} and (
+            self.r_hub == 0.0
+        ):
+            raise ValueError("Non-APC parametrizations require a positive r_hub.")
         self.r_tip_bounds = _validate_optional_bounds(
             r_tip_bounds,
             name="r_tip_bounds",
@@ -1514,12 +1517,25 @@ class ProblemOutputs:
                     + np.asarray(shape_parameters, dtype=float)[offset : offset + 9],
                     root_chord=float(np.asarray(shape_parameters)[offset + 9]),
                 )[0]
-            blade_dict["twist"] = _apc_inverse_twist_distribution(
-                np.asarray(blade_dict["r"], dtype=float),
-                np.asarray(shape_parameters, dtype=float)[-4:],
-                r_hub=hub_radius,
-                r_tip=tip_radius,
-            )
+            twist_parameters = np.asarray(shape_parameters, dtype=float)[-4:]
+            if self.parametrization_kwargs.get("twist_parametrization") == "peak_tail":
+                blade_dict["twist"] = _apc_peak_tail_twist_distribution(
+                    np.asarray(blade_dict["r"], dtype=float),
+                    twist_parameters,
+                    r_tip=tip_radius,
+                )
+            else:
+                blade_dict["twist"] = _apc_inverse_twist_distribution(
+                    np.asarray(blade_dict["r"], dtype=float),
+                    twist_parameters,
+                    r_hub=hub_radius,
+                    r_tip=tip_radius,
+                )
+            if hub_radius == 0.0 and np.asarray(blade_dict["r"])[0] == 0.0:
+                # The zero-radius station is a geometric hub closure, not an
+                # aerodynamic section. Keep its twist consistent with the
+                # APC reference convention.
+                blade_dict["twist"][0] = 0.0
         if self.parametrization == "area_spline":
             blade_dict = self._align_sections_midchord(blade_dict)
             blade_dict = self._normalize_planform_area(blade_dict)
@@ -1629,24 +1645,35 @@ class ProblemOutputs:
                         chord_values
                     ).tolist(),
                 }
-            metadata["twist"] = {
-                "family": "normalized_inverse_power",
-                "formula_latex": (
-                    r"\theta(x)=\theta_{\rm tip}"
-                    r"+\Delta\theta_{\rm root-tip}"
-                    r"\frac{(x+\delta)^{-p}-(1+\delta)^{-p}}"
-                    r"{(x_0+\delta)^{-p}-(1+\delta)^{-p}}"
-                ),
-                "radial_coordinate_latex": r"x=r/r_{\rm tip}",
-                "root_coordinate_latex": r"x_0=r_{\rm hub}/r_{\rm tip}",
-                "tip_deg": float(twist_values[0]),
-                "root_tip_difference_deg": float(twist_values[1]),
-                "root_deg": float(twist_values[0] + twist_values[1]),
-                "exponent": float(twist_values[2]),
-                "offset": float(twist_values[3]),
-                "x0": float(hub_radius / tip_radius),
-                "evaluation": "direct_at_radial_stations",
-            }
+            if self.parametrization_kwargs.get("twist_parametrization") == "peak_tail":
+                metadata["twist"] = {
+                    "family": "zero_hub_peak_tail",
+                    "peak_deg": float(twist_values[0]),
+                    "tip_deg": float(twist_values[1]),
+                    "peak_span_fraction": float(twist_values[2]),
+                    "exponent": float(twist_values[3]),
+                    "hub_deg": 0.0,
+                    "evaluation": "direct_at_radial_stations",
+                }
+            else:
+                metadata["twist"] = {
+                    "family": "normalized_inverse_power",
+                    "formula_latex": (
+                        r"\theta(x)=\theta_{\rm tip}"
+                        r"+\Delta\theta_{\rm root-tip}"
+                        r"\frac{(x+\delta)^{-p}-(1+\delta)^{-p}}"
+                        r"{(x_0+\delta)^{-p}-(1+\delta)^{-p}}"
+                    ),
+                    "radial_coordinate_latex": r"x=r/r_{\rm tip}",
+                    "root_coordinate_latex": r"x_0=r_{\rm hub}/r_{\rm tip}",
+                    "tip_deg": float(twist_values[0]),
+                    "root_tip_difference_deg": float(twist_values[1]),
+                    "root_deg": float(twist_values[0] + twist_values[1]),
+                    "exponent": float(twist_values[2]),
+                    "offset": float(twist_values[3]),
+                    "x0": float(hub_radius / tip_radius),
+                    "evaluation": "direct_at_radial_stations",
+                }
         else:
             metadata["geometry"]["parameters"] = geometry_values.tolist()
 
@@ -1771,12 +1798,19 @@ class ProblemOutputs:
             if self.parametrization == "apc_bezier"
             else np.linspace(float(chord_coordinates[9]), 0.0, n_control_points)
         )
-        twist_control_points = _apc_inverse_twist_controls(
-            twist_parameters,
-            r_hub=hub_radius,
-            r_tip=tip_radius,
-            n_control_points=n_control_points,
-        )
+        if self.parametrization_kwargs.get("twist_parametrization") == "peak_tail":
+            twist_control_points = _apc_peak_tail_twist_controls(
+                twist_parameters,
+                r_tip=tip_radius,
+                n_control_points=n_control_points,
+            )
+        else:
+            twist_control_points = _apc_inverse_twist_controls(
+                twist_parameters,
+                r_hub=hub_radius,
+                r_tip=tip_radius,
+                n_control_points=n_control_points,
+            )
 
         generator_parameters = np.concatenate(
             (
@@ -2116,6 +2150,44 @@ def _apc_bezier_chord_controls(coordinates: np.ndarray) -> np.ndarray:
     return peak_chord * controls
 
 
+def _apc_peak_tail_twist_distribution(
+    radii: np.ndarray,
+    parameters: np.ndarray,
+    *,
+    r_tip: float,
+) -> np.ndarray:
+    """Evaluate the zero-hub smooth peak-and-tail twist law."""
+    peak, tip, peak_span, exponent = np.asarray(parameters, dtype=float)
+    tip = min(tip, peak)
+    span = np.asarray(radii, dtype=float) / r_tip
+    u = np.clip(span / peak_span, 0.0, 1.0)
+    peak_slope = -exponent * (peak - tip) / (1.0 - peak_span)
+    inner = (
+        (-2.0 * u**3 + 3.0 * u**2) * peak
+        + (u**3 - u**2) * peak_span * peak_slope
+    )
+    v = np.clip((span - peak_span) / (1.0 - peak_span), 0.0, 1.0)
+    outer = tip + (peak - tip) * (1.0 - v) ** exponent
+    return np.where(span <= peak_span, inner, outer)
+
+
+def _apc_peak_tail_twist_controls(
+    parameters: np.ndarray,
+    *,
+    r_tip: float,
+    n_control_points: int = 10,
+) -> np.ndarray:
+    """Sample the zero-hub peak-and-tail law at global Bezier nodes."""
+    if n_control_points < 2:
+        raise ValueError("At least two twist control points are required.")
+    nodes = np.linspace(0.0, 1.0, n_control_points)
+    return _apc_peak_tail_twist_distribution(
+        nodes * r_tip,
+        parameters,
+        r_tip=r_tip,
+    )
+
+
 def _apc_inverse_twist_controls(
     parameters: np.ndarray,
     *,
@@ -2136,8 +2208,10 @@ def _apc_inverse_twist_controls(
         raise ValueError("Root-to-tip twist difference must be positive.")
     if exponent <= 0.0 or offset < 0.0:
         raise ValueError("Twist exponent must be positive and offset nonnegative.")
-    if not np.isfinite(r_hub) or not np.isfinite(r_tip) or not 0.0 < r_hub < r_tip:
-        raise ValueError("Twist radii must satisfy 0 < r_hub < r_tip.")
+    if not np.isfinite(r_hub) or not np.isfinite(r_tip) or not 0.0 <= r_hub < r_tip:
+        raise ValueError("Twist radii must satisfy 0 <= r_hub < r_tip.")
+    if r_hub == 0.0 and offset == 0.0:
+        raise ValueError("A zero hub radius requires a positive twist offset.")
     if n_control_points < 2:
         raise ValueError("At least two twist control points are required.")
 
@@ -2172,8 +2246,8 @@ def _apc_inverse_twist_distribution(
         raise ValueError("APC inverse-twist parameters must be four finite values.")
     if radial_positions.ndim != 1 or not np.all(np.isfinite(radial_positions)):
         raise ValueError("Twist radii must be a finite one-dimensional array.")
-    if not np.isfinite(r_hub) or not np.isfinite(r_tip) or not 0.0 < r_hub < r_tip:
-        raise ValueError("Twist radii must satisfy 0 < r_hub < r_tip.")
+    if not np.isfinite(r_hub) or not np.isfinite(r_tip) or not 0.0 <= r_hub < r_tip:
+        raise ValueError("Twist radii must satisfy 0 <= r_hub < r_tip.")
     if np.any(radial_positions < r_hub) or np.any(radial_positions > r_tip):
         raise ValueError("Twist evaluation radii must lie between hub and tip.")
 
@@ -2182,6 +2256,8 @@ def _apc_inverse_twist_distribution(
         raise ValueError("Root-to-tip twist difference must be positive.")
     if exponent <= 0.0 or offset < 0.0:
         raise ValueError("Twist exponent must be positive and offset nonnegative.")
+    if r_hub == 0.0 and offset == 0.0:
+        raise ValueError("A zero hub radius requires a positive twist offset.")
 
     x = radial_positions / r_tip
     x0 = r_hub / r_tip

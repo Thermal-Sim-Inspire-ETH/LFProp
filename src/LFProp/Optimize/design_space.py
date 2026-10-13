@@ -257,7 +257,7 @@ def generate_bounds(
                     "strictly increasing values."
                 )
             root_chord_bounds = np.asarray(
-                parametrization_kwargs.get("chord_root_bounds", (0.01, 0.03)),
+                parametrization_kwargs.get("chord_root_bounds", (0.005, 0.03)),
                 dtype=float,
             )
             if (
@@ -280,30 +280,37 @@ def generate_bounds(
                 (APC_10X7E_ROOT_CHORD, 0.12),
             ),
         )
-        twist_bounds = (
-            parametrization_kwargs.get(
-                "twist_tip_bounds",
-                (5.6191, 19.1600),
-            ),
-            parametrization_kwargs.get(
-                "twist_root_tip_difference_bounds",
-                (5.3165, 47.4815),
-            ),
-            parametrization_kwargs.get(
-                "twist_exponent_bounds",
-                (0.05, 7.66838106),
-            ),
-            parametrization_kwargs.get(
-                "twist_offset_bounds",
-                (0.13449954, 2.0),
-            ),
+        twist_parametrization = parametrization_kwargs.get(
+            "twist_parametrization", "inverse_power"
         )
-        named_bounds = (
-            ("twist_tip_bounds", twist_bounds[0]),
-            ("twist_root_tip_difference_bounds", twist_bounds[1]),
-            ("twist_exponent_bounds", twist_bounds[2]),
-            ("twist_offset_bounds", twist_bounds[3]),
-        )
+        if twist_parametrization == "peak_tail":
+            twist_bounds = (
+                parametrization_kwargs.get("twist_peak_bounds", (10.0, 60.0)),
+                parametrization_kwargs.get("twist_tip_bounds", (0.0, 20.0)),
+                parametrization_kwargs.get("twist_peak_span_bounds", (0.05, 0.20)),
+                parametrization_kwargs.get("twist_exponent_bounds", (0.5, 4.0)),
+            )
+            named_bounds = (
+                ("twist_peak_bounds", twist_bounds[0]),
+                ("twist_tip_bounds", twist_bounds[1]),
+                ("twist_peak_span_bounds", twist_bounds[2]),
+                ("twist_exponent_bounds", twist_bounds[3]),
+            )
+        else:
+            twist_bounds = (
+                parametrization_kwargs.get("twist_tip_bounds", (5.6191, 19.1600)),
+                parametrization_kwargs.get(
+                    "twist_root_tip_difference_bounds", (5.3165, 47.4815)
+                ),
+                parametrization_kwargs.get("twist_exponent_bounds", (0.05, 7.66838106)),
+                parametrization_kwargs.get("twist_offset_bounds", (0.13449954, 2.0)),
+            )
+            named_bounds = (
+                ("twist_tip_bounds", twist_bounds[0]),
+                ("twist_root_tip_difference_bounds", twist_bounds[1]),
+                ("twist_exponent_bounds", twist_bounds[2]),
+                ("twist_offset_bounds", twist_bounds[3]),
+            )
         if normalized_parametrization == "apc_bezier":
             named_bounds = (
                 ("chord_peak_fraction_bounds", inferred_bounds[0]),
@@ -331,14 +338,19 @@ def generate_bounds(
                     "chord_peak_bounds must not fall below the fixed 10x7E root "
                     f"chord ({APC_10X7E_ROOT_CHORD:.8f} m)."
                 )
-        if validated["twist_root_tip_difference_bounds"][0] <= 0.0:
+        if twist_parametrization == "peak_tail":
+            if validated["twist_peak_span_bounds"][0] <= 0.0 or validated[
+                "twist_peak_span_bounds"
+            ][1] >= 1.0:
+                raise ValueError("twist_peak_span_bounds must remain within (0, 1).")
+        elif validated["twist_root_tip_difference_bounds"][0] <= 0.0:
             raise ValueError(
                 "twist_root_tip_difference_bounds must be positive to retain "
                 "decreasing twist profiles."
             )
         if validated["twist_exponent_bounds"][0] <= 0.0:
             raise ValueError("twist_exponent_bounds must be positive.")
-        if validated["twist_offset_bounds"][0] < 0.0:
+        if twist_parametrization != "peak_tail" and validated["twist_offset_bounds"][0] < 0.0:
             raise ValueError("twist_offset_bounds must be nonnegative.")
 
         # The root and tip controls are fixed. The peak location and magnitude
@@ -361,10 +373,10 @@ def generate_bounds(
             bounds[offset : offset + 9] = chord_bounds
             bounds[offset + 9] = root_chord_bounds
         offset += n_chord_variables
-        bounds[offset] = validated["twist_tip_bounds"]
-        bounds[offset + 1] = validated["twist_root_tip_difference_bounds"]
-        bounds[offset + 2] = validated["twist_exponent_bounds"]
-        bounds[offset + 3] = validated["twist_offset_bounds"]
+        bounds[offset] = validated[named_bounds[0][0]]
+        bounds[offset + 1] = validated[named_bounds[1][0]]
+        bounds[offset + 2] = validated[named_bounds[2][0]]
+        bounds[offset + 3] = validated[named_bounds[3][0]]
         return bounds
 
     raise ValueError(

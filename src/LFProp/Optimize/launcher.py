@@ -15,6 +15,8 @@ from pymoo.constraints.eps import AdaptiveEpsilonConstraintHandling
 from pymoo.core.problem import Problem
 from pymoo.indicators.hv import HV
 from pymoo.optimize import minimize
+from pymoo.operators.sampling.lhs import LHS
+from pymoo.operators.sampling.rnd import FloatRandomSampling
 from pymoo.termination import get_termination
 
 from ..Analyze.environment import Environment
@@ -351,7 +353,7 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
             "Planform area: unconstrained; tip radius and dimensional chord "
             "shape are independent optimization variables"
         )
-        print(f"Fixed 10x7E hub radius: {problem.r_hub:.8f} m")
+        print("APC radial grid starts at r=0 (zero-radius hub closure)")
         if problem.fixed_root_chord is not None:
             print(f"Fixed root chord: {problem.fixed_root_chord:.8f} m")
 
@@ -432,7 +434,11 @@ def _design_space_metadata(problem: ProblemOutputs) -> dict[str, Any]:
         ),
         "reference_acoustic_intensity": problem.reference_acoustic_intensity,
         "r_tip_bounds": problem.r_tip_bounds,
-        "hub_radius_mode": "fixed",
+        "hub_radius_mode": (
+            "zero_closure"
+            if problem.parametrization in {"apc_bezier", "apc_continuous"}
+            else "fixed"
+        ),
         "hub_radius": problem.r_hub,
         "fixed_root_chord": problem.fixed_root_chord,
         "material_density": problem.material_density,
@@ -566,6 +572,7 @@ def _build_algorithm(config: Mapping[str, Any]) -> Any:
     name = str(algorithm_config.pop("name", "nsga2")).lower().replace("-", "_")
     adaptive_epsilon = bool(algorithm_config.pop("adaptive_epsilon", False))
     perc_eps_until = float(algorithm_config.pop("perc_eps_until", 0.5))
+    sampling_name = str(algorithm_config.pop("sampling", "random")).lower()
 
     options = dict(algorithm_config.pop("options", {}))
     if "pop_size" in algorithm_config:
@@ -573,6 +580,16 @@ def _build_algorithm(config: Mapping[str, Any]) -> Any:
     if algorithm_config:
         unknown = ", ".join(sorted(algorithm_config))
         raise ValueError(f"Unknown algorithm config option(s): {unknown}")
+
+    if sampling_name in {"random", "uniform"}:
+        options["sampling"] = FloatRandomSampling()
+    elif sampling_name in {"lhs", "latin_hypercube", "latin-hypercube"}:
+        options["sampling"] = LHS()
+    else:
+        raise ValueError(
+            "Unknown algorithm sampling: "
+            f"{sampling_name!r}. Use 'random' or 'lhs'."
+        )
 
     if name == "nsga2":
         algorithm = NSGA2(**options)

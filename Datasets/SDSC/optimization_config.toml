@@ -1,0 +1,33 @@
+[gan]
+checkpoint = "CST-GAN_50000.pth"
+
+[airfoils]
+n_airfoils = 2
+interpolation = "coordinates"
+
+
+[geometry]
+r_tip_bounds = [0.075, 0.127]
+
+[problem]
+rpm = 7000.0
+n_sections = 30
+n_blades = 2
+
+[problem.parametrization_kwargs]
+# APC-inspired continuous chord law and zero-hub peak-and-tail twist law.
+n_bezier_control_points = 10
+# All nine log-Q Bernstein offsets have identical optimization bounds.
+# The range contains least-squares mappings of every Pareto chord in
+# APCBezier/multiJrelativestress/run_001 (observed extrema -7.79 and 9.77),
+# so the continuous law can reproduce that front without clipping its chord
+# shapes. Zero remains the APC-derived baseline.
+# Root chord is optimized; the physical tip chord remains zero.
+chord_log_q_offset_bounds = [-2, 3]
+# Permit slimmer APC-like roots and consequently lower peak chords.
+chord_root_bounds = [0.005, 0.03]
+twist_parametrization = "peak_tail"
+twist_peak_bounds = [10.0, 60.0]
+twist_tip_bounds = [0.0, 20.0]
+twist_peak_span_bounds = [0.05, 0.20]
+twist_exponent_bounds = [0.5, 4.0]

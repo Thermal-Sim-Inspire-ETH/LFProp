@@ -1,15 +1,8 @@
-# Default optimization launch settings extracted from GA/SMS-EMOA.ipynb.
-# Relative paths are resolved from this file's directory.
-
 [gan]
-# checkpoint = "/media/inspire-data/Teams/Groups/ThermalSim/Projects/Public/BAZL Propeller/AirfoilGAN Models/Large dataset/large500_latentdim4_noisedim0/checkpoint_50000.pth"
-# checkpoint = 'Y:\PropGen\Training Runs\large_camber_thickness\latent4\checkpoint_50000.pth'
-# checkpoint = "checkpoint_50000.pth"
 checkpoint = "../PropGen/Models/large_camber_thickness_cst_v3/latent4/checkpoint_50000.pth"
 
 [airfoils]
 n_airfoils = 2
-# "coordinates" decodes the anchors; "latent" decodes section-wise SLERP codes.
 interpolation = "coordinates"
 
 [environment]
@@ -22,83 +15,53 @@ p_ref = 2e-5
 revolutions = 1
 timesteps_per_revolution = 72
 observer_batch_size = 1000
-# CPU workers for independent BEMT population members. Keep this modest because
-# NumPy/NeuralFoil may also use native threads internally.
 bemt_workers = 1
-# Candidate dimension used by the tensorized F1A and BPM kernels. Memory usage
-# scales approximately linearly with this value and observer_batch_size.
 acoustic_batch_size = 1
 device = "auto"
 
 [geometry]
-# APC-Bezier uses the measured 10x7E hub radius (0.01016 m) internally;
-# tip radius is always optimized.
+# APC optimization uses a zero-radius mathematical closure and optimizes the
+# physical tip radius.
 r_tip_bounds = [0.075, 0.127]
 
 [problem]
-# Used when rpm_bounds is omitted. Otherwise, each candidate binary-searches
-# this interval for the lowest RPM that satisfies every thrust baseline below.
 rpm = 7000.0
 rpm_bounds = [5000.0, 15000.0]
 rpm_search_tolerance = 10
 rpm_search_max_iterations = 50
-# Evaluate the APC 10x7E with the active aerodynamic, acoustic, stress, and
-# observer settings before optimization. Its results define both objectives,
-# the minimum-thrust constraints, and the relative-stress constraints.
 reference_blade_path = "Data/10x7E.pkl"
 reference_rpm = 7000.0
-# Objectives are averaged equally; thrust and stress constraints use the worst
-# normalized margin across the operating points.
 advance_ratios = [0.0, 0.3, 0.6]
 advance_ratio_weights = [1.0, 1.0, 1.0]
-# Equal-area Fibonacci samples on the downward (y < 0) hemisphere.
 n_downward_hemisphere_observers = 200
 sphere_radius = 5.0
-# Additional planar grid used only to report the legacy weighted acoustic area.
 n_observers_per_side = 20
 size = 5.0
 contour_level = 60.0
 downwards_surface_weight = 10.0
-# A density of 1700 kg/m^3 is representative for PA6-GF60 and is applied to
-# both the APC references and candidate blades.
 material_density = 1700.0
-parametrization = "apc_bezier"
+parametrization = "apc_continuous"
 n_sections = 30
 n_blades = 2
 v_inf = 0.0
 
 [turbulence]
-# Turbulent-boundary-layer model: "bpm" or "amiet".
 tbl_noise_model = "bpm"
-# These inflow-turbulence settings are used only by BPM.
 bpm_turbulence_length_scale = 1.0
 bpm_turbulence_intensity = 1e-4
 
 [problem.parametrization_kwargs]
-# APC-inspired continuous chord law and decreasing inverse-power twist law.
 n_bezier_control_points = 10
-# All nine log-Q Bernstein offsets have identical optimization bounds.
-# Zero is an APC-like shape shifted toward smaller chords; +1 on every
-# coordinate recovers the APC fit. A common negative shift admits decline.
-# Root chord is optimized; the physical tip chord remains zero.
-chord_log_q_offset_bounds = [-2.0, 2.0]
-chord_root_bounds = [0.01, 0.03]
-# Tip twist and a strictly positive root-to-tip difference make the feasible
-# ranges independent while retaining decreasing profiles. Root = tip + difference.
-twist_tip_bounds = [0.0, 20.0]
-twist_root_tip_difference_bounds = [10.0, 50.0]
-twist_exponent_bounds = [0.05, 7.66838106]
-twist_offset_bounds = [0.13449954, 2.0]
-# Sections are stacked on their geometric midchord by LFProp.
+chord_log_q_offset_bounds = [-2.0, 3.0]
+chord_root_bounds = [0.005, 0.03]
 
-# Alternative unconstrained-area NURBS parametrization:
-# n_nurbs_control_points = 5
-# chord_nurbs_bounds = [0.005, 0.03]
-# twist_nurbs_bounds = [10.0, 60.0]
-# nurbs_degree = 3
-# nurbs_tip_closure_start_fraction = 0.8
-# nurbs_tip_closure_p = 1.0
-# nurbs_tip_closure_q = 2.0
+# Zero-hub smooth peak-and-tail twist:
+# (peak twist, tip twist, peak span fraction, tail exponent).
+twist_parametrization = "peak_tail"
+twist_peak_bounds = [10.0, 60.0]
+twist_tip_bounds = [0.0, 20.0]
+twist_peak_span_bounds = [0.05, 0.20]
+twist_exponent_bounds = [0.5, 4.0]
 
 [algorithm]
 name = "nsga2"
@@ -112,16 +75,12 @@ perc_eps_until = 0.5
 n_gen = 100
 n_runs = 5
 verbose = true
-# Hypervolume reference: FoM = 0, -I_a,down = -1 W/m^2.
 ref_point = [0.0, -1.0]
-output_dir = "Datasets/Optimization Results/NSGAII/APCBezier/multiJrelativestress"
+output_dir = "Datasets/Optimization Results/NSGAII/PeakTwist/multiJrelativestress"
 filename_prefix = "run"
 seeds = []
-# eta_schedule = [20.0, 3.0, 50.0]
 
 [plotting]
-# Overwrite this headless progress image after every processed candidate.
 enabled = true
 filename = "optimization_progress.png"
-# Preview resolution only; this does not resample the solver geometry.
 airfoil_points = 50
