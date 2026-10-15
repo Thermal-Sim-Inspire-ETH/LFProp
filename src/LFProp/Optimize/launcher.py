@@ -120,6 +120,11 @@ class RuntimeCallback:
         design_space: Mapping[str, Any] | None = None,
     ) -> None:
         self.ref_point = np.asarray(ref_point, dtype=float)
+        if self.ref_point.shape != (2,) or not np.all(np.isfinite(self.ref_point)):
+            raise ValueError(
+                "ref_point must contain two finite values in Pymoo's "
+                "minimization objective space."
+            )
         self.hv_history: list[float] = []
         self.points_history: list[dict[str, Any]] = []
         self.eta_schedule = None if eta_schedule is None else tuple(eta_schedule)
@@ -150,7 +155,11 @@ class RuntimeCallback:
         if F_feasible.size == 0:
             hv_value = 0.0
         else:
-            hv = HV(ref_point=-self.ref_point)
+            # ``F`` is already in Pymoo's minimization convention:
+            # [-aerodynamic efficiency, +acoustic intensity].  The reference
+            # point is configured in that same space, so it must not be
+            # negated a second time here.
+            hv = HV(ref_point=self.ref_point)
             hv_value = float(hv(F_feasible))
         self.hv_history.append(hv_value)
         self.points_history.append({"F": F, "G": G})

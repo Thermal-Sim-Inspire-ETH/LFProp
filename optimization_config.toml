@@ -75,7 +75,9 @@ perc_eps_until = 0.5
 n_gen = 100
 n_runs = 5
 verbose = true
-ref_point = [0.0, -1.0]
+# Pymoo minimization coordinates: [-eta/eta_APC, I_A,down/I_A,down,APC].
+# This reference measures gains over zero efficiency and the APC noise level.
+ref_point = [0.0, 1.0]
 output_dir = "Datasets/Optimization Results/NSGAII/PeakTwist/multiJrelativestress"
 filename_prefix = "run"
 seeds = []

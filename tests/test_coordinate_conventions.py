@@ -96,7 +96,7 @@ class OptimizationCallbackTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "run_001.pkl"
             callback = RuntimeCallback(
-                [0.0, -1.0],
+                [0.0, 1.0],
                 checkpoint_path=path,
                 design_space={"dim": 2},
             )
@@ -114,6 +114,30 @@ class OptimizationCallbackTests(unittest.TestCase):
         np.testing.assert_allclose(result["G"], [[1.0, 1.0]])
         self.assertEqual(len(result["hv_history"]), 1)
         self.assertEqual(len(result["points_history"]), 1)
+
+    def test_runtime_callback_uses_minimization_objective_reference(self) -> None:
+        class FakePopulation:
+            def get(self, name: str) -> np.ndarray:
+                values = {
+                    # Reported objectives are (efficiency, -intensity), while
+                    # the adapter stores (-efficiency, +intensity) in F.
+                    "F": np.asarray([[-0.8, 0.5], [-1.0, 0.75]]),
+                    "G": np.asarray([[-0.1, 0.0], [-0.2, -0.3]]),
+                }
+                return values[name]
+
+        algorithm = SimpleNamespace(
+            n_gen=1,
+            pop=FakePopulation(),
+            mating=None,
+        )
+        callback = RuntimeCallback([0.0, 1.0])
+
+        callback(algorithm)
+
+        # Union of rectangles to [0, 1]: 0.8 * 0.5 plus the extra
+        # efficiency strip (1.0 - 0.8) * 0.25.
+        self.assertAlmostEqual(callback.hv_history[0], 0.45)
 
     def test_candidate_callback_retries_after_failure(self) -> None:
         problem = object.__new__(ProblemOutputs)
