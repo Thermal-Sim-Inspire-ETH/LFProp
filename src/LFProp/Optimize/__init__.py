@@ -16,6 +16,10 @@ _EXPORTS = {
         ".plotting",
         "build_optimized_blade_section_mesh_numpy",
     ),
+    "sample_parametrized_chord_twist": (
+        ".plotting",
+        "sample_parametrized_chord_twist",
+    ),
     "export_blades_after_run": (".export", "export_blades_after_run"),
     "generate_blade_dataset": (".dataset", "generate_blade_dataset"),
     "generate_blade_dict": (".geometry_generation", "generate_blade_dict"),

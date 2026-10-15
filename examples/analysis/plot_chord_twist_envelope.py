@@ -12,10 +12,11 @@ from matplotlib import pyplot as plt
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
+from LFProp.Optimize.design_space import APC_CONTINUOUS_SHAPE_PARAMETER_COUNT
 from LFProp.Optimize.problem import (
-    APC_CONTINUOUS_LOG_Q_BASELINE,
+    APC_CONTINUOUS_LOG_Q_SHAPE_BASELINE,
     _apc_bezier_chord_controls,
-    _apc_continuous_chord_distribution,
+    _apc_turning_chord_distribution,
 )
 
 plt.style.use(["science", "no-latex"])
@@ -31,7 +32,8 @@ ROOT = Path(__file__).resolve().parents[2]
 CONFIG_PATH = ROOT / "optimization_config.toml"
 if not CONFIG_PATH.exists():
     CONFIG_PATH = ROOT / "Datasets" / "SDSC" / "optimization_config.toml"
-OUTPUT_PATH = ROOT / "Figures" / "chord_twist_envelope.pdf"
+OUTPUT_BASE_PATH = ROOT / "Figures" / "chord_twist_envelope"
+OUTPUT_SUFFIXES = (".pdf", ".png")
 SAMPLE_COUNT = 1_000
 RANDOM_SEED = 42
 
@@ -67,15 +69,31 @@ def sample_distributions() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     problem_config = config["problem"]
     bounds = problem_config["parametrization_kwargs"]
     n_sections = int(problem_config["n_sections"])
-    n_controls = int(bounds.get("n_bezier_control_points", 10))
-    if n_controls != 10:
-        raise ValueError("The APC-Bezier parametrization requires 10 controls.")
 
     continuous = problem_config.get("parametrization", "apc_continuous") == "apc_continuous"
     if continuous:
-        chord_bounds = np.asarray(bounds["chord_log_q_offset_bounds"], dtype=float)
-        root_chord_bounds = np.asarray(bounds["chord_root_bounds"], dtype=float)
+        chord_shape_bounds = np.asarray(
+            bounds["chord_log_q_shape_offset_bounds"], dtype=float
+        )
+        chord_shape_bias = np.asarray(
+            bounds["chord_log_q_shape_bias"], dtype=float
+        )
+        chord_turning_bounds = np.asarray(
+            bounds["chord_turning_coordinate_bounds"], dtype=float
+        )
+        chord_progression_bounds = np.asarray(
+            bounds["chord_progression_root_ratio_bounds"], dtype=float
+        )
+        fixed_root_chord = bounds.get("chord_root")
+        root_chord_bounds = (
+            None
+            if fixed_root_chord is not None
+            else np.asarray(bounds["chord_root_bounds"], dtype=float)
+        )
     else:
+        n_controls = int(bounds.get("n_bezier_control_points", 10))
+        if n_controls != 10:
+            raise ValueError("The APC-Bezier parametrization requires 10 controls.")
         chord_bounds = np.asarray(
             [bounds["chord_peak_fraction_bounds"], bounds["chord_peak_bounds"]],
             dtype=float,
@@ -84,8 +102,21 @@ def sample_distributions() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
     rng = np.random.default_rng(RANDOM_SEED)
     if continuous:
-        chord_parameters = rng.uniform(*chord_bounds, size=(SAMPLE_COUNT, 9))
-        root_chords = rng.uniform(*root_chord_bounds, size=SAMPLE_COUNT)
+        chord_shape_parameters = rng.uniform(
+            *chord_shape_bounds,
+            size=(SAMPLE_COUNT, APC_CONTINUOUS_SHAPE_PARAMETER_COUNT),
+        )
+        chord_turning_parameters = rng.uniform(
+            *chord_turning_bounds, size=SAMPLE_COUNT
+        )
+        chord_progression_parameters = rng.uniform(
+            *chord_progression_bounds, size=SAMPLE_COUNT
+        )
+        root_chords = (
+            np.full(SAMPLE_COUNT, float(fixed_root_chord))
+            if fixed_root_chord is not None
+            else rng.uniform(*root_chord_bounds, size=SAMPLE_COUNT)
+        )
     else:
         chord_parameters = np.column_stack(
             (
@@ -106,23 +137,40 @@ def sample_distributions() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     tip_radii = rng.uniform(*tip_radius_bounds, size=SAMPLE_COUNT)
 
     radius_fraction = np.linspace(0.0, 1.0, n_sections)
-    degree = n_controls - 1
-    indices = np.arange(n_controls)
-    bernstein_basis = (
-        np.asarray([comb(degree, index) for index in indices])
-        * radius_fraction[:, None] ** indices
-        * (1.0 - radius_fraction[:, None]) ** (degree - indices)
-    )
+    if not continuous:
+        degree = n_controls - 1
+        indices = np.arange(n_controls)
+        bernstein_basis = (
+            np.asarray([comb(degree, index) for index in indices])
+            * radius_fraction[:, None] ** indices
+            * (1.0 - radius_fraction[:, None]) ** (degree - indices)
+        )
 
     chord_mm = np.empty((SAMPLE_COUNT, n_sections))
     twist_deg = np.empty_like(chord_mm)
     hub_radius = 0.01016
     for sample_index, tip_radius in enumerate(tip_radii):
         if continuous:
-            chord = _apc_continuous_chord_distribution(
-                radius_fraction, chord_parameters[sample_index]
-                + APC_CONTINUOUS_LOG_Q_BASELINE,
+            chord = _apc_turning_chord_distribution(
+                radius_fraction,
+                chord_shape_parameters[sample_index]
+                + APC_CONTINUOUS_LOG_Q_SHAPE_BASELINE
+                + chord_shape_bias,
+                chord_turning_parameters[sample_index],
                 root_chord=root_chords[sample_index],
+                minimum_turning_point=float(
+                    bounds["chord_minimum_turning_point"]
+                ),
+                turning_fraction_floor=float(
+                    bounds["chord_turning_fraction_floor"]
+                ),
+                turning_coordinate_exponent=float(
+                    bounds["chord_turning_coordinate_exponent"]
+                ),
+                progression_root_ratio=chord_progression_parameters[sample_index],
+                root_blend_end_fraction=float(
+                    bounds["chord_root_blend_end_fraction"]
+                ),
             )[0]
         else:
             chord_controls = _apc_bezier_chord_controls(chord_parameters[sample_index])
@@ -178,11 +226,13 @@ def main() -> None:
     for axis in (chord_axis, twist_axis):
         axis.set_xlabel(r"Dimensionslose Radialkoordinate $x$ [-]")
         axis.set_xlim(0.0, 1.0)
+        axis.set_ylim(bottom=0.0)
         axis.grid(True, linestyle=":", linewidth=0.7, alpha=0.8)
 
-    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    OUTPUT_BASE_PATH.parent.mkdir(parents=True, exist_ok=True)
     figure.tight_layout()
-    figure.savefig(OUTPUT_PATH, bbox_inches="tight")
+    for suffix in OUTPUT_SUFFIXES:
+        figure.savefig(OUTPUT_BASE_PATH.with_suffix(suffix), bbox_inches="tight")
 
 
 if __name__ == "__main__":

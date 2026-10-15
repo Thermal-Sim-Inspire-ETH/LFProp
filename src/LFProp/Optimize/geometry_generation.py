@@ -28,6 +28,33 @@ HUB_GEOMETRY_TYPES = {
 DEFAULT_HUB_GEOMETRY_KEY = "E-PERF"
 
 
+def radial_stations(
+    r_hub: float,
+    r_tip: float,
+    n_sections: int,
+    *,
+    root_section_margin: float = 0.001,
+    tip_section_margin: float = 0.001,
+) -> NDArray[np.floating]:
+    """Return the common radial grid used by all geometry parametrizations."""
+    if (
+        not np.isfinite(root_section_margin)
+        or not np.isfinite(tip_section_margin)
+        or root_section_margin < 0.0
+        or tip_section_margin < 0.0
+        or root_section_margin + tip_section_margin >= r_tip - r_hub
+    ):
+        raise ValueError(
+            "Section margins must be finite, nonnegative, and leave a positive "
+            "aerodynamic span."
+        )
+    return np.linspace(
+        r_hub + root_section_margin,
+        r_tip - tip_section_margin,
+        n_sections,
+    )
+
+
 def _compute_centroid(x_coords: np.ndarray, y_coords: np.ndarray) -> np.ndarray:
     """Return the area centroid of a closed or open polygon."""
     x = np.asarray(x_coords, dtype=float)
@@ -117,14 +144,14 @@ def chord_function(
     return a * (1 - x_ratio**b) + c * x_ratio**b - d * x_ratio * np.log(x_ratio)
 
 
-def nurbs_function(
+def bspline_function(
     r: NDArray[np.floating],
     r_hub: float,
     r_tip: float,
     control_points: ArrayLike,
     degree: int = 3,
 ) -> NDArray[np.floating]:
-    """Compute distribution using NURBS (B-spline) with uniformly distributed control points.
+    """Evaluate a clamped B-spline with uniformly distributed control points.
 
     Args:
         r: Radial stations along the blade span.
@@ -166,6 +193,11 @@ def nurbs_function(
         result[i] = bspline(x_ratio)
 
     return result
+
+
+# Backward-compatible name for the existing ``nurbs`` parametrization. The
+# implementation has always been a non-rational B-spline (there are no weights).
+nurbs_function = bspline_function
 
 
 def _centroid_aligned_sweep_and_rake(
@@ -288,7 +320,7 @@ def _slerp(
     )
 
 
-def _apply_nurbs_chord_tip_closure(
+def apply_chord_tip_closure(
     chord: NDArray[np.floating],
     radii: NDArray[np.floating],
     tip_radius: float,
@@ -302,11 +334,9 @@ def _apply_nurbs_chord_tip_closure(
     p = float(p)
     q = float(q)
     if not 0.0 <= start_radius_fraction < 1.0:
-        raise ValueError("nurbs_tip_closure_start_fraction must be in [0, 1).")
+        raise ValueError("Tip-closure start fraction must be in [0, 1).")
     if not np.isfinite(p) or p <= 0.0 or not np.isfinite(q) or q <= 0.0:
-        raise ValueError(
-            "nurbs_tip_closure_p and nurbs_tip_closure_q must be positive."
-        )
+        raise ValueError("Tip-closure exponents must be positive.")
 
     start_radius = start_radius_fraction * float(tip_radius)
     normalized_radius = np.clip(
@@ -412,32 +442,14 @@ def generate_blade_dict(
         raise ValueError(
             f"Expected at least {airfoil_param_dim} GAN parameters per sample."
         )
-    airfoil_codes = x[:, :airfoil_param_dim].reshape(
-        x.shape[0],
-        n_airfoils,
-        code_dim,
-    )
-
-    root_section_margin = float(
-        parametrization_kwargs.get("root_section_margin", 0.001)
-    )
-    tip_section_margin = 0.001
-    if (
-        not np.isfinite(root_section_margin)
-        or root_section_margin < 0.0
-        or root_section_margin + tip_section_margin >= r_tip - r_hub
-    ):
-        raise ValueError(
-            "root_section_margin must be finite, nonnegative, and leave a "
-            "positive aerodynamic span."
-        )
-    r_list = np.linspace(
-        r_hub + root_section_margin,
-        r_tip - tip_section_margin,
+    r_list = radial_stations(
+        r_hub,
+        r_tip,
         n_sections,
+        root_section_margin=float(
+            parametrization_kwargs.get("root_section_margin", 0.001)
+        ),
     )
-    percent_span = (r_list - r_hub) / (r_tip - r_hub)
-
     if normalized_mode == "parametric":
         expected_dim = airfoil_param_dim + 7
         if x.shape[1] < expected_dim:
@@ -520,7 +532,7 @@ def generate_blade_dict(
             "nurbs_tip_closure_q",
         }
         if closure_keys.intersection(parametrization_kwargs):
-            chord_list = _apply_nurbs_chord_tip_closure(
+            chord_list = apply_chord_tip_closure(
                 chord_list,
                 r_list,
                 r_tip,
@@ -536,6 +548,93 @@ def generate_blade_dict(
             "parametrization must be either 'parametric', 'pca', or 'nurbs'."
         )
 
+    return assemble_blade_dict(
+        x,
+        radii=r_list,
+        chord=chord_list,
+        twist=twist_list,
+        gan=gan,
+        r_hub=r_hub,
+        r_tip=r_tip,
+        n_blades=n_blades,
+        hub_geometry_key=hub_geometry_key,
+        n_airfoils=n_airfoils,
+        airfoil_interpolation=interpolation,
+    )
+
+
+def assemble_blade_dict(
+    x: NDArray[np.floating],
+    *,
+    radii: NDArray[np.floating],
+    chord: NDArray[np.floating],
+    twist: NDArray[np.floating],
+    gan: AirfoilGenerator,
+    r_hub: float,
+    r_tip: float,
+    n_blades: int = 2,
+    hub_geometry_key: str = DEFAULT_HUB_GEOMETRY_KEY,
+    n_airfoils: int = 2,
+    airfoil_interpolation: str = "coordinates",
+) -> BladeDictOrList:
+    """Assemble blades from already evaluated, parametrization-owned curves.
+
+    This function deliberately has no parametrization argument. Callers evaluate
+    their chord and twist laws on ``radii`` and use this shared layer only for
+    airfoil decoding, interpolation, alignment, and dictionary construction.
+    """
+    if hub_geometry_key not in HUB_GEOMETRY_TYPES:
+        valid_keys = ", ".join(sorted(HUB_GEOMETRY_TYPES))
+        raise ValueError(
+            f"Unknown hub_geometry_key {hub_geometry_key!r}. "
+            f"Expected one of: {valid_keys}."
+        )
+    interpolation = str(airfoil_interpolation).strip().lower()
+    if interpolation not in {"coordinates", "latent"}:
+        raise ValueError('airfoil_interpolation must be "coordinates" or "latent".')
+
+    values = np.asarray(x, dtype=float)
+    if values.ndim == 1:
+        values = values[np.newaxis, :]
+    if values.ndim != 2:
+        raise ValueError("x must be a one- or two-dimensional array.")
+    radii = np.asarray(radii, dtype=float)
+    if radii.ndim != 1 or radii.size == 0 or not np.all(np.isfinite(radii)):
+        raise ValueError("radii must be a nonempty vector of finite values.")
+
+    latent_dim = int(gan.latent_dim)
+    noise_dim = int(getattr(gan, "noise_dim", 0))
+    code_dim = latent_dim + noise_dim
+    if (
+        isinstance(n_airfoils, (bool, np.bool_))
+        or not isinstance(n_airfoils, (int, np.integer))
+        or n_airfoils < 1
+        or n_airfoils > radii.size
+    ):
+        raise ValueError("n_airfoils must be between 1 and the number of sections.")
+    airfoil_param_dim = n_airfoils * code_dim
+    if values.shape[1] < airfoil_param_dim:
+        raise ValueError(
+            f"Expected at least {airfoil_param_dim} GAN parameters per sample."
+        )
+
+    def _curve_batch(curve: NDArray[np.floating], name: str) -> np.ndarray:
+        result = np.asarray(curve, dtype=float)
+        if result.ndim == 1:
+            result = result[np.newaxis, :]
+        expected = (values.shape[0], radii.size)
+        if result.shape != expected or not np.all(np.isfinite(result)):
+            raise ValueError(
+                f"{name} must contain finite values with shape {expected}."
+            )
+        return result
+
+    chord_batch = _curve_batch(chord, "chord")
+    twist_batch = _curve_batch(twist, "twist")
+    airfoil_codes = values[:, :airfoil_param_dim].reshape(
+        values.shape[0], n_airfoils, code_dim
+    )
+    percent_span = (radii - r_hub) / (r_tip - r_hub)
     spanwise_airfoils = _sample_spanwise_airfoils(
         gan,
         airfoil_codes,
@@ -544,30 +643,29 @@ def generate_blade_dict(
         interpolation,
     )
 
-    samples_list: list[BladeDict] = []
-    for idx in range(x.shape[0]):
-        airfoils = np.asarray(spanwise_airfoils[idx], dtype=float)
-        chords = np.asarray(chord_list[idx], dtype=float)
-        twists = np.asarray(twist_list[idx], dtype=float)
+    samples: list[BladeDict] = []
+    for index in range(values.shape[0]):
+        airfoils = np.asarray(spanwise_airfoils[index], dtype=float)
+        chords = chord_batch[index]
+        twists = twist_batch[index]
         sweep, rake = _centroid_aligned_sweep_and_rake(
             airfoils=airfoils,
             chords=chords,
             twists=twists,
         )
-        sample_dict = {
-            "r": r_list.copy(),
-            "chord": chords.copy(),
-            "twist": twists.copy(),
-            "sweep": sweep,
-            "rake": rake,
-            "n_blades": int(n_blades),
-            "airfoils": airfoils,
-            "hub_radius": float(r_hub),
-            "tip_radius": float(r_tip),
-            "hub_geometry_key": hub_geometry_key,
-        }
-        samples_list.append(sample_dict)
+        samples.append(
+            {
+                "r": radii.copy(),
+                "chord": chords.copy(),
+                "twist": twists.copy(),
+                "sweep": sweep,
+                "rake": rake,
+                "n_blades": int(n_blades),
+                "airfoils": airfoils,
+                "hub_radius": float(r_hub),
+                "tip_radius": float(r_tip),
+                "hub_geometry_key": hub_geometry_key,
+            }
+        )
 
-    if len(samples_list) == 1:
-        return samples_list[0]
-    return samples_list
+    return samples[0] if len(samples) == 1 else samples

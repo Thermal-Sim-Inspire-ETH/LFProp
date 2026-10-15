@@ -34,11 +34,7 @@ reference_rpm = 7000.0
 advance_ratios = [0.0, 0.3, 0.6]
 advance_ratio_weights = [1.0, 1.0, 1.0]
 n_downward_hemisphere_observers = 200
-sphere_radius = 5.0
-n_observers_per_side = 20
-size = 5.0
-contour_level = 60.0
-downwards_surface_weight = 10.0
+sphere_radius = 1.88
 material_density = 1700.0
 parametrization = "apc_continuous"
 n_sections = 30
@@ -51,9 +47,20 @@ bpm_turbulence_length_scale = 1.0
 bpm_turbulence_intensity = 1e-4
 
 [problem.parametrization_kwargs]
-n_bezier_control_points = 10
-chord_log_q_offset_bounds = [-2.0, 3.0]
-chord_root_bounds = [0.005, 0.03]
+chord_root = 0.01677416
+# Eight gauge-fixed log-Bernstein coordinates control the slope shape. The
+# continuous turning coordinate covers outboard peaks through strictly
+# decreasing chords; the progression-root ratio controls the inboard blend.
+# Gauge-fixed bias calibrated to retain the previous parametrization's gradual
+# 95th-percentile outboard taper while leaving all entries optimizer-visible.
+chord_log_q_shape_bias = [0.0, 0.0, 0.0, 0.0, 2.0, -4.0, -4.0, -0.5]
+chord_log_q_shape_offset_bounds = [-5.0, 5.0]
+chord_turning_coordinate_bounds = [0.0, 1.0]
+chord_turning_fraction_floor = 0.055
+chord_turning_coordinate_exponent = 4.0
+chord_minimum_turning_point = -1.0
+chord_progression_root_ratio_bounds = [0.75, 1.50]
+chord_root_blend_end_fraction = 0.20
 
 # Zero-hub smooth peak-and-tail twist:
 # (peak twist, tip twist, peak span fraction, tail exponent).
@@ -78,7 +85,7 @@ verbose = true
 # Pymoo minimization coordinates: [-eta/eta_APC, I_A,down/I_A,down,APC].
 # This reference measures gains over zero efficiency and the APC noise level.
 ref_point = [0.0, 1.0]
-output_dir = "Datasets/Optimization Results/NSGAII/PeakTwist/multiJrelativestress"
+output_dir = "Datasets/Optimization Results/NSGAII/flexChord/multiJrelativestress"
 filename_prefix = "run"
 seeds = []
 

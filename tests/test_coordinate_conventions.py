@@ -13,7 +13,7 @@ import torch
 from LFProp import Propeller
 from LFProp.Analyze import BladeStressCalculator, Kinematics, Simulation
 from LFProp.Analyze.acoustic_metrics import get_downward_hemisphere_acoustic_intensity
-from LFProp.Optimize.launcher import RuntimeCallback
+from LFProp.Optimize.launcher import PymooProblemAdapter, RuntimeCallback
 from LFProp.Optimize.plotting import LiveOptimizationPlotter
 from LFProp.Optimize.problem import ProblemOutputs
 
@@ -82,6 +82,7 @@ class OptimizationCallbackTests(unittest.TestCase):
                     "X": np.asarray([[0.25, 0.75]]),
                     "F": np.asarray([[-0.5, 0.2]]),
                     "G": np.asarray([[1.0, 1.0]]),
+                    "design_rpm": np.asarray([6125.0]),
                 }
 
             def get(self, name: str) -> np.ndarray:
@@ -107,13 +108,39 @@ class OptimizationCallbackTests(unittest.TestCase):
 
         self.assertEqual(result["status"], "running")
         self.assertEqual(result["generation"], 3)
-        self.assertIsNone(result["design_rpm"])
+        np.testing.assert_allclose(result["design_rpm"], [6125.0])
         self.assertEqual(result["design_space"], {"dim": 2})
         np.testing.assert_allclose(result["X"], [[0.25, 0.75]])
         np.testing.assert_allclose(result["F"], [[-0.5, 0.2]])
         np.testing.assert_allclose(result["G"], [[1.0, 1.0]])
         self.assertEqual(len(result["hv_history"]), 1)
         self.assertEqual(len(result["points_history"]), 1)
+        np.testing.assert_allclose(
+            result["points_history"][0]["design_rpm"], [6125.0]
+        )
+
+    def test_pymoo_adapter_attaches_evaluated_design_rpms(self) -> None:
+        class FakeProblem:
+            def __init__(self) -> None:
+                self.dim = 2
+                self.bounds = torch.tensor(
+                    [[0.0, 0.0], [1.0, 1.0]], dtype=torch.float64
+                )
+                self.last_design_rpms = None
+
+            def __call__(self, x: torch.Tensor, **_kwargs: object) -> torch.Tensor:
+                self.last_design_rpms = np.asarray([5100.0, 6200.0])
+                return torch.tensor(
+                    [[0.8, -0.2, -0.1, -0.2], [0.7, -0.3, -0.2, -0.1]],
+                    dtype=torch.float64,
+                )
+
+        adapter = PymooProblemAdapter(FakeProblem())
+        output: dict[str, np.ndarray] = {}
+        adapter._evaluate(np.asarray([[0.1, 0.2], [0.3, 0.4]]), output)
+
+        np.testing.assert_allclose(output["design_rpm"], [5100.0, 6200.0])
+        np.testing.assert_allclose(output["F"], [[-0.8, 0.2], [-0.7, 0.3]])
 
     def test_runtime_callback_uses_minimization_objective_reference(self) -> None:
         class FakePopulation:
@@ -123,6 +150,7 @@ class OptimizationCallbackTests(unittest.TestCase):
                     # the adapter stores (-efficiency, +intensity) in F.
                     "F": np.asarray([[-0.8, 0.5], [-1.0, 0.75]]),
                     "G": np.asarray([[-0.1, 0.0], [-0.2, -0.3]]),
+                    "design_rpm": np.asarray([5500.0, 6250.0]),
                 }
                 return values[name]
 
@@ -198,16 +226,13 @@ class OptimizationReferenceCalibrationTests(unittest.TestCase):
         problem.environment = SimpleNamespace(p_ref=2.0, rho=1.25, a_inf=340.0)
         problem.n_downward_hemisphere_observers = 2
         problem.sphere_radius = 5.0
-        problem.n_observers_per_side = 2
-        problem.contour_level = 60.0
-        problem.size = 5.0
-        problem.downwards_surface_weight = 10.0
+        problem.calculate_contour_area = False
 
         # The A-weighted levels are converted back to pressure ratios before
         # combining the incoherent F1A and broadband contributions.
-        f1a_oaspl = torch.tensor([10.0, 20.0, 0.0, 0.0, 0.0, 0.0])
-        broadband_oaspl = torch.tensor([20.0, 10.0, 0.0, 0.0, 0.0, 0.0])
-        intensity, _area = problem._acoustic_metrics_from_levels(
+        f1a_oaspl = torch.tensor([10.0, 20.0])
+        broadband_oaspl = torch.tensor([20.0, 10.0])
+        intensity, area = problem._acoustic_metrics_from_levels(
             f1a_oaspl,
             broadband_oaspl,
         )
@@ -220,6 +245,7 @@ class OptimizationReferenceCalibrationTests(unittest.TestCase):
             speed_of_sound=340.0,
         )
         self.assertAlmostEqual(intensity, expected_intensity)
+        self.assertIsNone(area)
 
     def test_reference_blade_sets_objectives_and_constraints(self) -> None:
         class FakePerformance:

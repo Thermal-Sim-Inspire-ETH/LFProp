@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from math import comb
 from pathlib import Path
 from typing import Any
 
@@ -12,7 +13,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 from mpl_toolkits.mplot3d.art3d import Line3DCollection
 
-from .problem import CandidateEvaluation
+from .problem import (
+    CandidateEvaluation,
+    _apc_continuous_chord_distribution,
+    _apc_inverse_twist_distribution,
+    _apc_peak_tail_twist_distribution,
+    _apc_turning_chord_distribution,
+)
 
 _OBJECTIVE_INTENSITY_MAX = 1.0e-4
 _OBJECTIVE_INTENSITY_MIN_SPAN = 1.0e-6
@@ -26,12 +33,13 @@ def build_optimized_blade_section_mesh_numpy(
     span_interpolation_factor: int = 1,
     verbose: bool = False,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Build a display mesh restricted to the stored optimized stations.
+    """Build a display mesh over the optimized radial interval.
 
     Only optimized span stations are included; no hub-construction sections
-    are added to this preview mesh. Additional span stations must be created
-    by the parametrization-aware blade generator, not by interpolating an
-    already sampled blade dictionary.
+    are added to this preview mesh. When ``span_interpolation_factor`` is
+    greater than one, chord and twist are evaluated from the parametrization
+    stored in the blade metadata; normalized airfoil coordinates are
+    interpolated between the generated stations.
     """
     required = ("r", "chord", "twist", "sweep", "rake", "airfoils")
     missing = [key for key in required if key not in blade_dict]
@@ -59,11 +67,12 @@ def build_optimized_blade_section_mesh_numpy(
         np.all(np.isfinite(values)) for values in (chord, twist, sweep, rake, profiles)
     ):
         raise ValueError("Blade geometry must contain only finite values.")
-    if span_interpolation_factor != 1:
-        raise ValueError(
-            "Span interpolation is disabled: choose n_sections in the blade "
-            "generator so the smooth parametrization is sampled directly."
-        )
+    if (
+        isinstance(span_interpolation_factor, (bool, np.bool_))
+        or not isinstance(span_interpolation_factor, (int, np.integer))
+        or span_interpolation_factor < 1
+    ):
+        raise ValueError("span_interpolation_factor must be a positive integer.")
 
     source_counts = [
         profile.shape[0] - int(np.linalg.norm(profile[0] - profile[-1]) <= 1.0e-12)
@@ -73,11 +82,31 @@ def build_optimized_blade_section_mesh_numpy(
     if point_count < 8:
         raise ValueError("airfoil_points must be at least 8.")
 
+    resampled_profiles = np.stack(
+        [_resample_closed_profile(profile, point_count) for profile in profiles]
+    )
+    if span_interpolation_factor > 1:
+        new_count = (radii.size - 1) * span_interpolation_factor + 1
+        query_radii = np.linspace(radii[0], radii[-1], new_count)
+        chord, twist = sample_parametrized_chord_twist(blade_dict, query_radii)
+        resampled_profiles = _interpolate_spanwise_profiles(
+            radii,
+            resampled_profiles,
+            query_radii,
+        )
+        if blade_dict.get("section_alignment") == "midchord":
+            theta = np.radians(twist)
+            sweep = 0.5 * chord * np.cos(theta)
+            rake = 0.5 * chord * np.sin(theta)
+        else:
+            sweep = np.interp(query_radii, radii, sweep)
+            rake = np.interp(query_radii, radii, rake)
+        radii = query_radii
+
     sections = []
     for radius, local_chord, local_twist, local_sweep, local_rake, profile in zip(
-        radii, chord, twist, sweep, rake, profiles, strict=True
+        radii, chord, twist, sweep, rake, resampled_profiles, strict=True
     ):
-        profile = _resample_closed_profile(profile, point_count)
         theta = np.radians(local_twist)
         x_local = profile[:, 0] * local_chord
         z_local = profile[:, 1] * local_chord
@@ -99,6 +128,159 @@ def build_optimized_blade_section_mesh_numpy(
             f"{closed.shape[1]} closed profile points."
         )
     return tuple(np.transpose(closed[:, :, axis]) for axis in range(3))
+
+
+def sample_parametrized_chord_twist(
+    blade_dict: Mapping[str, Any],
+    radii: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Evaluate a stored blade's chord and twist parametrizations at radii.
+
+    Parametrization metadata is written by :class:`ProblemOutputs`. Keeping
+    the evaluator input in the blade dictionary makes exported optimized
+    blades independently oversampleable without the original design vector.
+    """
+    query = np.asarray(radii, dtype=float)
+    if query.ndim != 1 or query.size == 0 or not np.all(np.isfinite(query)):
+        raise ValueError("radii must be a non-empty finite one-dimensional array.")
+    if np.any(np.diff(query) <= 0.0):
+        raise ValueError("radii must be strictly increasing.")
+
+    metadata = blade_dict.get("metadata")
+    if not isinstance(metadata, Mapping):
+        raise ValueError(
+            "Blade metadata is required for parametrization-aware oversampling."
+        )
+    geometry = metadata.get("geometry")
+    chord_metadata = metadata.get("chord")
+    twist_metadata = metadata.get("twist")
+    if not all(
+        isinstance(value, Mapping)
+        for value in (geometry, chord_metadata, twist_metadata)
+    ):
+        raise ValueError(
+            "Blade metadata does not contain chord and twist parametrizations."
+        )
+
+    hub_radius = float(geometry["hub_radius_m"])
+    tip_radius = float(geometry["tip_radius_m"])
+    if np.any(query < hub_radius) or np.any(query > tip_radius):
+        raise ValueError("radii must lie between the parametrized hub and tip.")
+    span = (query - hub_radius) / (tip_radius - hub_radius)
+
+    chord_family = chord_metadata.get("family")
+    if chord_family == "continuous_turning_point":
+        chord = _apc_turning_chord_distribution(
+            span,
+            np.asarray(
+                chord_metadata["log_q_shape_coefficients"], dtype=float
+            ),
+            float(chord_metadata["turning_coordinate"]),
+            root_chord=float(chord_metadata["root_chord_m"]),
+            minimum_turning_point=float(
+                chord_metadata["minimum_turning_point"]
+            ),
+            turning_fraction_floor=float(
+                chord_metadata["turning_fraction_floor"]
+            ),
+            turning_coordinate_exponent=float(
+                chord_metadata["turning_coordinate_exponent"]
+            ),
+            progression_root_ratio=float(
+                chord_metadata["progression_root_ratio"]
+            ),
+            root_blend_end_fraction=float(
+                chord_metadata["root_blend_end_fraction"]
+            ),
+        )[0]
+    elif chord_family == "positive_derivative_factor":
+        chord = _apc_continuous_chord_distribution(
+            span,
+            np.asarray(chord_metadata["log_q_coefficients"], dtype=float),
+            root_chord=float(chord_metadata["root_chord_m"]),
+            progression_root_chord=chord_metadata.get(
+                "progression_root_chord_m"
+            ),
+            root_blend_end_fraction=float(
+                chord_metadata.get("root_blend_end_fraction", 0.2)
+            ),
+        )[0]
+    elif chord_family == "degree_9_single_peak_bezier":
+        controls = np.asarray(chord_metadata["control_points_m"], dtype=float)
+        if controls.shape != (10,):
+            raise ValueError("Degree-9 chord metadata requires ten control points.")
+        chord = _evaluate_bezier(controls, span)
+    else:
+        raise ValueError(f"Unsupported stored chord parametrization: {chord_family!r}.")
+
+    twist_family = twist_metadata.get("family")
+    if twist_family == "zero_hub_peak_tail":
+        parameters = np.array(
+            [
+                twist_metadata["peak_deg"],
+                twist_metadata["tip_deg"],
+                twist_metadata["peak_span_fraction"],
+                twist_metadata["exponent"],
+            ],
+            dtype=float,
+        )
+        twist = _apc_peak_tail_twist_distribution(
+            query,
+            parameters,
+            r_tip=tip_radius,
+        )
+    elif twist_family == "normalized_inverse_power":
+        parameters = np.array(
+            [
+                twist_metadata["tip_deg"],
+                twist_metadata["root_tip_difference_deg"],
+                twist_metadata["exponent"],
+                twist_metadata["offset"],
+            ],
+            dtype=float,
+        )
+        twist = _apc_inverse_twist_distribution(
+            query,
+            parameters,
+            r_hub=hub_radius,
+            r_tip=tip_radius,
+        )
+    else:
+        raise ValueError(f"Unsupported stored twist parametrization: {twist_family!r}.")
+
+    return np.asarray(chord, dtype=float), np.asarray(twist, dtype=float)
+
+
+def _evaluate_bezier(control_points: np.ndarray, span: np.ndarray) -> np.ndarray:
+    """Evaluate scalar Bezier control points on the normalized span."""
+    degree = control_points.size - 1
+    basis = np.stack(
+        [
+            comb(degree, index)
+            * (1.0 - span) ** (degree - index)
+            * span**index
+            for index in range(degree + 1)
+        ],
+        axis=1,
+    )
+    return basis @ control_points
+
+
+def _interpolate_spanwise_profiles(
+    source_radii: np.ndarray,
+    profiles: np.ndarray,
+    query_radii: np.ndarray,
+) -> np.ndarray:
+    """Interpolate normalized profile coordinates over the blade span."""
+    result = np.empty((query_radii.size, profiles.shape[1], 2), dtype=float)
+    for point_index in range(profiles.shape[1]):
+        for coordinate_index in range(2):
+            result[:, point_index, coordinate_index] = np.interp(
+                query_radii,
+                source_radii,
+                profiles[:, point_index, coordinate_index],
+            )
+    return result
 
 
 def _resample_closed_profile(profile: np.ndarray, point_count: int) -> np.ndarray:

@@ -19,7 +19,6 @@ def main() -> None:
     parser.add_argument("--airfoil-points", type=int)
     parser.add_argument("--count", type=int, default=10_000)
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--shard-size", type=int, default=100)
     parser.add_argument("--no-validate", action="store_true")
     args = parser.parse_args()
     gan_overrides = {
@@ -40,7 +39,6 @@ def main() -> None:
         gan_overrides=gan_overrides,
         count=args.count,
         seed=args.seed,
-        shard_size=args.shard_size,
         validate=not args.no_validate,
     )
     print(output_dir)

@@ -63,9 +63,15 @@ class PymooProblemAdapter(Problem):
                 generation=generation,
                 evaluation_start=evaluation_start,
             )
+        design_rpms = self.problem.last_design_rpms
+        if design_rpms is None or np.asarray(design_rpms).shape != (len(X),):
+            raise RuntimeError(
+                "Problem evaluation did not return one design RPM per candidate."
+            )
         self.evaluation_count += len(X)
         out["F"] = -y[:, :2].detach().cpu().numpy()
         out["G"] = y[:, 2:].detach().cpu().numpy()
+        out["design_rpm"] = np.asarray(design_rpms, dtype=float)
 
     def begin_run(self, run_index: int) -> None:
         """Set run context and restart cumulative evaluation numbering."""
@@ -146,6 +152,7 @@ class RuntimeCallback:
             return
 
         G = _to_numpy(algorithm.pop.get("G"))
+        design_rpm = _population_design_rpms(algorithm.pop, len(F))
         if G is not None and G.shape[1] > 0:
             feasible = np.all(G <= 0, axis=1)
             F_feasible = F[feasible]
@@ -162,7 +169,7 @@ class RuntimeCallback:
             hv = HV(ref_point=self.ref_point)
             hv_value = float(hv(F_feasible))
         self.hv_history.append(hv_value)
-        self.points_history.append({"F": F, "G": G})
+        self.points_history.append({"F": F, "G": G, "design_rpm": design_rpm})
 
         print(
             f"Generation {n_gen}: epsilon = {epsilon_value:.3f}, eta = {eta_value:.3f}"
@@ -177,11 +184,12 @@ class RuntimeCallback:
         population = getattr(self.last_algorithm, "pop", None)
         if population is None:
             return
+        X = _to_numpy(population.get("X"))
         result = {
-            "X": _to_numpy(population.get("X")),
+            "X": X,
             "F": _to_numpy(population.get("F")),
             "G": _to_numpy(population.get("G")),
-            "design_rpm": None,
+            "design_rpm": _population_design_rpms(population, len(X)),
             "hv_history": self.hv_history,
             "points_history": self.points_history,
             "design_space": self.design_space,
@@ -401,7 +409,7 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
                 raise
 
             design_vectors = _to_numpy(getattr(res, "X", None))
-            design_rpm = _resolve_design_rpms(problem, design_vectors)
+            design_rpm = _result_design_rpms(res, problem, design_vectors)
             run_result = {
                 "X": design_vectors,
                 "F": _to_numpy(getattr(res, "F", None)),
@@ -461,6 +469,7 @@ def _design_space_metadata(problem: ProblemOutputs) -> dict[str, Any]:
         "acoustic_area_size": problem.size,
         "contour_level": problem.contour_level,
         "downwards_surface_weight": problem.downwards_surface_weight,
+        "calculate_contour_area": problem.calculate_contour_area,
         "reference_planform_area": problem.reference_planform_area,
         "reference_twist_bounds": problem.reference_twist_bounds,
     }
@@ -487,6 +496,40 @@ def _resolve_design_rpms(
         [blade["design_rpm"] for blade in blade_dicts],
         dtype=float,
     )
+
+
+def _population_design_rpms(population: Any, expected_count: int) -> np.ndarray:
+    """Return RPM data carried by Pymoo individuals in population order."""
+    try:
+        values = population.get("design_rpm")
+    except (AttributeError, KeyError):
+        values = None
+    if values is None:
+        raise RuntimeError("Pymoo population is missing per-candidate design RPMs.")
+    rpms = np.asarray(values, dtype=float).reshape(-1)
+    if rpms.shape != (expected_count,):
+        raise RuntimeError(
+            "Pymoo population design RPM count does not match its candidate count: "
+            f"expected {expected_count}, got {rpms.size}."
+        )
+    return rpms
+
+
+def _result_design_rpms(
+    result: Any,
+    problem: ProblemOutputs,
+    design_vectors: np.ndarray | None,
+) -> np.ndarray | None:
+    """Read final RPMs from evaluated individuals, with legacy fallback."""
+    if design_vectors is None:
+        return None
+    optimum = getattr(result, "opt", None)
+    if optimum is not None:
+        try:
+            return _population_design_rpms(optimum, len(design_vectors))
+        except RuntimeError:
+            pass
+    return _resolve_design_rpms(problem, design_vectors)
 
 
 def _load_config(config_path: Path) -> dict[str, Any]:

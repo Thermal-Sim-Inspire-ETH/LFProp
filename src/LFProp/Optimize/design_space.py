@@ -7,6 +7,15 @@ ArrayLike = NDArray[np.floating] | Sequence[float]
 DEFAULT_NURBS_CONTROL_POINTS = 5
 APC_10X7E_HUB_RADIUS = 0.01016
 APC_10X7E_ROOT_CHORD = 0.01677416
+APC_CONTINUOUS_SHAPE_PARAMETER_COUNT = 8
+APC_CONTINUOUS_CHORD_PARAMETER_COUNT = APC_CONTINUOUS_SHAPE_PARAMETER_COUNT + 2
+DEFAULT_APC_CONTINUOUS_SHAPE_BIAS = (0.0,) * APC_CONTINUOUS_SHAPE_PARAMETER_COUNT
+DEFAULT_APC_CONTINUOUS_SHAPE_OFFSET_BOUNDS = (-5.0, 5.0)
+DEFAULT_APC_CONTINUOUS_TURNING_COORDINATE_BOUNDS = (0.0, 1.0)
+DEFAULT_APC_CONTINUOUS_TURNING_FRACTION_FLOOR = 0.055
+DEFAULT_APC_CONTINUOUS_TURNING_COORDINATE_EXPONENT = 4.0
+DEFAULT_APC_CONTINUOUS_MINIMUM_TURNING_POINT = -1.0
+DEFAULT_APC_CONTINUOUS_PROGRESSION_ROOT_RATIO_BOUNDS = (0.75, 1.5)
 
 
 def generate_bounds(
@@ -55,6 +64,8 @@ def generate_bounds(
                 selector plus one positive ratio per neighboring pair. Twist
                 uses normalized root/tip controls plus positive spanwise drops.
                 Both use one optimizer variable per control point.
+            spline_degree (int): Degree of the standalone B-spline curves
+                (default: 3 for cubic).
 
         For 'apc_bezier':
             Nine chord variables define a nonnegative, single-peaked degree-9
@@ -65,11 +76,17 @@ def generate_bounds(
             positive root-to-tip twist difference, exponent, and offset.
 
         For 'apc_continuous':
-            Nine equally bounded offsets to APC-fitted Bernstein coefficients
-            define the logarithm of a positive derivative factor. A tenth
-            variable sets the root chord; the tip chord remains zero. Four
+            Eight offsets to gauge-fixed APC-fitted Bernstein coefficients
+            define the shape of a positive derivative factor. A continuous
+            turning coordinate selects peaked or strictly decreasing chord
+            progressions, and a progression-root ratio controls the smooth
+            inboard correction. One additional variable sets the root chord
+            unless ``chord_root`` fixes it; the tip chord remains zero. Four
             twist variables use the APC law: tip twist, positive root-to-tip
             twist difference, exponent, and offset.
+            ``chord_progression_root_ratio_bounds`` controls the independently
+            blended progression root, with ``chord_root_blend_end_fraction``
+            setting where its smooth correction reaches zero.
 
         For GAN noise (all modes):
             z_bounds (tuple): Bounds for noise dimensions (default: (-1.5, 1.5)).
@@ -228,47 +245,156 @@ def generate_bounds(
         return bounds
 
     if normalized_parametrization in {"apc_bezier", "apc_continuous"}:
-        n_bezier_control_points = parametrization_kwargs.get(
-            "n_bezier_control_points",
-            10,
-        )
-        if (
-            isinstance(n_bezier_control_points, (bool, np.bool_))
-            or not isinstance(n_bezier_control_points, (int, np.integer))
-            or n_bezier_control_points != 10
-        ):
-            raise ValueError(
-                "n_bezier_control_points must be 10 for the APC-inferred "
-                "degree-9 parametrization."
+        if normalized_parametrization == "apc_bezier":
+            n_bezier_control_points = parametrization_kwargs.get(
+                "n_bezier_control_points",
+                10,
             )
+            if (
+                isinstance(n_bezier_control_points, (bool, np.bool_))
+                or not isinstance(n_bezier_control_points, (int, np.integer))
+                or n_bezier_control_points != 10
+            ):
+                raise ValueError(
+                    "n_bezier_control_points must be 10 for the APC-inferred "
+                    "degree-9 parametrization."
+                )
 
         if normalized_parametrization == "apc_continuous":
-            chord_bounds = np.asarray(
-                parametrization_kwargs.get("chord_log_q_offset_bounds", (-2.0, 2.0)),
+            chord_shape_bias = np.asarray(
+                parametrization_kwargs.get(
+                    "chord_log_q_shape_bias",
+                    DEFAULT_APC_CONTINUOUS_SHAPE_BIAS,
+                ),
                 dtype=float,
             )
             if (
-                chord_bounds.shape != (2,)
-                or not np.all(np.isfinite(chord_bounds))
-                or chord_bounds[0] >= chord_bounds[1]
+                chord_shape_bias.shape != (APC_CONTINUOUS_SHAPE_PARAMETER_COUNT,)
+                or not np.all(np.isfinite(chord_shape_bias))
             ):
                 raise ValueError(
-                    "chord_log_q_offset_bounds must contain two finite, "
+                    "chord_log_q_shape_bias must contain eight finite values."
+                )
+            chord_shape_bounds = np.asarray(
+                parametrization_kwargs.get(
+                    "chord_log_q_shape_offset_bounds",
+                    DEFAULT_APC_CONTINUOUS_SHAPE_OFFSET_BOUNDS,
+                ),
+                dtype=float,
+            )
+            if (
+                chord_shape_bounds.shape != (2,)
+                or not np.all(np.isfinite(chord_shape_bounds))
+                or chord_shape_bounds[0] >= chord_shape_bounds[1]
+            ):
+                raise ValueError(
+                    "chord_log_q_shape_offset_bounds must contain two finite, "
                     "strictly increasing values."
                 )
-            root_chord_bounds = np.asarray(
-                parametrization_kwargs.get("chord_root_bounds", (0.005, 0.03)),
+            turning_bounds = np.asarray(
+                parametrization_kwargs.get(
+                    "chord_turning_coordinate_bounds",
+                    DEFAULT_APC_CONTINUOUS_TURNING_COORDINATE_BOUNDS,
+                ),
                 dtype=float,
             )
             if (
-                root_chord_bounds.shape != (2,)
-                or not np.all(np.isfinite(root_chord_bounds))
-                or root_chord_bounds[0] <= 0.0
-                or root_chord_bounds[0] >= root_chord_bounds[1]
+                turning_bounds.shape != (2,)
+                or not np.all(np.isfinite(turning_bounds))
+                or turning_bounds[0] < 0.0
+                or turning_bounds[0] >= turning_bounds[1]
+                or turning_bounds[1] > 1.0
             ):
                 raise ValueError(
-                    "chord_root_bounds must contain two positive, finite, "
-                    "strictly increasing values."
+                    "chord_turning_coordinate_bounds must contain two finite, "
+                    "strictly increasing values within [0, 1]."
+                )
+            turning_fraction_floor = float(
+                parametrization_kwargs.get(
+                    "chord_turning_fraction_floor",
+                    DEFAULT_APC_CONTINUOUS_TURNING_FRACTION_FLOOR,
+                )
+            )
+            if (
+                not np.isfinite(turning_fraction_floor)
+                or not 0.0 < turning_fraction_floor < 1.0
+            ):
+                raise ValueError(
+                    "chord_turning_fraction_floor must lie within (0, 1)."
+                )
+            turning_coordinate_exponent = float(
+                parametrization_kwargs.get(
+                    "chord_turning_coordinate_exponent",
+                    DEFAULT_APC_CONTINUOUS_TURNING_COORDINATE_EXPONENT,
+                )
+            )
+            if (
+                not np.isfinite(turning_coordinate_exponent)
+                or turning_coordinate_exponent <= 0.0
+            ):
+                raise ValueError(
+                    "chord_turning_coordinate_exponent must be finite and positive."
+                )
+            minimum_turning_point = float(
+                parametrization_kwargs.get(
+                    "chord_minimum_turning_point",
+                    DEFAULT_APC_CONTINUOUS_MINIMUM_TURNING_POINT,
+                )
+            )
+            if not np.isfinite(minimum_turning_point) or minimum_turning_point >= 0.0:
+                raise ValueError(
+                    "chord_minimum_turning_point must be finite and negative."
+                )
+            progression_ratio_bounds = np.asarray(
+                parametrization_kwargs.get(
+                    "chord_progression_root_ratio_bounds",
+                    DEFAULT_APC_CONTINUOUS_PROGRESSION_ROOT_RATIO_BOUNDS,
+                ),
+                dtype=float,
+            )
+            if (
+                progression_ratio_bounds.shape != (2,)
+                or not np.all(np.isfinite(progression_ratio_bounds))
+                or progression_ratio_bounds[0] <= 0.0
+                or progression_ratio_bounds[0] >= progression_ratio_bounds[1]
+            ):
+                raise ValueError(
+                    "chord_progression_root_ratio_bounds must contain two "
+                    "positive, finite, strictly increasing values."
+                )
+            fixed_root_chord = parametrization_kwargs.get("chord_root")
+            if fixed_root_chord is not None:
+                if "chord_root_bounds" in parametrization_kwargs:
+                    raise ValueError(
+                        "chord_root and chord_root_bounds are mutually exclusive."
+                    )
+                if (
+                    not np.isfinite(float(fixed_root_chord))
+                    or float(fixed_root_chord) <= 0.0
+                ):
+                    raise ValueError("chord_root must be finite and positive.")
+                root_chord_bounds = None
+            else:
+                root_chord_bounds = np.asarray(
+                    parametrization_kwargs.get("chord_root_bounds", (0.005, 0.03)),
+                    dtype=float,
+                )
+                if (
+                    root_chord_bounds.shape != (2,)
+                    or not np.all(np.isfinite(root_chord_bounds))
+                    or root_chord_bounds[0] <= 0.0
+                    or root_chord_bounds[0] >= root_chord_bounds[1]
+                ):
+                    raise ValueError(
+                        "chord_root_bounds must contain two positive, finite, "
+                        "strictly increasing values."
+                    )
+            blend_end = float(
+                parametrization_kwargs.get("chord_root_blend_end_fraction", 0.2)
+            )
+            if not np.isfinite(blend_end) or not 0.0 < blend_end < 1.0:
+                raise ValueError(
+                    "chord_root_blend_end_fraction must lie within (0, 1)."
                 )
         inferred_bounds = (
             parametrization_kwargs.get(
@@ -353,13 +479,15 @@ def generate_bounds(
         if twist_parametrization != "peak_tail" and validated["twist_offset_bounds"][0] < 0.0:
             raise ValueError("twist_offset_bounds must be nonnegative.")
 
-        # The root and tip controls are fixed. The peak location and magnitude
-        # plus seven shape coordinates define the remaining chord controls.
-        n_chord_variables = (
-            n_bezier_control_points
-            if normalized_parametrization == "apc_continuous"
-            else n_bezier_control_points - 1
-        )
+        # Continuous chords use eight gauge-fixed shape variables, one turning
+        # coordinate, and one progression-root ratio. Bezier chords retain the
+        # peak selector, peak magnitude, and seven shape coordinates.
+        if normalized_parametrization == "apc_continuous":
+            n_chord_variables = APC_CONTINUOUS_CHORD_PARAMETER_COUNT + int(
+                root_chord_bounds is not None
+            )
+        else:
+            n_chord_variables = 9
         n_twist_variables = 4
         n_params = n_airfoil_params + n_chord_variables + n_twist_variables
         bounds = np.zeros((n_params, 2))
@@ -370,8 +498,14 @@ def generate_bounds(
             bounds[offset + 1] = validated["chord_peak_bounds"]
             bounds[offset + 2 : offset + n_chord_variables] = (0.0, 1.0)
         else:
-            bounds[offset : offset + 9] = chord_bounds
-            bounds[offset + 9] = root_chord_bounds
+            shape_end = offset + APC_CONTINUOUS_SHAPE_PARAMETER_COUNT
+            bounds[offset:shape_end] = chord_shape_bounds
+            bounds[shape_end] = turning_bounds
+            bounds[shape_end + 1] = progression_ratio_bounds
+            if root_chord_bounds is not None:
+                bounds[offset + APC_CONTINUOUS_CHORD_PARAMETER_COUNT] = (
+                    root_chord_bounds
+                )
         offset += n_chord_variables
         bounds[offset] = validated[named_bounds[0][0]]
         bounds[offset + 1] = validated[named_bounds[1][0]]
