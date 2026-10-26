@@ -1,0 +1,50 @@
+--- enriched.py
++++ enriched.py
+@@ -6 +6 @@
+-and sparse factorization are cached; new linear load cases reuse both.
++and stiffness factorization are cached; new linear load cases reuse both.
+@@ -16,0 +17 @@
++from scipy.linalg import LinAlgError, cho_solve_banded, cholesky_banded
+@@ -50,0 +52,9 @@
++def _coordinate_powers(values, degree):
++    """Evaluate consecutive integer powers with shared products."""
++    powers = np.empty((len(values), degree + 1))
++    powers[:, 0] = 1.0
++    for exponent in range(1, degree + 1):
++        powers[:, exponent] = powers[:, exponent - 1] * values
++    return powers
++
++
+@@ -62,2 +72,2 @@
+-    xp = xx[:, None] ** np.arange(1, degree + 2)
+-    zp = zz[:, None] ** np.arange(degree + 1)
++    xp = _coordinate_powers(xx, degree + 1)[:, 1:]
++    zp = _coordinate_powers(zz, degree)
+@@ -100 +110,19 @@
+-    return coords[:, 0, None] ** powers[:, 0] * coords[:, 1, None] ** powers[:, 1]
++    xp = _coordinate_powers(coords[:, 0], int(powers[:, 0].max()))
++    zp = _coordinate_powers(coords[:, 1], int(powers[:, 1].max()))
++    return xp[:, powers[:, 0]] * zp[:, powers[:, 1]]
++
++
++class _BandedFactor:
++    """Cholesky factor for the node-ordered, clamped elastic stiffness."""
++
++    def __init__(self, matrix):
++        lower = sparse.tril(matrix, format="coo")
++        offsets = lower.row - lower.col
++        band = np.zeros((int(offsets.max()) + 1, matrix.shape[0]), order="F")
++        band[offsets, lower.col] = lower.data
++        self.factor = cholesky_banded(
++            band, lower=True, overwrite_ab=True, check_finite=False
++        )
++
++    def solve(self, rhs):
++        return cho_solve_banded((self.factor, True), rhs, check_finite=False)
+@@ -371 +399,5 @@
+-        self.factor = splu(scaled.tocsc())
++        try:
++            self.factor = _BandedFactor(scaled)
++        except LinAlgError:
++            # Retain pivoted LU if numerical conditioning prevents Cholesky.
++            self.factor = splu(scaled.tocsc())

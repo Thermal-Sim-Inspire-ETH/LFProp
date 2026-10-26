@@ -12,6 +12,8 @@ _EXPORTS = {
     "BladeStressCalculator": (".stress", "BladeStressCalculator"),
     "BladeDeformationResult": (".stress", "BladeDeformationResult"),
     "BladeStressResult": (".stress", "BladeStressResult"),
+    "EnrichedBladeModel": (".enriched", "EnrichedBladeModel"),
+    "EnrichedBladeStressResult": (".enriched", "EnrichedBladeStressResult"),
     "Environment": (".environment", "Environment"),
     "F1A": (".aeroacoustics.f1a", "F1A"),
     "Amiet": (".aeroacoustics.amiet", "Amiet"),

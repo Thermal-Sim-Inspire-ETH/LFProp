@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -12,6 +12,7 @@ from ..propeller import Propeller
 
 if TYPE_CHECKING:
     from .aerodynamics import BEMT
+    from .enriched import EnrichedBladeModel, EnrichedBladeStressResult
 
 
 @dataclass(frozen=True, slots=True)
@@ -242,6 +243,61 @@ class BladeStressCalculator:
         """
         result = self.compute_full_stress(material_density, bemt, rpm, v_inf)
         return result.centrifugal_stress, result.bending_stress
+
+    def prepare_enriched_stress(
+        self,
+        youngs_modulus: float,
+        poisson_ratio: float,
+        **options: Any,
+    ) -> EnrichedBladeModel:
+        """Prepare cached span-coupled section modes for repeated load cases.
+
+        See ``LFProp.Analyze.enriched.prepare_enriched_model`` for resolution
+        settings. No aerodynamic solve or Docker dependency is required.
+        """
+        from .enriched import prepare_enriched_model
+
+        return prepare_enriched_model(self, youngs_modulus, poisson_ratio, **options)
+
+    def compute_enriched_stress(
+        self,
+        material_density: float,
+        bemt: BEMT,
+        youngs_modulus: float,
+        poisson_ratio: float,
+        **options: Any,
+    ) -> EnrichedBladeStressResult:
+        """Coupled actual-profile warping with full 3D stress recovery.
+
+        Preparation is cached by geometry, material and resolution. Subsequent
+        load cases reuse the stiffness factorization. The legacy beam
+        remains available through compute_full_stress.
+        """
+        from .enriched import solve_enriched_stress
+
+        return solve_enriched_stress(
+            self, material_density, bemt, youngs_modulus, poisson_ratio, **options
+        )
+
+    def compute_enriched_stress_batch(
+        self,
+        material_density: float,
+        bemt,
+        youngs_modulus: float,
+        poisson_ratio: float,
+        **options: Any,
+    ) -> list[EnrichedBladeStressResult]:
+        """Evaluate all advance ratios with one geometry/factorization setup."""
+        from .enriched import solve_enriched_stress_batch
+
+        return solve_enriched_stress_batch(
+            self,
+            material_density,
+            bemt,
+            youngs_modulus,
+            poisson_ratio,
+            **options,
+        )
 
     def compute_static_deformation(
         self,
