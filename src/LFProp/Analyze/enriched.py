@@ -4,6 +4,7 @@ The cross-section is the actual polygon, not an equivalent ellipse. Quadratic
 span interpolation couples section distortion and warping between stations.
 All six infinitesimal strains enter isotropic 3D elasticity. Geometry assembly
 and stiffness factorization are cached; new linear load cases reuse both.
+Surface stress recovery uses CUDA when available, with a CPU-only override.
 """
 
 from __future__ import annotations
@@ -17,6 +18,8 @@ from scipy import sparse
 from scipy.linalg import LinAlgError, cho_solve_banded, cholesky_banded
 from scipy.sparse.linalg import splu
 from threadpoolctl import threadpool_limits
+
+from ._stress_recovery import make_stress_recovery, resolve_recovery_device
 
 
 def _basis(order):
@@ -136,12 +139,14 @@ class EnrichedBladeStressResult:
     the contour vertices, not area centroids. Applied and stress-integrated
     resultants use the identical reference. Section results use the outboard
     element at a knot; surface output retains both neighbouring traces.
+    ``displacement`` is None when surface displacement recovery is disabled.
+    ``generalized_displacement`` always contains the solved coefficients.
     """
 
     points: np.ndarray
     stress_tensor: np.ndarray
     von_mises_stress: np.ndarray
-    displacement: np.ndarray
+    displacement: np.ndarray | None
     metrics: dict
     section_force: np.ndarray
     section_moment: np.ndarray
@@ -161,6 +166,9 @@ class EnrichedBladeModel:
     station's upper/lower surface pressure may change between solve calls.
     Pressure has shape (n_stations,2,len(pressure_x)) in Pa. No training on
     FEM stresses or peak scaling is used.
+    recovery_device="auto" selects float64 CUDA surface recovery when available;
+    use "cpu" to keep recovery on CPU, or "cuda[:index]" to require CUDA.
+    Assembly, the banded linear solve and cut resultants always stay on CPU.
     """
 
     def __init__(
@@ -174,8 +182,10 @@ class EnrichedBladeModel:
         order=4,
         radial_quadrature=4,
         span_subdivisions=2,
+        recovery_device="auto",
     ):
         start = perf_counter()
+        self.recovery_device = resolve_recovery_device(recovery_device)
         if not isinstance(order, int) or isinstance(order, bool) or not 2 <= order <= 8:
             raise ValueError("Cross-section order must be an integer from 2 to 8.")
         if not isinstance(radial_quadrature, int) or radial_quadrature < 3:
@@ -272,6 +282,13 @@ class EnrichedBladeModel:
             raise ValueError("Degenerate cross-section.")
         self.frames = rot * scale[:, None, :]
         self._assemble(radial_quadrature)
+        self._surface_recovery = make_stress_recovery(
+            self._recovery_derivative,
+            self._recovery_phi,
+            self.mu,
+            self.lam,
+            self.recovery_device,
+        )
         self.preparation_seconds = perf_counter() - start
 
     def _section(self, segment, t):
@@ -543,20 +560,37 @@ class EnrichedBladeModel:
             result.append(value)
         return np.array(result)
 
-    def solve(self, material_density, rpm, pressure):
-        """Evaluate one load case through the shared batched solve path."""
-        return self.solve_batch(material_density, [rpm], np.asarray(pressure)[None])[0]
+    def solve(self, material_density, rpm, pressure, *, recover_displacement=True):
+        """Evaluate one case; optionally omit surface displacement recovery."""
+        return self.solve_batch(
+            material_density,
+            [rpm],
+            np.asarray(pressure)[None],
+            recover_displacement=recover_displacement,
+        )[0]
 
     @threadpool_limits.wrap(limits=1, user_api="blas")
-    def solve_batch(self, material_density, rpms, pressures, *, batch_size=4):
+    def solve_batch(
+        self,
+        material_density,
+        rpms,
+        pressures,
+        *,
+        batch_size=4,
+        recover_displacement=True,
+    ):
         """Solve multiple advance ratios with one cached factorization.
 
         Pressures have shape [case, original station, 2, chordwise point].
         RPM and density may be scalar or one value per case. One matrix RHS
         solve is used per chunk; batch_size bounds temporary solve workspace.
         Full field results still require memory proportional to case count.
+        Set recover_displacement=False to omit the surface displacement field.
+        The generalized displacements are still solved to compute stress.
         """
         start = perf_counter()
+        if not isinstance(recover_displacement, bool):
+            raise ValueError("recover_displacement must be a boolean.")
         pressures = np.asarray(pressures, dtype=float)
         if (
             pressures.ndim != 4
@@ -618,6 +652,7 @@ class EnrichedBladeModel:
                         rpms[i],
                         residual[column],
                         perf_counter(),
+                        recover_displacement=recover_displacement,
                     )
                 )
         elapsed = perf_counter() - start
@@ -629,31 +664,28 @@ class EnrichedBladeModel:
             result.metrics["batch_linear_solves"] = solve_count
         return results
 
-    def _recover_result(self, u, pressure, material_density, rpm, residual, start):
+    def _recover_result(
+        self,
+        u,
+        pressure,
+        material_density,
+        rpm,
+        residual,
+        start,
+        *,
+        recover_displacement=True,
+    ):
         nodal = u.reshape(self.nrad, self.m, 3)
         local = nodal[2 * self._recovery_segment[:, None] + np.arange(3)]
         modal = np.einsum("rs,rsmi->rmi", self._recovery_n, local)
         modal_d = np.einsum("rs,rsmi->rmi", self._recovery_dn, local)
-        grad = np.einsum(
-            "rpam,rmi->rpia", self._recovery_derivative, modal, optimize=True
+        stress, vm = self._surface_recovery.recover(modal, modal_d)
+        displacement = (
+            (self._recovery_phi @ modal).reshape(-1, 3)
+            if recover_displacement
+            else None
         )
-        grad[:, :, :, 1] += self._recovery_phi @ modal_d
-        stress = self.mu * (grad + grad.swapaxes(2, 3))
-        trace = np.trace(grad, axis1=2, axis2=3)
-        for axis in range(3):
-            stress[:, :, axis, axis] += self.lam * trace
-        displacement = self._recovery_phi @ modal
         points = self._recovery_points.reshape(-1, 3)
-        stress = stress.reshape(-1, 3, 3)
-        vm = np.sqrt(
-            0.5
-            * (
-                (stress[:, 0, 0] - stress[:, 1, 1]) ** 2
-                + (stress[:, 1, 1] - stress[:, 2, 2]) ** 2
-                + (stress[:, 2, 2] - stress[:, 0, 0]) ** 2
-            )
-            + 3 * (stress[:, 0, 1] ** 2 + stress[:, 1, 2] ** 2 + stress[:, 0, 2] ** 2)
-        )
         # Integrate the computed tensor through cuts independently of the
         # outboard applied-load integration. Never average stress at knots.
         cut_modal = np.concatenate((modal[::3], modal[-1:]))
@@ -698,6 +730,8 @@ class EnrichedBladeModel:
             peak_surface_MPa=float(vm.max() / 1e6),
             peak_r_m=float(points[np.argmax(vm), 1]),
             peak_converged=False,
+            displacement_recovered=recover_displacement,
+            stress_recovery_device=self.recovery_device,
             body_force_N=(
                 self.segment_body[:, :3].sum(axis=0)
                 * (material_density * (rpm * 2 * np.pi / 60) ** 2)
@@ -712,7 +746,7 @@ class EnrichedBladeModel:
             points,
             stress,
             vm,
-            displacement.reshape(-1, 3),
+            displacement,
             metrics,
             section_force,
             section_moment,
@@ -808,13 +842,17 @@ def prepare_enriched_model(
     order=4,
     span_subdivisions=2,
     radial_quadrature=4,
+    recovery_device="auto",
 ):
     """Prepare/cache a geometry-specific Ritz model; invalidate on geometry edits.
 
     At most one prepared model is retained per calculator. Pass pressure_x
     when supplying a pressure grid other than NeuralFoil's native stations.
+    The resolved recovery device is included in the preparation cache key.
     """
     import hashlib
+
+    recovery_device = resolve_recovery_device(recovery_device)
 
     if pressure_x is None:
         import neuralfoil as nf
@@ -836,6 +874,7 @@ def prepare_enriched_model(
         order,
         span_subdivisions,
         radial_quadrature,
+        recovery_device,
     )
     cached = getattr(calculator, "_enriched_model_cache", None)
     if cached is not None and cached[0] == key:
@@ -849,6 +888,7 @@ def prepare_enriched_model(
         order=order,
         span_subdivisions=span_subdivisions,
         radial_quadrature=radial_quadrature,
+        recovery_device=recovery_device,
     )
     calculator._enriched_model_cache = (key, model)
     return model
@@ -897,6 +937,8 @@ def solve_enriched_stress_batch(
     span_subdivisions=2,
     radial_quadrature=4,
     batch_size=4,
+    recover_displacement=True,
+    recovery_device="auto",
 ):
     """Prepare one propeller and evaluate all its advance-ratio load cases.
 
@@ -904,6 +946,10 @@ def solve_enriched_stress_batch(
     Frozen pressure has a leading case axis. Otherwise pressure is queried in
     vector form per section across the cases. Geometry fingerprinting,
     stiffness assembly and factorization happen once for the entire batch.
+    Set recover_displacement=False to omit surface deformation output while
+    retaining the internal displacement solution required for stress.
+    recovery_device="auto" uses CPU banded solves with CUDA surface stress
+    recovery when available. Explicit "cpu" and "cuda[:index]" are supported.
     """
     from ._structural_pressure import operating_cases, surface_pressure_batch
 
@@ -932,9 +978,14 @@ def solve_enriched_stress_batch(
         order=order,
         span_subdivisions=span_subdivisions,
         radial_quadrature=radial_quadrature,
+        recovery_device=recovery_device,
     )
     results = model.solve_batch(
-        material_density, [rpm for _, rpm, _ in cases], pressure, batch_size=batch_size
+        material_density,
+        [rpm for _, rpm, _ in cases],
+        pressure,
+        batch_size=batch_size,
+        recover_displacement=recover_displacement,
     )
     elapsed = perf_counter() - start
     for i, (result, (_, rpm, speed)) in enumerate(zip(results, cases, strict=True)):

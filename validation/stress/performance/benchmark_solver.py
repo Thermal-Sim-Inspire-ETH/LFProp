@@ -104,6 +104,7 @@ def main():
                     0.35,
                     order=order,
                     span_subdivisions=subdivisions,
+                    **({"recovery_device": "cpu"} if name == "after" else {}),
                 )
                 cold[name].append(perf_counter() - start)
                 models[name] = model
