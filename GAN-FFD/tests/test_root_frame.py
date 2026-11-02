@@ -8,13 +8,11 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "PropGen/src"))
 from adapters import BladeGAN
 
 
 @pytest.mark.parametrize("pitch", [20.0, 40.0])
 def test_restore_mounting_and_exact_radial_endpoints(pitch):
-    pytest.importorskip("PropGen.GAN.PropellerCamberThicknessData")
     gan = BladeGAN.__new__(BladeGAN)
     root, tip = 0.01, 0.127
     gan.reference = dict(hub_radius=root, tip_radius=tip, hub_geometry_key="unused")

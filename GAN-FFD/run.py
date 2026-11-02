@@ -1,4 +1,4 @@
-"""Run from the LFProp environment; PropGen is loaded from its sibling checkout."""
+"""Run GAN–FFD using LFProp's bundled model code and checkpoint."""
 
 import argparse
 import pickle
@@ -26,8 +26,6 @@ def main():
     path = args.config.resolve()
     with path.open("rb") as stream:
         config = tomllib.load(stream)
-    propgen = (path.parent / config["model"]["propgen"]).resolve()
-    sys.path.insert(0, str(propgen / "src"))
     from adapters import BladeGAN, PhysicalEvaluator, build_problem
     from optimization import run
 
@@ -36,7 +34,7 @@ def main():
         raise ValueError(f"Refusing to overwrite existing results: {output}")
     with (path.parent / config["problem"]["reference_blade_path"]).open("rb") as stream:
         reference = pickle.load(stream)
-    gan = BladeGAN(propgen / config["model"]["checkpoint"], reference)
+    gan = BladeGAN(path.parent / config["model"]["checkpoint"], reference)
     plotter = None
     try:
         problem = build_problem(path)

@@ -15,9 +15,11 @@ The repository includes:
 - NSGA-II and SMS-EMOA multi-objective optimization; and
 - a compact APC 10x7E reference geometry in `Data/10x7E.pkl`.
 
-The core package needs no sibling checkout. The optional `GAN-FFD/` workflow
-requires PropGen; the supplied generative optimization configuration also points
-to an airfoil checkpoint in that sibling checkout.
+The core package and `GAN-FFD/` need no sibling checkout. GAN–FFD includes its
+PropGen compatibility code and V9B checkpoint; install with
+`uv sync --frozen --extra gan-ffd` and run
+`uv run --frozen GAN-FFD/run.py --mode alternating`. The separate generative
+`optimization_config.toml` still points to an external airfoil checkpoint.
 
 For transfer to another computer, see [MIGRATION.md](MIGRATION.md), including
 the local datasets and external model checkpoints that Git does not contain.

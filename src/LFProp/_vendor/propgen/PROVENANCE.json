@@ -1,0 +1,75 @@
+[
+  {
+    "source": "PropGen/Utils/HubGeometry.py",
+    "sha256": "509a2a68f707b1ac01521d17acf24b770b6ef7e93800d94e0077e591214a1863"
+  },
+  {
+    "source": "PropGen/GAN/PropellerCamberThicknessData.py",
+    "sha256": "c288a29f6d2905e527d72e2fc095aa57d87eaeea45ba49bfdac289b5a5f2c3d1"
+  },
+  {
+    "source": "PropGen/GAN/PropellerBezierSurfaceData.py",
+    "sha256": "3273060c56e96a10f3acbfc40d02ea91fa22131ceb8033fd1d67524b0e045264"
+  },
+  {
+    "source": "PropGen/Utils/RadialSpacing.py",
+    "sha256": "35cf7a3d223e6055fc066bf5571cbb9a1e29c4563ad5db6b8634325a69f738dd"
+  },
+  {
+    "source": "PropGen/GAN/coordinate_frames.py",
+    "sha256": "902121331993d7807039ffa67367be5a526794ccc859fe988eb476fcfe966dbb"
+  },
+  {
+    "source": "PropGen/GAN/airfoil_geometry.py",
+    "sha256": "9cbd6636c14ef775a9d1d9d4f356c6f952358afd5e4d0d371cb1f8a753dd20f4"
+  },
+  {
+    "source": "PropGen/GAN/PropellerCamberThicknessGANV9B.py",
+    "sha256": "8235f6c934036ba9a6f7526de077d5b5f6b8013acb0ef34b1f799462f2339b51"
+  },
+  {
+    "source": "PropGen/GAN/PropellerCamberThicknessGANV9.py",
+    "sha256": "c5986e1a20c588d2b37154cff8aa2dfa76cd8b755351a041332fa1d7ee52f92e"
+  },
+  {
+    "source": "PropGen/GAN/PropellerCamberThicknessGANV8.py",
+    "sha256": "d54355c357090d7bbaad1d5c7ccdf68dd94c2c7d76e6195ec0c207c7cfda6a2f"
+  },
+  {
+    "source": "PropGen/GAN/PropellerCamberThicknessGANV7.py",
+    "sha256": "8d96ecde360a5713193f3305875cc2ef6dff312c8df725825865cec9956d68bb"
+  },
+  {
+    "source": "PropGen/GAN/PropellerCamberThicknessGANV6.py",
+    "sha256": "cfab5462b5b730bfc2d33e771d7e7ae70e51619a5a7a86f94d632557dca0e0a1"
+  },
+  {
+    "source": "PropGen/GAN/PropellerCamberThicknessGANV5.py",
+    "sha256": "b72507c9b4683595377cb0b15ba4980421bb144b7f62b972c846e3eff3da9afd"
+  },
+  {
+    "source": "PropGen/GAN/sample_artifacts.py",
+    "sha256": "e369ffad7e917ca207a0ece1b67ecc6a9d6d62cf3d13a79699728fc25dec7158"
+  },
+  {
+    "source": "PropGen/GAN/PropellerCamberThicknessRender.py",
+    "sha256": "8f6d5f86b519322b780444e3ad6ca5aaa61a6c14e343ca1baf7382a162efed98"
+  },
+  {
+    "source": "PropGen/GAN/splines.py",
+    "sha256": "4ad0413fe4493807a2a91c9c884d0affadb925d925faa0787715f4122c954ef2"
+  },
+  {
+    "source": "PropGen/GAN/edge_oscillation.py",
+    "sha256": "a92f55d2b9921250d082368e44a68bda233983272e7d4f34567012cfc05fc19a"
+  },
+  {
+    "source": "PropGen/GAN/PropellerCamberThicknessGANV8B.py",
+    "sha256": "53f62efe8a3a23fa71e6e262f5e8857e3087c34e18ea5c7ac5f9a65b5bad22d8"
+  },
+  {
+    "source": "PropGen/GeometryConverter.py",
+    "sha256": "71b3b3d81f748ec626c8bcb783a15365a5a5f179f8be9f994c2e3ebc6f1def5d",
+    "subset": "_loop_at_coordinate through mesh_to_blade_dict"
+  }
+]

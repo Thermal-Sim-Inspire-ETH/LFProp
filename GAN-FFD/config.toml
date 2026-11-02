@@ -1,6 +1,5 @@
 [model]
-propgen = "../../PropGen"
-checkpoint = "Models/PropellerCamberThicknessGANV9B_APC_only/checkpoint_50000.pth"
+checkpoint = "models/v9b_apc_checkpoint.pth"
 
 [search]
 population = 20

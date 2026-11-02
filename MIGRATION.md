@@ -12,6 +12,20 @@ uv run --frozen pytest -q
 Install Git and uv first. Python 3.12 or newer is required. Recreate `.venv`
 on the destination; virtual environments contain machine-specific paths.
 
+## GAN–FFD
+
+GAN–FFD now includes its PropGen model code, mesh converter, and V9B checkpoint.
+After cloning or pulling LFProp, run:
+
+```sh
+uv sync --frozen --extra gan-ffd
+uv run --frozen GAN-FFD/run.py --mode alternating
+```
+
+No sibling PropGen checkout or external CAD program is needed for this workflow.
+The separate airfoil-based `optimization_config.toml` still needs its configured
+airfoil checkpoint, which is available in the dependency archive below.
+
 ## Local data snapshot (2 November 2026)
 
 Git includes the source, tests, configurations, compact reference geometry,
@@ -45,8 +59,8 @@ uv sync --frozen
 
 The generative config uses
 `../PropGen/Models/Airfoils/large_camber_thickness_cst_v3/latent4/checkpoint_50000.pth`.
-`GAN-FFD/config.toml` resolves its PropGen path relative to `GAN-FFD/` and uses
-`Models/PropellerCamberThicknessGANV9B_APC_only/checkpoint_50000.pth`.
+The archived V9B checkpoint is also included directly in the current LFProp
+checkout under `GAN-FFD/models/`; GAN–FFD does not use this archive.
 The PropGen archive is a dependency snapshot, not a backup of that separate
 repository's Git history or other research data.
 

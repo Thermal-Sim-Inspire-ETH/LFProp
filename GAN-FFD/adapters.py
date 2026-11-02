@@ -1,7 +1,6 @@
-"""Method-local adapters; physical solvers and serialization stay in LFProp/PropGen."""
+"""Method-local adapters using LFProp solvers and bundled PropGen inference."""
 
 import pickle
-import subprocess
 import tomllib
 import warnings
 from copy import deepcopy
@@ -342,7 +341,7 @@ class PhysicalEvaluator:
 
 class BladeGAN:
     def __init__(self, checkpoint, reference, device="cpu"):
-        from PropGen.GAN.PropellerCamberThicknessGANV9B import (
+        from LFProp._vendor.propgen.GAN.PropellerCamberThicknessGANV9B import (
             PropellerCamberThicknessGANV9B,
         )
 
@@ -350,15 +349,13 @@ class BladeGAN:
             checkpoint, device=device
         )
         self.reference = reference
-        self.propgen = Path(checkpoint).resolve().parents[2]
-        self.converter = None
         for name in ("encoder", "decoder", "decoder_ema", "geometry", "critic"):
             getattr(self.model, name).eval().requires_grad_(False)
         if getattr(self.model, "_legacy_mirrored_coordinates", False):
             raise ValueError("Use the corrected-coordinate V9B checkpoint.")
 
     def fields(self, blade):
-        from PropGen.GAN.PropellerCamberThicknessData import (
+        from LFProp._vendor.propgen.GAN.PropellerCamberThicknessData import (
             blade_dict_to_camber_thickness,
         )
 
@@ -389,7 +386,9 @@ class BladeGAN:
         return self.decoded_blade(decoded)
 
     def decoded_blade(self, decoded):
-        from PropGen.GAN.PropellerCamberThicknessData import structured_offset_mesh
+        from LFProp._vendor.propgen.GAN.PropellerCamberThicknessData import (
+            structured_offset_mesh,
+        )
 
         # V9B removes root translation and rotation during codec fitting. Restore
         # the reference mounting frame before interpreting it as a physical blade.
@@ -451,49 +450,13 @@ class BladeGAN:
         )
 
     def convert(self, vertices, faces, options):
-        try:
-            from PropGen.GeometryConverter import mesh_to_blade_dict
-        except ModuleNotFoundError as error:
-            # Reuse the sibling environment if CAD dependencies are absent here.
-            interpreter = self.propgen / ".venv/bin/python"
-            if not interpreter.exists():
-                raise RuntimeError(
-                    "Install PropGen CAD dependencies or provide its .venv."
-                ) from error
-            if self.converter is None:
-                self.converter = subprocess.Popen(
-                    [
-                        str(interpreter),
-                        str(Path(__file__).with_name("conversion_worker.py")),
-                        str(self.propgen),
-                    ],
-                    stdin=subprocess.PIPE,
-                    stdout=subprocess.PIPE,
-                )
-            pickle.dump(
-                (vertices, faces, options),
-                self.converter.stdin,
-                protocol=pickle.HIGHEST_PROTOCOL,
-            )
-            self.converter.stdin.flush()
-            try:
-                result = pickle.load(self.converter.stdout)
-            except EOFError as error:
-                raise RuntimeError(
-                    "PropGen conversion worker exited; check its dependency errors."
-                ) from error
-            if isinstance(result, Exception):
-                raise result
-            return result
         import trimesh
+
+        from LFProp._vendor.propgen.geometry_converter import mesh_to_blade_dict
 
         return mesh_to_blade_dict(
             trimesh.Trimesh(vertices=vertices, faces=faces, process=False), **options
         )
 
     def close(self):
-        if self.converter is not None:
-            self.converter.stdin.close()
-            self.converter.wait(timeout=30)
-            self.converter.stdout.close()
-            self.converter = None
+        """Kept for compatibility; conversion now runs in this process."""

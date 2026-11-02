@@ -696,6 +696,10 @@ examples = [
     { name = "ipython" },
     { name = "scienceplots" },
 ]
+gan-ffd = [
+    { name = "networkx" },
+    { name = "trimesh" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -703,6 +707,7 @@ requires-dist = [
     { name = "ipykernel", marker = "extra == 'examples'", specifier = ">=7.3.0" },
     { name = "ipython", marker = "extra == 'examples'", specifier = ">=9.9.0" },
     { name = "matplotlib", specifier = ">=3.10.8" },
+    { name = "networkx", marker = "extra == 'gan-ffd'", specifier = ">=3.4" },
     { name = "numpy", specifier = ">=2.4.2" },
     { name = "pandas", specifier = ">=2.3.3" },
     { name = "pymoo", specifier = ">=0.6.1.6" },
@@ -714,8 +719,9 @@ requires-dist = [
     { name = "threadpoolctl", specifier = ">=3.6" },
     { name = "torch", specifier = ">=2.8.0" },
     { name = "tqdm", specifier = ">=4.67" },
+    { name = "trimesh", marker = "extra == 'gan-ffd'", specifier = ">=4.11.3" },
 ]
-provides-extras = ["examples", "dev"]
+provides-extras = ["gan-ffd", "examples", "dev"]
 
 [[package]]
 name = "markupsafe"
@@ -1783,6 +1789,18 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/57/a9/a2584b8313b89f94869ddb3c4074617a691de1812a614d2d50e32ca5a7a6/traitlets-5.15.1.tar.gz", hash = "sha256:7b1c07854fe25acb39e009bae49f11b79ff6cbb2f27999104e9110e7a6b53722", size = 163344, upload-time = "2026-06-03T12:26:06.181Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/96/8d/1080ee4c231f361b6ce4470d556c8c435b67c7e0753aaa641497ee92f88b/traitlets-5.15.1-py3-none-any.whl", hash = "sha256:770a53705f84b81ac107e83a1b3328ff2dae16094d8fc3cfc004e4b22dfd8e92", size = 85858, upload-time = "2026-06-03T12:26:04.395Z" },
+]
+
+[[package]]
+name = "trimesh"
+version = "5.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/77/8a/0798e6cd28e2d1c6a7dfc97ba8eb27f7da5f392a5c81147d4f1e41ce0c1b/trimesh-5.2.0.tar.gz", hash = "sha256:d0a845d058e5a4ff145d0f0082d80c58d761687ce389c79d422dbe774966957b", size = 880133, upload-time = "2026-10-24T01:10:30.021Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/51/14/78624d9c89bab76c2a2e1e839c7641fa686828c2c1c8fb64aedf3b371a5d/trimesh-5.2.0-py3-none-any.whl", hash = "sha256:04db2c7ec62afdd7763fb04c82bb5f257ddd984993a19ee83697f475fc58fd29", size = 751459, upload-time = "2026-10-24T01:10:27.874Z" },
 ]
 
 [[package]]
