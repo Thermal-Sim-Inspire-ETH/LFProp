@@ -2,6 +2,7 @@
 
 import torch
 
+from ....geometry import TRAILING_EDGE_THICKNESS_RATIO
 from .._bpm_common import (
     safe_log10,
     st,
@@ -147,8 +148,8 @@ def compute_teb_noise(
     psi: torch.Tensor,
     base_val_te: torch.Tensor,
 ) -> torch.Tensor:
-    """Compute trailing-edge bluntness broadband noise."""
-    h_val = chord * 0.01
+    """Compute bluntness noise with a TE thickness of 2% local chord."""
+    h_val = chord * TRAILING_EDGE_THICKNESS_RATIO
 
     delta_avg = (delta_p + delta_s) * 0.5
     h_5d = h_val[None, None, :, None, None]

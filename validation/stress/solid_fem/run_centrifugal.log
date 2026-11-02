@@ -1,0 +1,2 @@
+p2_s0.7_centrifugal cells 94766 dofs 493188 assembling
+{"name": "p2_s0.7_centrifugal", "cells": 94766, "dofs": 493188, "peak_surface_MPa": 68.76818085461258, "peak_r_R": 0.2207651454866995, "max_sample_displacement_mm": 1.3477809389123712, "pressure_force_N": [0.9318249045870824, 0.2585525362162084, 3.9574321519434172], "body_force_N": [-4.1013353224925515, 171.3107409309904, 0.0], "relative_residual": 1.6902930831213293e-09, "solver_reason": 4, "seconds": 116.78447246551514, "probe_valid_fraction": 0.6284264949760999}

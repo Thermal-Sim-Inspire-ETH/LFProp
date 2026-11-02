@@ -19,12 +19,9 @@ from scipy.optimize import least_squares
 
 from LFProp.Optimize.problem import _apc_inverse_twist_distribution
 
-
 plt.style.use(["science", "no-latex"])
 SET1_COLORS = mpl.colormaps["Set1"].colors
-mpl.rcParams.update(
-    {"font.size": 12, "axes.prop_cycle": cycler(color=SET1_COLORS)}
-)
+mpl.rcParams.update({"font.size": 12, "axes.prop_cycle": cycler(color=SET1_COLORS)})
 
 ROOT = Path(__file__).resolve().parents[2]
 REFERENCE_PATH = ROOT / "Data" / "10x7E.pkl"
@@ -62,7 +59,9 @@ def fit_peak_tail(span: np.ndarray, twist: np.ndarray) -> np.ndarray:
         ordering_penalty = 100.0 * np.array(
             [max(0.0, root - peak), max(0.0, tip - peak)]
         )
-        return np.concatenate((peak_tail_twist(span, parameters) - twist, ordering_penalty))
+        return np.concatenate(
+            (peak_tail_twist(span, parameters) - twist, ordering_penalty)
+        )
 
     rng = np.random.default_rng(RANDOM_SEED)
     starts = [np.array([twist[0], np.max(twist), twist[-1], 0.14, 2.0])]
@@ -82,9 +81,12 @@ def fit_current_inverse_law(
     upper = np.array([20.0, 50.0, 7.66838106, 2.0])
 
     def residual(parameters: np.ndarray) -> np.ndarray:
-        return _apc_inverse_twist_distribution(
-            radii, parameters, r_hub=hub_radius, r_tip=tip_radius
-        ) - twist
+        return (
+            _apc_inverse_twist_distribution(
+                radii, parameters, r_hub=hub_radius, r_tip=tip_radius
+            )
+            - twist
+        )
 
     rng = np.random.default_rng(RANDOM_SEED)
     starts = [0.5 * (lower + upper)]
@@ -121,7 +123,9 @@ def main() -> None:
         dense_radii, inverse_parameters, r_hub=hub_radius, r_tip=tip_radius
     )
     peak_tail_rms = np.sqrt(
-        np.mean((peak_tail_twist(active_span, peak_tail_parameters) - active_twists) ** 2)
+        np.mean(
+            (peak_tail_twist(active_span, peak_tail_parameters) - active_twists) ** 2
+        )
     )
     inverse_rms = np.sqrt(
         np.mean(
@@ -156,7 +160,9 @@ def main() -> None:
     space_axis.set_ylabel(r"Verwindung $\theta$ [deg]")
     space_axis.set_title("Erreichbare Verwindungsverteilungen")
 
-    fit_axis.plot(dense_span, target_twist, color="black", linewidth=2.2, label="APC 10x7E")
+    fit_axis.plot(
+        dense_span, target_twist, color="black", linewidth=2.2, label="APC 10x7E"
+    )
     fit_axis.plot(
         dense_span,
         peak_tail_fit,
@@ -188,7 +194,9 @@ def main() -> None:
     figure.savefig(OUTPUT_PATH, bbox_inches="tight")
     figure.savefig(PREVIEW_PATH, dpi=180, bbox_inches="tight")
     print(f"Gespeichert: {OUTPUT_PATH}")
-    print("Spitze-Nachlauf-Parameter:", np.array2string(peak_tail_parameters, precision=5))
+    print(
+        "Spitze-Nachlauf-Parameter:", np.array2string(peak_tail_parameters, precision=5)
+    )
 
 
 if __name__ == "__main__":

@@ -1,0 +1,141 @@
+FoamFile
+{
+    format ascii;
+    class volVectorField;
+    location "0";
+    object D;
+}
+dimensions [0 1 0 0 0 0 0];
+internalField uniform (0 0 0);
+boundaryField
+{
+    fixedRoot { type fixedValue; value uniform (0 0 0); }
+    pressure000 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -9432.529738; value uniform (0 0 0); }
+    pressure001 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -9307.48677737; value uniform (0 0 0); }
+    pressure002 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -9207.73790486; value uniform (0 0 0); }
+    pressure003 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -9140.79929431; value uniform (0 0 0); }
+    pressure004 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -8992.31654244; value uniform (0 0 0); }
+    pressure005 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -8917.1809889; value uniform (0 0 0); }
+    pressure006 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -8788.48385226; value uniform (0 0 0); }
+    pressure007 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -8722.23010084; value uniform (0 0 0); }
+    pressure008 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -8568.90779174; value uniform (0 0 0); }
+    pressure009 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -8504.14055684; value uniform (0 0 0); }
+    pressure010 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -8374.1263761; value uniform (0 0 0); }
+    pressure011 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -8236.732003; value uniform (0 0 0); }
+    pressure012 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -8176.49554618; value uniform (0 0 0); }
+    pressure013 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -8009.19761133; value uniform (0 0 0); }
+    pressure014 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -7941.00938954; value uniform (0 0 0); }
+    pressure015 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -7845.53249218; value uniform (0 0 0); }
+    pressure016 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -7727.18251196; value uniform (0 0 0); }
+    pressure017 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -7625.1860351; value uniform (0 0 0); }
+    pressure018 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -7517.81146186; value uniform (0 0 0); }
+    pressure019 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -7415.02033126; value uniform (0 0 0); }
+    pressure020 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -7287.36024334; value uniform (0 0 0); }
+    pressure021 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -7189.04307977; value uniform (0 0 0); }
+    pressure022 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -7085.18086432; value uniform (0 0 0); }
+    pressure023 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -6982.16405265; value uniform (0 0 0); }
+    pressure024 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -6878.29354263; value uniform (0 0 0); }
+    pressure025 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -6751.43422027; value uniform (0 0 0); }
+    pressure026 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -6684.89270048; value uniform (0 0 0); }
+    pressure027 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -6537.68383284; value uniform (0 0 0); }
+    pressure028 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -6430.49472144; value uniform (0 0 0); }
+    pressure029 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -6322.8257995; value uniform (0 0 0); }
+    pressure030 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -6201.60070757; value uniform (0 0 0); }
+    pressure031 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -6117.34835365; value uniform (0 0 0); }
+    pressure032 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -5998.69351671; value uniform (0 0 0); }
+    pressure033 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -5899.04591598; value uniform (0 0 0); }
+    pressure034 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -5797.43502082; value uniform (0 0 0); }
+    pressure035 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -5696.21028324; value uniform (0 0 0); }
+    pressure036 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -5592.57025752; value uniform (0 0 0); }
+    pressure037 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -5492.54728329; value uniform (0 0 0); }
+    pressure038 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -5357.96790208; value uniform (0 0 0); }
+    pressure039 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -5265.74088021; value uniform (0 0 0); }
+    pressure040 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -5161.21080107; value uniform (0 0 0); }
+    pressure041 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -5056.67763236; value uniform (0 0 0); }
+    pressure042 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -4938.18468023; value uniform (0 0 0); }
+    pressure043 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -4825.54181124; value uniform (0 0 0); }
+    pressure044 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -4733.00781996; value uniform (0 0 0); }
+    pressure045 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -4617.51086352; value uniform (0 0 0); }
+    pressure046 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -4509.11731852; value uniform (0 0 0); }
+    pressure047 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -4391.09338197; value uniform (0 0 0); }
+    pressure048 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -4295.20309005; value uniform (0 0 0); }
+    pressure049 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -4188.12698756; value uniform (0 0 0); }
+    pressure050 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -4063.66189733; value uniform (0 0 0); }
+    pressure051 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -3980.30832567; value uniform (0 0 0); }
+    pressure052 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -3875.42366769; value uniform (0 0 0); }
+    pressure053 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -3755.65993119; value uniform (0 0 0); }
+    pressure054 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -3645.73269312; value uniform (0 0 0); }
+    pressure055 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -3534.99600279; value uniform (0 0 0); }
+    pressure056 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -3445.71740254; value uniform (0 0 0); }
+    pressure057 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -3315.51512954; value uniform (0 0 0); }
+    pressure058 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -3224.19078097; value uniform (0 0 0); }
+    pressure059 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -3121.56819515; value uniform (0 0 0); }
+    pressure060 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -3021.1793469; value uniform (0 0 0); }
+    pressure061 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -2896.85180154; value uniform (0 0 0); }
+    pressure062 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -2780.8987757; value uniform (0 0 0); }
+    pressure063 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -2690.94780836; value uniform (0 0 0); }
+    pressure064 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -2578.24244959; value uniform (0 0 0); }
+    pressure065 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -2456.13304895; value uniform (0 0 0); }
+    pressure066 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -2370.98943379; value uniform (0 0 0); }
+    pressure067 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -2251.92829975; value uniform (0 0 0); }
+    pressure068 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -2149.05299126; value uniform (0 0 0); }
+    pressure069 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -2051.28017495; value uniform (0 0 0); }
+    pressure070 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -1931.49983267; value uniform (0 0 0); }
+    pressure071 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -1819.64226166; value uniform (0 0 0); }
+    pressure072 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -1719.32185883; value uniform (0 0 0); }
+    pressure073 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -1597.8144528; value uniform (0 0 0); }
+    pressure074 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -1508.37980473; value uniform (0 0 0); }
+    pressure075 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -1397.05188508; value uniform (0 0 0); }
+    pressure076 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -1281.88360579; value uniform (0 0 0); }
+    pressure077 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -1180.06519458; value uniform (0 0 0); }
+    pressure078 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -1071.98457939; value uniform (0 0 0); }
+    pressure079 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -962.153441448; value uniform (0 0 0); }
+    pressure080 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -854.480677982; value uniform (0 0 0); }
+    pressure081 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -755.311347474; value uniform (0 0 0); }
+    pressure082 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -638.651972487; value uniform (0 0 0); }
+    pressure083 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -537.798580671; value uniform (0 0 0); }
+    pressure084 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -423.072249089; value uniform (0 0 0); }
+    pressure085 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -312.441761223; value uniform (0 0 0); }
+    pressure086 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -225.949202155; value uniform (0 0 0); }
+    pressure087 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -100.221939814; value uniform (0 0 0); }
+    pressure088 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform -3.86657341792; value uniform (0 0 0); }
+    pressure089 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 104.56794992; value uniform (0 0 0); }
+    pressure090 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 212.688007395; value uniform (0 0 0); }
+    pressure091 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 320.742737569; value uniform (0 0 0); }
+    pressure092 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 428.586289971; value uniform (0 0 0); }
+    pressure093 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 537.092011226; value uniform (0 0 0); }
+    pressure094 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 641.812851362; value uniform (0 0 0); }
+    pressure095 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 749.562882725; value uniform (0 0 0); }
+    pressure096 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 855.436046146; value uniform (0 0 0); }
+    pressure097 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 962.282866608; value uniform (0 0 0); }
+    pressure098 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 1069.3993377; value uniform (0 0 0); }
+    pressure099 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 1177.42594514; value uniform (0 0 0); }
+    pressure100 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 1286.69924847; value uniform (0 0 0); }
+    pressure101 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 1391.17086071; value uniform (0 0 0); }
+    pressure102 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 1497.37213011; value uniform (0 0 0); }
+    pressure103 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 1610.28869229; value uniform (0 0 0); }
+    pressure104 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 1701.57391467; value uniform (0 0 0); }
+    pressure105 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 1820.56672785; value uniform (0 0 0); }
+    pressure106 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 1936.54213826; value uniform (0 0 0); }
+    pressure107 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 2034.7856897; value uniform (0 0 0); }
+    pressure108 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 2151.18368493; value uniform (0 0 0); }
+    pressure109 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 2233.21612461; value uniform (0 0 0); }
+    pressure110 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 2363.44407456; value uniform (0 0 0); }
+    pressure111 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 2464.3819343; value uniform (0 0 0); }
+    pressure112 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 2579.690664; value uniform (0 0 0); }
+    pressure113 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 2693.40925932; value uniform (0 0 0); }
+    pressure114 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 2794.45490817; value uniform (0 0 0); }
+    pressure115 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 2894.54625426; value uniform (0 0 0); }
+    pressure116 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 2997.17806655; value uniform (0 0 0); }
+    pressure117 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 3104.09588364; value uniform (0 0 0); }
+    pressure118 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 3229.64461474; value uniform (0 0 0); }
+    pressure119 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 3331.68121701; value uniform (0 0 0); }
+    pressure120 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 3426.99133276; value uniform (0 0 0); }
+    pressure121 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 3538.89406843; value uniform (0 0 0); }
+    pressure122 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 3663.42314241; value uniform (0 0 0); }
+    pressure123 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 3775.65086653; value uniform (0 0 0); }
+    pressure124 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 3857.46036602; value uniform (0 0 0); }
+    pressure125 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 3970.22120179; value uniform (0 0 0); }
+    pressure126 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 4066.40264998; value uniform (0 0 0); }
+    pressure127 { type tractionDisplacement; traction uniform (0 0 0); pressure uniform 4195.10060016; value uniform (0 0 0); }
+}

@@ -70,14 +70,14 @@ def sample_distributions() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     bounds = problem_config["parametrization_kwargs"]
     n_sections = int(problem_config["n_sections"])
 
-    continuous = problem_config.get("parametrization", "apc_continuous") == "apc_continuous"
+    continuous = (
+        problem_config.get("parametrization", "apc_continuous") == "apc_continuous"
+    )
     if continuous:
         chord_shape_bounds = np.asarray(
             bounds["chord_log_q_shape_offset_bounds"], dtype=float
         )
-        chord_shape_bias = np.asarray(
-            bounds["chord_log_q_shape_bias"], dtype=float
-        )
+        chord_shape_bias = np.asarray(bounds["chord_log_q_shape_bias"], dtype=float)
         chord_turning_bounds = np.asarray(
             bounds["chord_turning_coordinate_bounds"], dtype=float
         )
@@ -106,9 +106,7 @@ def sample_distributions() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
             *chord_shape_bounds,
             size=(SAMPLE_COUNT, APC_CONTINUOUS_SHAPE_PARAMETER_COUNT),
         )
-        chord_turning_parameters = rng.uniform(
-            *chord_turning_bounds, size=SAMPLE_COUNT
-        )
+        chord_turning_parameters = rng.uniform(*chord_turning_bounds, size=SAMPLE_COUNT)
         chord_progression_parameters = rng.uniform(
             *chord_progression_bounds, size=SAMPLE_COUNT
         )
@@ -148,7 +146,6 @@ def sample_distributions() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
     chord_mm = np.empty((SAMPLE_COUNT, n_sections))
     twist_deg = np.empty_like(chord_mm)
-    hub_radius = 0.01016
     for sample_index, tip_radius in enumerate(tip_radii):
         if continuous:
             chord = _apc_turning_chord_distribution(
@@ -158,24 +155,17 @@ def sample_distributions() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
                 + chord_shape_bias,
                 chord_turning_parameters[sample_index],
                 root_chord=root_chords[sample_index],
-                minimum_turning_point=float(
-                    bounds["chord_minimum_turning_point"]
-                ),
-                turning_fraction_floor=float(
-                    bounds["chord_turning_fraction_floor"]
-                ),
+                minimum_turning_point=float(bounds["chord_minimum_turning_point"]),
+                turning_fraction_floor=float(bounds["chord_turning_fraction_floor"]),
                 turning_coordinate_exponent=float(
                     bounds["chord_turning_coordinate_exponent"]
                 ),
                 progression_root_ratio=chord_progression_parameters[sample_index],
-                root_blend_end_fraction=float(
-                    bounds["chord_root_blend_end_fraction"]
-                ),
+                root_blend_end_fraction=float(bounds["chord_root_blend_end_fraction"]),
             )[0]
         else:
             chord_controls = _apc_bezier_chord_controls(chord_parameters[sample_index])
             chord = bernstein_basis @ chord_controls
-        radii = hub_radius + radius_fraction * (tip_radius - hub_radius)
         twist_deg[sample_index] = _peak_tail_twist_distribution(
             radius_fraction, twist_parameters[sample_index]
         )

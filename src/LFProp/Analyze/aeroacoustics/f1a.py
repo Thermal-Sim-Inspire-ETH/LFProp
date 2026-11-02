@@ -881,7 +881,7 @@ class F1A:
         ) * R11 + R11_factor * R11dot
 
         C1A = R02 * R11dotdot + R01 * R01dot * R11dot
-        p_m = C1A * self.thickness_strength[None, None, None, :]
+        p_m = self._thickness_source_pressure(C1A, r, rhat, y1dot, y2dot, R01)
 
         D1A = (R01 * R11)[..., None] * rhat
         E1A = (
@@ -897,6 +897,12 @@ class F1A:
         ) * self.dipole_strength[None, None, None, :]
 
         return p_m, p_d
+
+    def _thickness_source_pressure(
+        self, compact_kernel, r, rhat, velocity, acceleration, doppler
+    ):
+        """Evaluate thickness sources; surface formulations override this hook."""
+        return compact_kernel * self.thickness_strength[None, None, None, :]
 
     def _calculate_source_reception_times(
         self,

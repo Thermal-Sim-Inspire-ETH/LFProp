@@ -1,0 +1,11 @@
+{
+  "python": "3.12.13 (main, Jun 23 2026, 15:18:55) [Clang 22.1.3 ]",
+  "files": {
+    "/home/dpusino/zBEMT/zbemt/bemt.py": "288a8be05a62dc5c6169c50ed7eb38c01cdf1ad7dc1882aa8243f3fe6b8e680c",
+    "/tmp/lfprop-pybemt-reference/pybemt/rotor.py": "80454bd61f4b41179a24db7fb2fbae71663c297d458f57cf376325a07064c59d",
+    "/home/dpusino/LFProp/src/LFProp/Analyze/aerodynamics.py": "c4ee19b4a486beacff81c968e4fb887bb3a5978997cb40e46aad521f5575c625",
+    "/home/dpusino/LFProp/src/LFProp/Analyze/section.py": "55b3bfb24f77a942a5d8b1fccbe7b9ae12528a25c6be2aec4d4dbb0e8c082e2f",
+    "/home/dpusino/LFProp/Datasets/Optimization Results/NSGAII/newStress/multiJrelativestress/plotted_blades/pareto_blade_01.pkl": "d10e95665241f8bef9d5175a7cceae39b6b0471593e63105827b2c4cf9760bd9",
+    "/tmp/lfprop-xfoil/usr/bin/xfoil": "36627bb10154fb3f96151890dd33ac688dec9631386c0e00c9b8463e580c4cb5"
+  }
+}

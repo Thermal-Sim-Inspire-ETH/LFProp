@@ -18,7 +18,6 @@ from LFProp.Optimize.problem import (
     _apc_continuous_chord_distribution,
 )
 
-
 plt.style.use(["science", "no-latex"])
 SET1_COLORS = mpl.colormaps["Set1"].colors
 mpl.rcParams.update(

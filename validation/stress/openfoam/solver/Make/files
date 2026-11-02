@@ -1,0 +1,4 @@
+$(FOAM_APP)/solvers/stressAnalysis/solidEquilibriumDisplacementFoam/tractionDisplacementCorrection/tractionDisplacementCorrectionFvPatchVectorField.C
+apcSolidEquilibriumFoam.C
+
+EXE = /case-solver/bin/apcSolidEquilibriumFoam

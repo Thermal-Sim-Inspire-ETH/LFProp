@@ -45,9 +45,7 @@ def _positive_shape(span: np.ndarray, coefficients: np.ndarray) -> np.ndarray:
     complete_coefficients = np.concatenate((coefficients, np.zeros(1)))
     basis = np.stack(
         [
-            comb(degree, index)
-            * span**index
-            * (1.0 - span) ** (degree - index)
+            comb(degree, index) * span**index * (1.0 - span) ** (degree - index)
             for index in range(degree + 1)
         ],
         axis=1,
@@ -58,9 +56,7 @@ def _positive_shape(span: np.ndarray, coefficients: np.ndarray) -> np.ndarray:
 def _root_blend_weight(span: np.ndarray, blend_end: float) -> np.ndarray:
     """Return the compact C2 root-correction weight ``1 - H``."""
     coordinate = np.clip(span / blend_end, 0.0, 1.0)
-    smoothstep = coordinate**3 * (
-        10.0 - 15.0 * coordinate + 6.0 * coordinate**2
-    )
+    smoothstep = coordinate**3 * (10.0 - 15.0 * coordinate + 6.0 * coordinate**2)
     return 1.0 - smoothstep
 
 
@@ -72,14 +68,11 @@ def main() -> None:
 
     span = np.linspace(0.0, 1.0, PLOT_POINT_COUNT)
     root_chord = float(parameters["chord_root"])
-    shape_coefficients = (
-        APC_CONTINUOUS_LOG_Q_SHAPE_BASELINE
-        + np.asarray(parameters["chord_log_q_shape_bias"], dtype=float)
+    shape_coefficients = APC_CONTINUOUS_LOG_Q_SHAPE_BASELINE + np.asarray(
+        parameters["chord_log_q_shape_bias"], dtype=float
     )
     turning_coordinate = _midpoint(parameters["chord_turning_coordinate_bounds"])
-    progression_ratio = _midpoint(
-        parameters["chord_progression_root_ratio_bounds"]
-    )
+    progression_ratio = _midpoint(parameters["chord_progression_root_ratio_bounds"])
     minimum_turning_point = float(parameters["chord_minimum_turning_point"])
     turning_fraction_floor = float(parameters["chord_turning_fraction_floor"])
     turning_exponent = float(parameters["chord_turning_coordinate_exponent"])

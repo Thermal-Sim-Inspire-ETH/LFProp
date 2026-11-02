@@ -21,6 +21,7 @@ OUTPUT_STEM = Path("Figures/apc_10x7e_section_independence")
 SECTION_COUNTS = (6, 8, 12, 16, 24, 32, 48, 64, 96)
 RPM = 7000.0
 V_INF = 0.0
+LINE_WIDTH = 2.4
 
 
 def resample_geometry(geometry: dict, n_sections: int) -> dict:
@@ -151,29 +152,29 @@ def plot_study(records: list[dict[str, float]]) -> None:
                 values,
                 "o-",
                 color=color,
-                linewidth=1.3,
-                markersize=4.0,
+                linewidth=LINE_WIDTH,
+                markersize=6.0,
             )
             reference = values[-1]
             axis.axhline(
                 reference,
                 color="0.25",
                 linestyle="--",
-                linewidth=0.8,
+                linewidth=1.5,
                 label="Referenz",
             )
             axis.axhline(
                 0.99 * reference,
                 color="0.5",
                 linestyle="-.",
-                linewidth=0.8,
+                linewidth=1.5,
                 label=r"$\pm 1\,\%$",
             )
             axis.axhline(
                 1.01 * reference,
                 color="0.5",
                 linestyle="-.",
-                linewidth=0.8,
+                linewidth=1.5,
             )
             axis.set_xlabel("Anzahl aerodynamischer Sektionen")
             axis.set_ylabel(label)
@@ -185,7 +186,7 @@ def plot_study(records: list[dict[str, float]]) -> None:
         for suffix in (".png", ".svg", ".pdf"):
             path = OUTPUT_STEM.with_suffix(suffix)
             path.parent.mkdir(parents=True, exist_ok=True)
-            figure.savefig(path, bbox_inches="tight", pad_inches=0.03)
+            figure.savefig(path, dpi=300, bbox_inches="tight", pad_inches=0.03)
         figure.clear()
 
 

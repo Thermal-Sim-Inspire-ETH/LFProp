@@ -35,7 +35,19 @@ class StressCalculatorTests(unittest.TestCase):
             angular_velocity=1.0,
         )
 
-        np.testing.assert_allclose(stress, (9.75, 3.75, 0.0), rtol=1.0e-12)
+        # Independently integrate c(y)^2*y using exact polynomial antiderivatives.
+        from numpy.polynomial import Polynomial
+
+        r = geometry["r"]
+        chords = geometry["chord"]
+        segment_force = []
+        for i in range(len(r) - 1):
+            slope = (chords[i + 1] - chords[i]) / (r[i + 1] - r[i])
+            chord = Polynomial([chords[i] - slope * r[i], slope])
+            primitive = (chord**2 * Polynomial([0, 1])).integ()
+            segment_force.append(primitive(r[i + 1]) - primitive(r[i]))
+        expected = np.r_[np.cumsum(segment_force[::-1])[::-1], 0] / chords**2
+        np.testing.assert_allclose(stress, expected, rtol=1e-12)
 
     def test_bending_stress_uses_centroid_relative_coordinates(self) -> None:
         geometry = _square_geometry(np.asarray((1.0,)))
@@ -47,8 +59,8 @@ class StressCalculatorTests(unittest.TestCase):
             np.asarray(((0.0, 0.0, 1.0),)),
         )[0]
 
-        np.testing.assert_allclose(stress[[0, 1]], (6.0, -6.0), atol=1.0e-12)
-        np.testing.assert_allclose(stress[[2, 3]], (-6.0, 6.0), atol=1.0e-12)
+        np.testing.assert_allclose(stress[[0, 1]], (-6.0, 6.0), atol=1.0e-12)
+        np.testing.assert_allclose(stress[[2, 3]], (6.0, -6.0), atol=1.0e-12)
 
     def test_resultants_include_three_dimensional_offsets_and_pitching(self) -> None:
         profiles = (
@@ -75,7 +87,82 @@ class StressCalculatorTests(unittest.TestCase):
 
         np.testing.assert_allclose(force[0], (0.0, 1.0, 0.0))
         np.testing.assert_allclose(moment[0], (-1.0, 2.0, 1.0))
-        np.testing.assert_allclose(moment[1], (0.0, 1.0, 0.0))
+        np.testing.assert_allclose(moment[1], (0.0, 0.0, 0.0))
+
+    def test_intrinsic_centrifugal_couple_matches_rotated_rectangle(self):
+        # Uniform rotated 4-by-2 rectangle, centered on the radial axis.
+        # Ixz = (Iz_local-Ix_local)*sin(theta)*cos(theta).
+        angle = np.pi / 6
+        rotation = np.array(
+            [[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]]
+        )
+        polygon = np.array([[-2, -1], [2, -1], [2, 1], [-2, 1]]) @ rotation.T
+        g = _square_geometry(np.ones(3))
+        g["r"] = np.array([0.0, 0.3, 1.0])
+        g["airfoils"] = [polygon] * 3
+        calc = BladeStressCalculator(SimpleNamespace(geometry=g))
+        sections = calc._section_geometry()
+        pos, force, couple = calc._centrifugal_segment_resultants(sections, 2.0, 3.0)
+        F, M = calc._accumulate_resultants(
+            sections,
+            pos,
+            force,
+            np.zeros((3, 3)),
+            np.zeros((3, 3)),
+            centrifugal_moments=couple,
+        )
+        ixz = (8 * 4 / 3 - 8 / 3) * np.sin(angle) * np.cos(angle)
+        np.testing.assert_allclose(M[:, 1], 2 * 9 * ixz * (1 - g["r"]), atol=1e-12)
+        np.testing.assert_allclose(
+            F[:, 1], 2 * 9 * 8 * (1 - g["r"] ** 2) / 2, atol=1e-12
+        )
+        np.testing.assert_allclose(M[:, [0, 2]], 0.0, atol=1e-12)
+
+    def test_nonuniform_strips_recover_uniform_load_and_free_tip(self):
+        g = _square_geometry(np.ones(4))
+        g["r"] = np.array([0.0, 0.2, 0.7, 1.0])
+        calc = BladeStressCalculator(SimpleNamespace(geometry=g))
+        sections = calc._section_geometry()
+        r = g["r"]
+        widths = np.diff(np.r_[0, (r[:-1] + r[1:]) / 2, 1])
+        force = np.c_[np.zeros(4), np.zeros(4), widths]
+        F, M = calc._accumulate_resultants(
+            sections,
+            np.empty((0, 3)),
+            np.empty((0, 3)),
+            force,
+            np.zeros((4, 3)),
+        )
+        np.testing.assert_allclose(F[:, 2], 1 - r, atol=1e-14)
+        np.testing.assert_allclose(M[:, 0], (1 - r) ** 2 / 2, atol=1e-14)
+        np.testing.assert_allclose(F[-1], 0.0, atol=1e-14)
+        np.testing.assert_allclose(M[-1], 0.0, atol=1e-14)
+
+    def test_bending_field_reproduces_moments_by_triangle_quadrature(self):
+        poly = np.array([[0.0, 0.0], [2.0, 0.15], [1.65, 1.0], [0.2, 0.7]])
+        g = _square_geometry(np.ones(2))
+        g["airfoils"] = [poly] * 2
+        calc = BladeStressCalculator(SimpleNamespace(geometry=g))
+        sec = calc._section_geometry()
+        moment = np.array([[1.3, 0.0, -0.7]] * 2)
+        normal = calc._bending_normal_stress(sec, moment)[0]
+        local = poly - sec.centroids[0, [0, 2]]
+        coefficient = np.linalg.lstsq(np.c_[np.ones(4), local], normal, rcond=None)[0]
+        force = mx = mz = 0.0
+        # Signed origin-triangle integration, degree-two exact.
+        for a, b in zip(poly, np.roll(poly, -1, axis=0)):
+            weight = np.linalg.det(np.stack([a, b])) / 6
+            for bary in [
+                (2 / 3, 1 / 6, 1 / 6),
+                (1 / 6, 2 / 3, 1 / 6),
+                (1 / 6, 1 / 6, 2 / 3),
+            ]:
+                q = bary[1] * a + bary[2] * b - sec.centroids[0, [0, 2]]
+                sig = coefficient[0] + q @ coefficient[1:]
+                force += weight * sig
+                mx -= weight * q[1] * sig
+                mz += weight * q[0] * sig
+        np.testing.assert_allclose([force, mx, mz], [0, 1.3, -0.7], atol=1e-12)
 
     def test_static_deformation_integrates_bending_axial_and_twist(self) -> None:
         geometry = _square_geometry(np.ones(3))

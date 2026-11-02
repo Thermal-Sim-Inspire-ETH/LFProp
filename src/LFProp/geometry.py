@@ -9,6 +9,8 @@ from typing import Any
 
 import numpy as np
 
+TRAILING_EDGE_THICKNESS_RATIO = 0.02
+
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -47,6 +49,48 @@ def _resolve_repo_path(
 def _load_pickle(path: Path) -> dict[str, Any]:
     with path.open("rb") as file:
         return pickle.load(file)
+
+
+def set_airfoil_trailing_edge_thickness(coordinates: np.ndarray) -> np.ndarray:
+    """Set the TE gap to 2% chord, blending over the final 5% chord.
+
+    Profiles run from the upper TE through the LE to the lower TE. Preserve
+    x coordinates, the LE, and the TE midpoint. A profile already at the target
+    gap is unchanged, so repeated geometry normalization is idempotent.
+    """
+    profile = np.asarray(coordinates, dtype=np.float64).copy()
+    leading_index = int(np.argmin(profile[:, 0]))
+    leading_x = profile[leading_index, 0]
+    chord_length = max(profile[0, 0], profile[-1, 0]) - leading_x
+    gap = profile[0, 1] - profile[-1, 1]
+    correction = 0.5 * (TRAILING_EDGE_THICKNESS_RATIO * chord_length - gap)
+    for indices, endpoint, sign in (
+        (slice(None, leading_index + 1), 0, 1.0),
+        (slice(leading_index, None), -1, -1.0),
+    ):
+        chord = profile[endpoint, 0] - leading_x
+        if chord <= 0:
+            raise ValueError(
+                "Airfoil surfaces must run from trailing edge to leading edge."
+            )
+        x_over_c = (profile[indices, 0] - leading_x) / chord
+        t = np.clip((x_over_c - 0.95) / 0.05, 0.0, 1.0)
+        # Quintic smoothstep: zero first and second correction derivatives
+        # at both ends, preserving the original surface tangent and curvature.
+        weight = t**3 * (10.0 - 15.0 * t + 6.0 * t**2)
+        profile[indices, 1] += sign * correction * weight
+    return profile
+
+
+def with_trailing_edge_thickness(geometry: Mapping[str, Any]) -> dict[str, Any]:
+    """Copy a blade and enforce the TE assumption outside its physical hub."""
+    result = dict(geometry)
+    profiles = np.asarray(geometry["airfoils"], dtype=np.float64).copy()
+    for index, radius in enumerate(geometry["r"]):
+        if radius > float(geometry["hub_radius"]):
+            profiles[index] = set_airfoil_trailing_edge_thickness(profiles[index])
+    result["airfoils"] = profiles
+    return result
 
 
 def normalize_propeller_geometry(

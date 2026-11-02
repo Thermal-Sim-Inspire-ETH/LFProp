@@ -1,0 +1,287 @@
+{
+  "environment": {
+    "platform": "Linux-7.0.0-38-generic-x86_64-with-glibc2.43",
+    "processor": "",
+    "torch_threads": 1,
+    "blas_threads": 1,
+    "torch_version": "2.14.0+cu130"
+  },
+  "settings": {
+    "config": "optimization_ffd_config.toml",
+    "sample": "zero FFD displacement, reference tip radius",
+    "timesteps": 72,
+    "observers": 200,
+    "advance_ratios": [
+      0.0,
+      0.3,
+      0.6
+    ],
+    "stations": 51,
+    "panel_chunk": 4,
+    "polar_workers": 4
+  },
+  "startup_s": 16.64383637101855,
+  "warmup": {
+    "wall_s": 24.20755913492758,
+    "stages_s": {
+      "Geometry": 0.00014793197624385357,
+      "BEMT search": 11.275518672075123,
+      "BEMT final": 1.3315577510511503,
+      "F1A setup": 0.004651670111343265,
+      "F1A run": 0.8041399999056011,
+      "BPM setup": 0.003631914034485817,
+      "BPM run": 9.845278369029984,
+      "Stress": 0.8975821420317516,
+      "Other": 0.04505068471189588
+    },
+    "calls": {
+      "Geometry": 1,
+      "BEMT search": 13,
+      "BEMT final": 3,
+      "F1A setup": 3,
+      "F1A run": 3,
+      "BPM setup": 3,
+      "BPM run": 3,
+      "Stress": 3
+    },
+    "selected_rpm": 7001.953125,
+    "outputs": [
+      [
+        1.00003346701847,
+        -1.0011288654691883,
+        -0.0005581135652507074,
+        0.0006170460698053937
+      ]
+    ]
+  },
+  "acoustics": {
+    "compact": [
+      {
+        "bemt_s": 0.46702669002115726,
+        "setup_s": 0.001615190994925797,
+        "run_s": 0.25856491702143103,
+        "acoustic_total_s": 0.2601801080163568,
+        "sources_per_blade": 46,
+        "observer_chunk": 1000
+      },
+      {
+        "bemt_s": 0.59648879209999,
+        "setup_s": 0.0037495590513572097,
+        "run_s": 0.3400813080370426,
+        "acoustic_total_s": 0.3438308670883998,
+        "sources_per_blade": 46,
+        "observer_chunk": 1000
+      }
+    ],
+    "panel_32": [
+      {
+        "bemt_s": 0.48817468096967787,
+        "setup_s": 0.13350357895251364,
+        "run_s": 20.589255510945804,
+        "acoustic_total_s": 20.722759089898318,
+        "sources_per_blade": 2983,
+        "observer_chunk": 4
+      },
+      {
+        "bemt_s": 0.5220048499759287,
+        "setup_s": 0.17562768701463938,
+        "run_s": 25.058015684015118,
+        "acoustic_total_s": 25.233643371029757,
+        "sources_per_blade": 2983,
+        "observer_chunk": 4
+      }
+    ],
+    "compact_matched_chunk": [
+      {
+        "bemt_s": 0.5730995499761775,
+        "setup_s": 0.0019850149983540177,
+        "run_s": 0.24741306505165994,
+        "acoustic_total_s": 0.24939808005001396,
+        "sources_per_blade": 46,
+        "observer_chunk": 4
+      },
+      {
+        "bemt_s": 0.5089494140120223,
+        "setup_s": 0.0016146199777722359,
+        "run_s": 0.2148629049770534,
+        "acoustic_total_s": 0.21647752495482564,
+        "sources_per_blade": 46,
+        "observer_chunk": 4
+      }
+    ],
+    "panel_8": [
+      {
+        "bemt_s": 0.6075408540200442,
+        "setup_s": 0.24923651793505996,
+        "run_s": 5.643281136988662,
+        "acoustic_total_s": 5.892517654923722,
+        "sources_per_blade": 775,
+        "observer_chunk": 4
+      },
+      {
+        "bemt_s": 0.5094346720725298,
+        "setup_s": 0.11633743392303586,
+        "run_s": 4.217524450039491,
+        "acoustic_total_s": 4.333861883962527,
+        "sources_per_blade": 775,
+        "observer_chunk": 4
+      }
+    ],
+    "panel_16": [
+      {
+        "bemt_s": 0.5011601520236582,
+        "setup_s": 0.1415077339624986,
+        "run_s": 11.11452110297978,
+        "acoustic_total_s": 11.256028836942278,
+        "sources_per_blade": 1511,
+        "observer_chunk": 4
+      },
+      {
+        "bemt_s": 0.5482172820484266,
+        "setup_s": 0.14976922504138201,
+        "run_s": 10.756169124972075,
+        "acoustic_total_s": 10.905938350013457,
+        "sources_per_blade": 1511,
+        "observer_chunk": 4
+      }
+    ]
+  },
+  "full": {
+    "compact": [
+      {
+        "wall_s": 22.349483862053603,
+        "stages_s": {
+          "Geometry": 0.00023150700144469738,
+          "BEMT search": 10.13821478409227,
+          "BEMT final": 1.1235825280891731,
+          "F1A setup": 0.005401143920607865,
+          "F1A run": 0.8746131219668314,
+          "BPM setup": 0.004003800102509558,
+          "BPM run": 9.314410946913995,
+          "Stress": 0.8517908579669893,
+          "Other": 0.037235171999782324
+        },
+        "calls": {
+          "Geometry": 1,
+          "BEMT search": 13,
+          "BEMT final": 3,
+          "F1A setup": 3,
+          "F1A run": 3,
+          "BPM setup": 3,
+          "BPM run": 3,
+          "Stress": 3
+        },
+        "selected_rpm": 7001.953125,
+        "outputs": [
+          [
+            1.00003346701847,
+            -1.0011288654691883,
+            -0.0005581135652507074,
+            0.0006170460698053937
+          ]
+        ]
+      },
+      {
+        "wall_s": 23.987644928973168,
+        "stages_s": {
+          "Geometry": 0.00016964401584118605,
+          "BEMT search": 10.626770135131665,
+          "BEMT final": 1.1870730749797076,
+          "F1A setup": 0.005103858886286616,
+          "F1A run": 0.8787269450258464,
+          "BPM setup": 0.0032924041152000427,
+          "BPM run": 10.354540821979754,
+          "Stress": 0.8819415230536833,
+          "Other": 0.05002652178518474
+        },
+        "calls": {
+          "Geometry": 1,
+          "BEMT search": 13,
+          "BEMT final": 3,
+          "F1A setup": 3,
+          "F1A run": 3,
+          "BPM setup": 3,
+          "BPM run": 3,
+          "Stress": 3
+        },
+        "selected_rpm": 7001.953125,
+        "outputs": [
+          [
+            1.00003346701847,
+            -1.0011288654691883,
+            -0.0005581135652507074,
+            0.0006170460698053937
+          ]
+        ]
+      }
+    ],
+    "panel_32": [
+      {
+        "wall_s": 87.28507199394517,
+        "stages_s": {
+          "Geometry": 9.302992839366198e-05,
+          "BEMT search": 9.949772194609977,
+          "BEMT final": 1.2094990339828655,
+          "F1A setup": 0.4473691099556163,
+          "F1A run": 64.9658204499865,
+          "BPM setup": 0.0036618970334529877,
+          "BPM run": 9.684584049857222,
+          "Stress": 0.8288372898241505,
+          "Other": 0.19543493876699358
+        },
+        "calls": {
+          "Geometry": 1,
+          "BEMT search": 13,
+          "BEMT final": 3,
+          "F1A setup": 3,
+          "F1A run": 3,
+          "BPM setup": 3,
+          "BPM run": 3,
+          "Stress": 3
+        },
+        "selected_rpm": 7001.953125,
+        "outputs": [
+          [
+            1.00003346701847,
+            -0.9696856766701158,
+            -0.0005581135652507074,
+            0.0006170460698053937
+          ]
+        ]
+      },
+      {
+        "wall_s": 94.29324137198273,
+        "stages_s": {
+          "Geometry": 0.00024051102809607983,
+          "BEMT search": 11.118187686894089,
+          "BEMT final": 1.3397469549672678,
+          "F1A setup": 0.4596906058723107,
+          "F1A run": 71.38026278396137,
+          "BPM setup": 0.004523178096860647,
+          "BPM run": 8.843774658045731,
+          "Stress": 0.9161559760104865,
+          "Other": 0.23065901710651815
+        },
+        "calls": {
+          "Geometry": 1,
+          "BEMT search": 13,
+          "BEMT final": 3,
+          "F1A setup": 3,
+          "F1A run": 3,
+          "BPM setup": 3,
+          "BPM run": 3,
+          "Stress": 3
+        },
+        "selected_rpm": 7001.953125,
+        "outputs": [
+          [
+            1.00003346701847,
+            -0.9696856766701158,
+            -0.0005581135652507074,
+            0.0006170460698053937
+          ]
+        ]
+      }
+    ]
+  }
+}

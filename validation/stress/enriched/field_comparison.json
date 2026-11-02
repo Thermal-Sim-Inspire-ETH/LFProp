@@ -1,0 +1,16 @@
+[
+  {
+    "subdivisions": 2,
+    "peak_on_FEM_skin_MPa": 94.55181794619826,
+    "normalized_stress_rmse": 0.028482883230430373,
+    "stress_rmse_MPa": 2.2992612786381557,
+    "hotspot_jaccard": 0.6595173269281133
+  },
+  {
+    "subdivisions": 4,
+    "peak_on_FEM_skin_MPa": 97.76210934538102,
+    "normalized_stress_rmse": 0.023645807745798803,
+    "stress_rmse_MPa": 2.255909105873615,
+    "hotspot_jaccard": 0.7577030828475347
+  }
+]

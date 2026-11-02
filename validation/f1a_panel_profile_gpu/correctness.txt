@@ -1,0 +1,13 @@
+Command (run with GPU access outside the filesystem sandbox):
+MPLCONFIGDIR=/tmp/mpl OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 .venv/bin/python -m pytest tests/test_f1a_panel.py -q
+
+Result:
+11 passed in 11.77s
+
+Coverage:
+5 shared checks on CPU and 5 on CUDA: uniform-pressure force conservation,
+pressure-load convention, independently differentiated thickness potential,
+observer/candidate batching, and input validation.
+1 additional direct CPU/CUDA comparison of compact and 32-panel waveforms and
+OSPL at two off-axis observers (72 samples). It asserts CUDA-resident output
+and load tensors. Tolerances: pressure rtol=0.001, atol=2e-5 Pa; OSPL atol=0.03 dB.

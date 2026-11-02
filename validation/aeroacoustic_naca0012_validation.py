@@ -43,6 +43,7 @@ REFERENCE_PRESSURE_PA = 20.0e-6
 NASA_SPAN_M = 0.4572
 NASA_OBSERVER_DISTANCE_M = 1.22
 ONE_THIRD_OCTAVE_RATIO = 2.0 ** (1.0 / 6.0) - 2.0 ** (-1.0 / 6.0)
+LINE_WIDTH = 2.4
 
 
 @dataclass(frozen=True)
@@ -233,7 +234,13 @@ def _save_validation_scatter(spectra: list[Spectrum], output_dir: Path) -> None:
             alpha=0.55,
             edgecolors="none",
         )
-        axis.plot([lower, upper], [lower, upper], color="0.2", linestyle="--")
+        axis.plot(
+            [lower, upper],
+            [lower, upper],
+            color="0.2",
+            linestyle="--",
+            linewidth=LINE_WIDTH,
+        )
         error = predicted[finite] - measured[finite]
         rmse = np.sqrt(np.mean(error**2))
         bias = np.mean(error)
@@ -254,7 +261,7 @@ def _save_validation_scatter(spectra: list[Spectrum], output_dir: Path) -> None:
     for suffix in ("png", "pdf"):
         figure.savefig(
             output_dir / f"naca0012_tbl_validation_scatter.{suffix}",
-            dpi=220,
+            dpi=300,
             bbox_inches="tight",
         )
     plt.close(figure)
@@ -299,16 +306,19 @@ def main() -> None:
             selected.frequency_hz,
             selected.measured_scaled_spl_db,
             "o",
+            markersize=6,
             label="NASA-Messung",
         )
         axis.semilogx(
             selected.frequency_hz,
             selected.bpm_scaled_spl_db,
+            linewidth=LINE_WIDTH,
             label="BPM",
         )
         axis.semilogx(
             selected.frequency_hz,
             selected.amiet_scaled_spl_db,
+            linewidth=LINE_WIDTH,
             label="Amiet",
         )
         axis.set_xlabel("Frequenz in Hz")
@@ -318,7 +328,7 @@ def main() -> None:
         figure.tight_layout()
         figure.savefig(
             args.output_dir / "naca0012_tbl_validation.png",
-            dpi=220,
+            dpi=300,
         )
         figure.savefig(args.output_dir / "naca0012_tbl_validation.pdf")
         plt.close(figure)

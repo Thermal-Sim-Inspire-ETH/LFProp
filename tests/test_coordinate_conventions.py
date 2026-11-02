@@ -3,6 +3,7 @@ from __future__ import annotations
 import pickle
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -14,8 +15,11 @@ from LFProp import Propeller
 from LFProp.Analyze import BladeStressCalculator, Kinematics, Simulation
 from LFProp.Analyze.acoustic_metrics import get_downward_hemisphere_acoustic_intensity
 from LFProp.Optimize.launcher import PymooProblemAdapter, RuntimeCallback
-from LFProp.Optimize.plotting import LiveOptimizationPlotter
-from LFProp.Optimize.problem import ProblemOutputs
+from LFProp.Optimize.plotting import (
+    LiveOptimizationPlotter,
+    _highest_hypervolume_contributor,
+)
+from LFProp.Optimize.problem import CandidateEvaluation, ProblemOutputs
 
 
 def _test_geometry() -> dict:
@@ -75,6 +79,189 @@ class CoordinateConventionTests(unittest.TestCase):
 
 
 class OptimizationCallbackTests(unittest.TestCase):
+    def test_live_plotter_batches_and_renders_hypervolume_contributor(self) -> None:
+        def event(fom: float, intensity: float, index: int) -> CandidateEvaluation:
+            return CandidateEvaluation(
+                geometry={},
+                rpm=7000.0,
+                tip_radius=0.127,
+                figure_of_merit=fom,
+                acoustic_intensity=intensity,
+                thrust=1.0,
+                max_stress=1.0,
+                von_mises_stress=None,
+                feasible=True,
+                violates_thrust=False,
+                violates_stress=False,
+                error=None,
+                run_index=1,
+                generation=2,
+                evaluation_number=index,
+                batch_index=index,
+                batch_size=3,
+                objectives_are_relative=True,
+            )
+
+        low_noise = event(0.5, 0.2, 1)
+        candidates = [low_noise, event(0.8, 0.8, 2), event(0.4, 0.9, 3)]
+        self.assertIs(
+            _highest_hypervolume_contributor(candidates, np.asarray([0.0, 1.0])),
+            low_noise,
+        )
+
+        # Identical objective pairs represent the same front point; they must
+        # not cancel each other's contribution and select a worse alternative.
+        duplicate = event(0.5, 0.2, 3)
+        self.assertIs(
+            _highest_hypervolume_contributor(
+                [*candidates, duplicate], np.asarray([0.0, 1.0])
+            ),
+            low_noise,
+        )
+        self.assertIsNone(
+            _highest_hypervolume_contributor(
+                [event(0.5, 1.0, 1), event(-0.1, 0.2, 2)],
+                np.asarray([0.0, 1.0]),
+            )
+        )
+        # Check direct exclusive rectangles against independent Pymoo HV
+        # differences, including a reference with a nonzero first coordinate.
+        from pymoo.indicators.hv import HV
+
+        rng = np.random.default_rng(17)
+        for _ in range(20):
+            points = [
+                event(float(f), float(n), i)
+                for i, (f, n) in enumerate(rng.random((20, 2)))
+            ]
+            reference = np.asarray([0.2, 0.9])
+            objectives = np.asarray(
+                [[-p.figure_of_merit, p.acoustic_intensity] for p in points]
+            )
+            nondominated = [
+                i
+                for i, point in enumerate(objectives)
+                if not np.any(
+                    np.all(objectives <= point, axis=1)
+                    & np.any(objectives < point, axis=1)
+                )
+            ]
+            points = [points[i] for i in nondominated]
+            objectives = objectives[nondominated]
+            indicator = HV(ref_point=reference)
+            total = indicator(objectives)
+            contributions = [
+                total - indicator(np.delete(objectives, i, axis=0))
+                for i in range(len(points))
+            ]
+            self.assertIs(
+                _highest_hypervolume_contributor(points, reference),
+                points[int(np.argmax(contributions))],
+            )
+
+        with tempfile.TemporaryDirectory() as directory:
+            plotter = LiveOptimizationPlotter(
+                output_path=Path(directory) / "progress.png",
+                ref_point=[0.0, 1.0],
+            )
+            try:
+                plotter.reset(run_index=1)
+                with (
+                    patch.object(plotter, "_refresh") as refresh,
+                    patch.object(plotter, "_draw_objective_space") as draw_objectives,
+                    patch.object(plotter, "_draw_propeller") as draw_propeller,
+                    patch.object(plotter, "_draw_spanwise_distributions"),
+                ):
+                    plotter.update(candidates[0])
+                    plotter.update(candidates[1])
+                    refresh.assert_not_called()
+                    draw_objectives.assert_not_called()
+
+                    plotter.update(candidates[2])
+
+                    refresh.assert_called_once_with()
+                    draw_objectives.assert_called_once()
+                    draw_propeller.assert_called_once_with(low_noise)
+                    self.assertEqual(len(plotter.events), 3)
+
+                    # New offspring can all be dominated by earlier designs.
+                    draw_propeller.reset_mock()
+                    for index in range(1, 4):
+                        plotter.update(event(0.3, 0.95, index))
+                    draw_propeller.assert_called_once_with(low_noise)
+                    self.assertEqual(len(plotter.events), 6)
+                    self.assertEqual(len(plotter._pareto_candidates), 2)
+
+                    # A new run must not retain the previous run's geometry.
+                    plotter.reset(run_index=2)
+                    self.assertEqual(plotter._pareto_candidates, [])
+            finally:
+                plotter.close()
+
+    def test_live_plotter_greys_out_hub_geometry(self) -> None:
+        profile = np.asarray(
+            ((1.0, 0.0), (0.0, 0.1), (0.0, -0.1), (1.0, 0.0)),
+            dtype=float,
+        )
+        geometry = {
+            "r": np.asarray((0.0, 0.2, 0.4)),
+            "chord": np.asarray((0.40, 0.25, 0.10)),
+            "twist": np.asarray((0.0, 0.0, 15.0)),
+            "sweep": np.zeros(3),
+            "rake": np.zeros(3),
+            "airfoils": np.repeat(profile[None, :, :], 3, axis=0),
+            "hub_radius": 0.2,
+            "tip_radius": 0.5,
+        }
+        event = CandidateEvaluation(
+            geometry=geometry,
+            rpm=6000.0,
+            tip_radius=0.5,
+            figure_of_merit=0.5,
+            acoustic_intensity=1.0e-6,
+            thrust=1.0,
+            max_stress=None,
+            von_mises_stress=None,
+            feasible=True,
+            violates_thrust=False,
+            violates_stress=False,
+            error=None,
+            run_index=1,
+            generation=1,
+            evaluation_number=1,
+            batch_index=1,
+            batch_size=1,
+        )
+
+        with tempfile.TemporaryDirectory() as directory:
+            plotter = LiveOptimizationPlotter(
+                output_path=Path(directory) / "progress.png",
+            )
+            try:
+                plotter._draw_spanwise_distributions(event)
+                self.assertEqual(len(plotter.chord_axis.patches), 1)
+                self.assertEqual(plotter.chord_axis.lines[-1].get_color(), "0.68")
+
+                plotter._draw_propeller(event)
+                section_colors = [
+                    line.get_color() for line in plotter.geometry_axis.lines
+                ]
+                self.assertEqual(section_colors[:2], ["0.68", "0.68"])
+                self.assertNotEqual(section_colors[2], "0.68")
+
+                stressed_event = replace(
+                    event,
+                    von_mises_stress=np.full((3, 4), 1.0e6),
+                )
+                plotter._draw_propeller(stressed_event)
+                self.assertEqual(
+                    [line.get_color() for line in plotter.geometry_axis.lines],
+                    ["0.68", "0.68"],
+                )
+                self.assertEqual(len(plotter.geometry_axis.collections), 1)
+            finally:
+                plotter.close()
+
     def test_runtime_callback_writes_generation_checkpoint(self) -> None:
         class FakePopulation:
             def __init__(self) -> None:
@@ -115,9 +302,7 @@ class OptimizationCallbackTests(unittest.TestCase):
         np.testing.assert_allclose(result["G"], [[1.0, 1.0]])
         self.assertEqual(len(result["hv_history"]), 1)
         self.assertEqual(len(result["points_history"]), 1)
-        np.testing.assert_allclose(
-            result["points_history"][0]["design_rpm"], [6125.0]
-        )
+        np.testing.assert_allclose(result["points_history"][0]["design_rpm"], [6125.0])
 
     def test_pymoo_adapter_attaches_evaluated_design_rpms(self) -> None:
         class FakeProblem:
@@ -127,9 +312,12 @@ class OptimizationCallbackTests(unittest.TestCase):
                     [[0.0, 0.0], [1.0, 1.0]], dtype=torch.float64
                 )
                 self.last_design_rpms = None
+                self.last_condition_rpms = None
+                self.min_thrust = np.ones(1)
 
             def __call__(self, x: torch.Tensor, **_kwargs: object) -> torch.Tensor:
                 self.last_design_rpms = np.asarray([5100.0, 6200.0])
+                self.last_condition_rpms = self.last_design_rpms[:, None]
                 return torch.tensor(
                     [[0.8, -0.2, -0.1, -0.2], [0.7, -0.3, -0.2, -0.1]],
                     dtype=torch.float64,
@@ -225,24 +413,26 @@ class OptimizationReferenceCalibrationTests(unittest.TestCase):
         problem = object.__new__(ProblemOutputs)
         problem.environment = SimpleNamespace(p_ref=2.0, rho=1.25, a_inf=340.0)
         problem.n_downward_hemisphere_observers = 2
+        problem.hemisphere_weights = np.array([0.25, 0.75])
         problem.sphere_radius = 5.0
         problem.calculate_contour_area = False
 
         # The A-weighted levels are converted back to pressure ratios before
         # combining the incoherent F1A and broadband contributions.
         f1a_oaspl = torch.tensor([10.0, 20.0])
-        broadband_oaspl = torch.tensor([20.0, 10.0])
+        broadband_oaspl = torch.tensor([20.0, 20.0])
         intensity, area = problem._acoustic_metrics_from_levels(
             f1a_oaspl,
             broadband_oaspl,
         )
 
-        expected_pressure_squared = 2.0**2 * np.array([110.0, 110.0])
+        expected_pressure_squared = 2.0**2 * np.array([110.0, 200.0])
         expected_intensity = get_downward_hemisphere_acoustic_intensity(
             expected_pressure_squared,
             radius=5.0,
             density=1.25,
             speed_of_sound=340.0,
+            weights=problem.hemisphere_weights,
         )
         self.assertAlmostEqual(intensity, expected_intensity)
         self.assertIsNone(area)

@@ -1,0 +1,5 @@
+SOURCE = \
+$(FOAM_APP)/solvers/stressAnalysis/solidEquilibriumDisplacementFoam/tractionDisplacementCorrection/tractionDisplacementCorrectionFvPatchVectorField.C \
+apcSolidEquilibriumFoam.C \
+
+# sources

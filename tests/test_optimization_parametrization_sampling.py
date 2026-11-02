@@ -5,15 +5,18 @@ from math import comb
 import numpy as np
 
 from LFProp.Optimize.design_space import generate_bounds
+from LFProp.Optimize.geometry_generation import extend_hub_section_with_ellipses
 from LFProp.Optimize.plotting import (
     build_optimized_blade_section_mesh_numpy,
     sample_parametrized_chord_twist,
 )
 from LFProp.Optimize.problem import (
     APC_CONTINUOUS_LOG_Q_BASELINE,
+    ProblemOutputs,
     _apc_continuous_chord_distribution,
     _apc_peak_tail_twist_distribution,
     _apc_turning_chord_distribution,
+    _CandidateWork,
 )
 
 
@@ -29,10 +32,7 @@ def _blade() -> dict[str, object]:
         axis=1,
     )
     chord = basis @ chord_controls
-    twist = 5.0 + 15.0 * (
-        ((radii + 0.2) ** -1.5 - 1.2**-1.5)
-        / (0.2**-1.5 - 1.2**-1.5)
-    )
+    twist = 5.0 + 15.0 * (((radii + 0.2) ** -1.5 - 1.2**-1.5) / (0.2**-1.5 - 1.2**-1.5))
     profile = np.array(
         [[1.0, 0.0], [0.5, 0.1], [0.0, 0.0], [0.5, -0.1]],
         dtype=float,
@@ -119,9 +119,115 @@ def test_continuous_chord_and_peak_tail_twist_can_be_sampled() -> None:
         _apc_peak_tail_twist_distribution(
             query,
             twist_parameters,
+            r_hub=0.0,
             r_tip=1.0,
         ),
     )
+
+
+def test_peak_tail_twist_starts_at_zero_at_nonzero_hub_radius() -> None:
+    hub_radius = 0.25
+    tip_radius = 1.0
+    radii = np.array([hub_radius, 0.30, 0.50, tip_radius])
+    parameters = np.array([35.0, 8.0, 0.15, 2.0])
+
+    twist = _apc_peak_tail_twist_distribution(
+        radii,
+        parameters,
+        r_hub=hub_radius,
+        r_tip=tip_radius,
+    )
+
+    assert twist[0] == 0.0
+    assert twist[-1] == parameters[1]
+
+
+def test_parametrized_sampling_uses_stored_inboard_transition() -> None:
+    blade = _blade()
+    hub_radius = 0.25
+    blade["twist"][0] = 0.0
+    blade["metadata"]["geometry"] = {
+        "hub_radius_m": hub_radius,
+        "inboard_extension_radius_m": 0.0,
+        "tip_radius_m": 1.0,
+    }
+    blade["metadata"]["twist"] = {
+        "family": "zero_hub_peak_tail",
+        "peak_deg": 35.0,
+        "tip_deg": 8.0,
+        "peak_span_fraction": 0.15,
+        "exponent": 2.0,
+    }
+    query = np.array([0.0, hub_radius, 0.5, 1.0])
+
+    chord, twist = sample_parametrized_chord_twist(blade, query)
+
+    np.testing.assert_allclose(chord[0], blade["chord"][0])
+    assert twist[0] == twist[1] == 0.0
+
+
+def test_hub_extension_morphs_from_ellipse_to_first_real_section() -> None:
+    profile = np.array(
+        [[1.0, 0.0], [0.5, 0.1], [0.0, 0.0], [0.5, -0.1]],
+        dtype=float,
+    )
+    hub_radius = 0.01
+    blade = {
+        "r": np.array([hub_radius, 0.014, 0.018]),
+        "chord": np.array([0.016, 0.018, 0.020]),
+        "twist": np.array([0.0, 20.0, 30.0]),
+        "sweep": np.array([0.008, 0.0085, 0.009]),
+        "rake": np.array([0.0, 0.003, 0.004]),
+        "airfoils": np.repeat(profile[None, :, :], 3, axis=0),
+        "hub_radius": hub_radius,
+        "hub_geometry_key": "E-PERF",
+    }
+
+    extended = extend_hub_section_with_ellipses(blade)
+
+    hub_index = int(np.flatnonzero(np.isclose(extended["r"], hub_radius))[0])
+    assert extended["r"][0] == 0.0
+    assert hub_index > 1
+    assert extended["chord"][0] == 2.0 * hub_radius
+    np.testing.assert_array_equal(extended["twist"][: hub_index + 1], 0.0)
+    np.testing.assert_array_equal(extended["airfoils"][hub_index], profile)
+    assert not np.allclose(extended["airfoils"][0], profile)
+
+
+def test_failed_candidate_with_partial_conditions_can_be_reported() -> None:
+    events = []
+    problem = object.__new__(ProblemOutputs)
+    problem.min_thrust = np.ones(3)
+    problem.reference_max_stress = np.ones(3)
+    problem.material_strength = None
+    problem.objectives_are_relative = True
+    problem.candidate_callback = events.append
+    candidate = _CandidateWork(
+        shape=np.zeros(1),
+        nominal_rpm=7_000.0,
+        tip_radius=0.127,
+        geometry={},
+        rpm=7_000.0,
+        thrust=3.0,
+        condition_results=[(0.5, 1.0, None, 10.0, np.array([10.0]))],
+        output=[0.0, -1e6, 1.0, 10.0],
+        error="mean_square_pressure must be finite and non-negative.",
+    )
+
+    problem._report_population_candidate(
+        candidate,
+        index=0,
+        batch_size=1,
+        run_index=1,
+        generation=3,
+        evaluation_start=101,
+    )
+
+    assert len(events) == 1
+    assert events[0].error == candidate.error
+    assert events[0].max_stress is None
+    assert events[0].von_mises_stress is None
+    assert not events[0].feasible
 
 
 def test_continuous_chord_root_is_independent_of_outboard_progression() -> None:
@@ -233,19 +339,14 @@ def test_turning_chord_contains_the_legacy_continuous_family() -> None:
         progression_root_chord=progression_root,
         root_blend_end_fraction=0.2,
     )
-    shape = (
-        APC_CONTINUOUS_LOG_Q_BASELINE[:-1]
-        - APC_CONTINUOUS_LOG_Q_BASELINE[-1]
-    )
+    shape = APC_CONTINUOUS_LOG_Q_BASELINE[:-1] - APC_CONTINUOUS_LOG_Q_BASELINE[-1]
     nodes, weights = np.polynomial.legendre.leggauss(64)
     nodes = (nodes + 1.0) / 2.0
     weights = weights / 2.0
     degree = shape.size
     basis = np.stack(
         [
-            comb(degree, index)
-            * nodes**index
-            * (1.0 - nodes) ** (degree - index)
+            comb(degree, index) * nodes**index * (1.0 - nodes) ** (degree - index)
             for index in range(degree + 1)
         ],
         axis=1,

@@ -1,0 +1,8 @@
+{
+  "definition": "For traction sigma dot e_y on a +y cut: Mx=-integral(z*sigma_yy)dA and Mz=integral(x*sigma_yy)dA.",
+  "relative_moment_error": 1.9999999999999991,
+  "relative_error_against_negative_moment": 9.775736959402193e-15,
+  "opposite_bending_sign_detected": true,
+  "sign_corrected_beam_peak_MPa": 157.84196840176054,
+  "production_code_modified": false
+}

@@ -15,6 +15,7 @@ from ..acoustic_metrics import (
 )
 from ..kinematics import Kinematics
 from ._bpm_common import safe_log10
+from ._common import observer_tensor
 from ._retarded_geometry import _interpolate_reception_time_values
 from .bpm import BPM
 from .bpm_components import lbl, tbl, teb, ti, tv
@@ -67,7 +68,23 @@ def run_f1a_batch(
     """Return batched F1A ``(OSPL, OASPL)`` arrays with shape ``(N, O)``."""
     _require_compatible(models)
     first = models[0]
-    observer_values = torch.as_tensor(
+    # The vectorized kernel below evaluates compact volume thickness sources.
+    # Surface models use their own thickness hook and the shared scalar runner.
+    from .f1a_panel import F1APanel
+
+    if any(isinstance(model, F1APanel) for model in models):
+        for model in models:
+            model.run(
+                observers,
+                model.propeller.simulation.duration,
+                n_observer_times=model.n_source_times,
+                observer_batch_size=observer_batch_size,
+            )
+        return (
+            torch.stack([model.ospl for model in models]),
+            torch.stack([model.oaspl for model in models]),
+        )
+    observer_values = observer_tensor(
         observers,
         dtype=first.dtype,
         device=first.device,
@@ -100,22 +117,14 @@ def run_f1a_batch(
         [model.kinematics.section_jerk_global_frame[:, :, mask] for model in models]
     )
     loads = torch.stack([model.global_loads for model in models])
-    load_derivative = torch.stack(
-        [model.global_load_derivative for model in models]
-    )
+    load_derivative = torch.stack([model.global_load_derivative for model in models])
     thickness = torch.stack([model.thickness_strength for model in models])
     dipole = torch.stack([model.dipole_strength for model in models])
     sound_speed = torch.stack([model.a_inf for model in models])
     source_time = torch.stack([model.kinematics.source_times for model in models])
-    rotation_period = torch.as_tensor(
-        [60.0 / model.rpm for model in models],
-        dtype=first.dtype,
-        device=first.device,
-    )
     samples_per_rotation = first.propeller.simulation.timesteps_per_revolution
     if any(
-        model.propeller.simulation.timesteps_per_revolution
-        != samples_per_rotation
+        model.propeller.simulation.timesteps_per_revolution != samples_per_rotation
         for model in models[1:]
     ):
         raise ValueError("Batched F1A models must use the same temporal grid.")
@@ -143,20 +152,16 @@ def run_f1a_batch(
         r1 = torch.sum(rhat * rv1, dim=-1)
         rv2 = -y2
         r2 = (
-            torch.sum(rv1 * rv1, dim=-1)
-            + torch.sum(rv * rv2, dim=-1)
-            - r1.square()
+            torch.sum(rv1 * rv1, dim=-1) + torch.sum(rv * rv2, dim=-1) - r1.square()
         ) * distance_inverse
         rv3 = -y3
         sound = sound_speed[:, None, None, None, None]
         mach_r = torch.sum((-rv1 / sound[..., None]) * rhat, dim=-1)
         inverse_sq = distance_inverse.square()
-        rhat1 = rv1 * distance_inverse[..., None] - (
-            r1 * inverse_sq
-        )[..., None] * rv
-        mach_r1 = (
-            torch.sum(rv2 * rhat, dim=-1) + torch.sum(rv1 * rhat1, dim=-1)
-        ) / (-sound)
+        rhat1 = rv1 * distance_inverse[..., None] - (r1 * inverse_sq)[..., None] * rv
+        mach_r1 = (torch.sum(rv2 * rhat, dim=-1) + torch.sum(rv1 * rhat1, dim=-1)) / (
+            -sound
+        )
         rhat2 = (
             (2.0 * r1.square() * inverse_sq * distance_inverse)[..., None] * rv
             - (r2 * inverse_sq)[..., None] * rv
@@ -176,10 +181,7 @@ def run_f1a_batch(
         r11_factor = -distance_inverse * r1 + r01 * mach_r1
         r11_dot = r11_factor * r11
         r11_dotdot = (
-            -r10_dot * r1
-            - distance_inverse * r2
-            + r01_dot * mach_r1
-            + r01 * mach_r2
+            -r10_dot * r1 - distance_inverse * r2 + r01_dot * mach_r1 + r01 * mach_r2
         ) * r11 + r11_factor * r11_dot
         c1a = r01.square() * r11_dotdot + r01 * r01_dot * r11_dot
         p_m = c1a * thickness[:, None, None, None, :]
@@ -200,9 +202,10 @@ def run_f1a_batch(
             - source_position[..., None, :],
             dim=-1,
         )
-        reception = source_time[:, :, None, None, None] + distance / sound_speed[
-            :, None, None, None, None
-        ]
+        reception = (
+            source_time[:, :, None, None, None]
+            + distance / sound_speed[:, None, None, None, None]
+        )
         extended_reception = torch.cat(
             (
                 reception,
@@ -274,10 +277,7 @@ def _batched_tip_vortex_noise(
     area = torch.trapz(chord, radius, dim=1)
     mean_chord = area / (radius[:, -1] - radius[:, 0])
     correction = torch.stack(
-        [
-            tv.aspect_ratio_correction(value)
-            for value in radius[:, -1] / mean_chord
-        ]
+        [tv.aspect_ratio_correction(value) for value in radius[:, -1] / mean_chord]
     )
     alpha_tip = correction * alpha[:, -1]
     length_tip = chord[:, -1] * 0.008 * alpha_tip
@@ -285,13 +285,9 @@ def _batched_tip_vortex_noise(
     width_tip = section_width[:, -1]
     mach_max = mach_tip * (1.0 + 0.036 * alpha_tip)
     strouhal = (
-        frequencies[None, :]
-        * length_tip[:, None]
-        / (sound_speed * mach_max)[:, None]
+        frequencies[None, :] * length_tip[:, None] / (sound_speed * mach_max)[:, None]
     )
-    log_strouhal = safe_log10(torch.abs(strouhal))[
-        :, :, None, None, None, None
-    ]
+    log_strouhal = safe_log10(torch.abs(strouhal))[:, :, None, None, None, None]
     directivity = base_val_te[:, None, :, -1:, :, :] / torch.clamp(
         (mach_tip.pow(5) * width_tip)[:, None, None, None, None, None],
         min=torch.finfo(base_val_te.dtype).tiny,
@@ -325,7 +321,7 @@ def run_bpm_batch(
     """Return batched BPM ``(OSPL, OASPL)`` arrays with shape ``(N, O)``."""
     _require_compatible(models)
     first = models[0]
-    observer_values = torch.as_tensor(observers, dtype=first.dtype, device=first.device)
+    observer_values = observer_tensor(observers, dtype=first.dtype, device=first.device)
     chunk_size = (
         int(observer_values.shape[0])
         if observer_batch_size is None
@@ -371,13 +367,25 @@ def run_bpm_batch(
     }
     blade_to_airfoil = torch.stack(
         [
-            model.kinematics.blade_to_airfoil_rotation_matrix[
-                model._selected_sections
-            ]
+            model.kinematics.blade_to_airfoil_rotation_matrix[model._selected_sections]
             for model in models
         ]
     )
     frequencies = first.frequencies
+    # These trajectories and time offsets are shared by every observer chunk.
+    extended_position = torch.cat((position, position), dim=1)
+    extended_beta = torch.cat(
+        (beta, beta + 2.0 * np.pi),
+        dim=1,
+    )
+    offsets = (
+        torch.arange(
+            first.n_source_times,
+            dtype=first.dtype,
+            device=first.device,
+        )[None, :]
+        * (rotation_period / first.n_source_times)[:, None]
+    )
     ospl_chunks: list[torch.Tensor] = []
     oaspl_chunks: list[torch.Tensor] = []
 
@@ -387,27 +395,15 @@ def run_bpm_batch(
             observer_chunk[None, None, None, None, :, :] - position[..., None, :],
             dim=-1,
         )
-        reception = source_time[:, :, None, None, None] + distance / sound_speed[
-            :, None, None, None, None
-        ]
+        reception = (
+            source_time[:, :, None, None, None]
+            + distance / sound_speed[:, None, None, None, None]
+        )
         extended_reception = torch.cat(
             (reception, reception + rotation_period[:, None, None, None, None]),
             dim=1,
         )
-        extended_position = torch.cat((position, position), dim=1)
-        extended_beta = torch.cat(
-            (beta, beta + 2.0 * np.pi),
-            dim=1,
-        )
         latest_start = torch.amax(reception[:, 0], dim=(1, 2))
-        offsets = (
-            torch.arange(
-                first.n_source_times,
-                dtype=first.dtype,
-                device=first.device,
-            )[None, :]
-            * (rotation_period / first.n_source_times)[:, None]
-        )
         output_times = latest_start[:, None, :] + offsets[:, :, None]
         observer_count = int(observer_chunk.shape[0])
         position_values = extended_position[..., None, :].expand(
@@ -432,9 +428,7 @@ def run_bpm_batch(
         global_to_airfoil = torch.einsum(
             "nsij,ntsbojk->ntsboik", blade_to_airfoil, global_to_blade
         )
-        unit_airfoil = torch.einsum(
-            "ntsboij,ntsboj->ntsboi", global_to_airfoil, unit_r
-        )
+        unit_airfoil = torch.einsum("ntsboij,ntsboj->ntsboi", global_to_airfoil, unit_r)
         phi = torch.atan2(unit_airfoil[..., 2], unit_airfoil[..., 1])
         theta = torch.atan2(
             torch.sqrt(unit_airfoil[..., 1].square() + unit_airfoil[..., 2].square()),
@@ -534,11 +528,7 @@ def run_bpm_batch(
                 device=first.device,
             ),
         )
-        total_source_power = (
-            sum(components)
-            + tv_components
-            + ti_components
-        )
+        total_source_power = sum(components) + tv_components + ti_components
         band_power = total_source_power.sum(dim=(3, 4)).mean(dim=2).permute(0, 2, 1)
         spectrum = power_ratio_to_spl(band_power)
         ospl_chunks.append(

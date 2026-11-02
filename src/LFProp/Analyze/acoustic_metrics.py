@@ -7,9 +7,7 @@ from collections.abc import Sequence
 
 import numpy as np
 import torch
-from matplotlib.figure import Figure
 from numpy.typing import NDArray
-from shapely.geometry import Polygon, box
 
 ArrayLike = NDArray[np.floating] | Sequence[float]
 
@@ -42,19 +40,25 @@ def _one_sided_rms_spectrum(
     pressure = torch.as_tensor(pressure)
     if not pressure.is_floating_point():
         pressure = pressure.to(torch.get_default_dtype())
+    if pressure.ndim == 0:
+        raise ValueError("pressure must have at least one dimension.")
+    if not -pressure.ndim <= time_dim < pressure.ndim:
+        raise ValueError("time_dim is outside the pressure dimensions.")
     time_dim = time_dim % pressure.ndim
     sample_count = int(pressure.shape[time_dim])
     fft_sample_count = sample_count
     sample_spacing = float(sample_spacing)
+    if sample_count == 0:
+        raise ValueError("pressure must contain at least one time sample.")
+    if not math.isfinite(sample_spacing) or sample_spacing <= 0.0:
+        raise ValueError("sample_spacing must be finite and positive.")
 
     if frequency_bin_width is not None:
         frequency_bin_width = float(frequency_bin_width)
+        if not math.isfinite(frequency_bin_width) or frequency_bin_width <= 0.0:
+            raise ValueError("frequency_bin_width must be finite and positive.")
         required_sample_count = math.ceil(1.0 / (frequency_bin_width * sample_spacing))
         if required_sample_count > sample_count:
-            pad_amount = required_sample_count - sample_count
-            pad_spec = [0, 0] * pressure.ndim
-            pad_spec[2 * (pressure.ndim - 1 - time_dim) + 1] = pad_amount
-            pressure = torch.nn.functional.pad(pressure, pad_spec)
             fft_sample_count = required_sample_count
 
     frequencies = torch.fft.rfftfreq(
@@ -67,7 +71,10 @@ def _one_sided_rms_spectrum(
     # transformed with an optionally larger, zero-padded FFT. Dividing by the
     # FFT length would reduce integrated mean-square pressure as padding grows.
     normalization = math.sqrt(sample_count * fft_sample_count)
-    rms_amplitude = torch.abs(torch.fft.rfft(pressure, dim=time_dim)) / normalization
+    rms_amplitude = (
+        torch.abs(torch.fft.rfft(pressure, n=fft_sample_count, dim=time_dim))
+        / normalization
+    )
 
     one_sided_scale = torch.ones(
         frequencies.shape,
@@ -214,12 +221,14 @@ def get_downward_hemisphere_acoustic_intensity(
     radius: float,
     density: float,
     speed_of_sound: float,
+    weights: ArrayLike | None = None,
 ) -> float:
     r"""Evaluate the downward-hemisphere contribution to acoustic intensity.
 
-    ``mean_square_pressure`` must contain equal-area samples on the sphere,
-    such as the output from :func:`fibonacci_downward_hemisphere`.  The surface
-    integral covers only ``y < 0``, while the normalization retains the
+    With no weights, samples have equal area. Otherwise ``weights`` must be
+    nonnegative normalized hemisphere quadrature weights matching the samples.
+    The surface
+    integral covers only the downstream ``x < 0`` hemisphere, while the normalization retains the
     requested full-sphere denominator ``4*pi*r^2*rho*c``.
     """
 
@@ -239,8 +248,21 @@ def get_downward_hemisphere_acoustic_intensity(
         if not np.isfinite(value) or value <= 0.0:
             raise ValueError(f"{name} must be finite and positive.")
 
-    surface_element = 2.0 * np.pi * radius**2 / pressure_squared.size
-    surface_integral = float(np.sum(pressure_squared) * surface_element)
+    if weights is None:
+        hemisphere_mean = float(np.mean(pressure_squared))
+    else:
+        quadrature_weights = np.asarray(weights, dtype=float)
+        if (
+            quadrature_weights.shape != pressure_squared.shape
+            or not np.all(np.isfinite(quadrature_weights))
+            or np.any(quadrature_weights < 0.0)
+            or not np.isclose(np.sum(quadrature_weights), 1.0, rtol=1e-12, atol=1e-12)
+        ):
+            raise ValueError(
+                "weights must match samples, be finite and nonnegative, and sum to one."
+            )
+        hemisphere_mean = float(np.dot(pressure_squared, quadrature_weights))
+    surface_integral = 2.0 * np.pi * radius**2 * hemisphere_mean
     return surface_integral / (4.0 * np.pi * radius**2 * density * speed_of_sound)
 
 
@@ -264,6 +286,9 @@ def get_oaspl_contour_area(
     Returns:
         Weighted contour area in the observer plane.
     """
+
+    from matplotlib.figure import Figure
+    from shapely.geometry import Polygon, box
 
     z_grid = np.asarray(oaspl_grid, dtype=float)
     if z_grid.ndim != 2:

@@ -1,0 +1,24 @@
+FoamFile
+{
+    format ascii;
+    class dictionary;
+    location "system";
+    object fvSolution;
+}
+solvers
+{
+    "(D|Dcorr)"
+    {
+        solver GAMG;
+        tolerance 1e-8;
+        relTol 0.1;
+        smoother GaussSeidel;
+        nCellsInCoarsestLevel 10;
+    }
+}
+stressAnalysis
+{
+    nCorrectors 1;
+    D 1e-9;
+    accelerationFactor 0.01;
+}

@@ -6,6 +6,7 @@ from importlib import import_module
 from typing import Any
 
 _EXPORTS = {
+    "FFDBox": (".deformative.ffd", "FFDBox"),
     "AirfoilGenerator": (".airfoil_generator", "AirfoilGenerator"),
     "CandidateEvaluation": (".problem", "CandidateEvaluation"),
     "LiveOptimizationPlotter": (".plotting", "LiveOptimizationPlotter"),

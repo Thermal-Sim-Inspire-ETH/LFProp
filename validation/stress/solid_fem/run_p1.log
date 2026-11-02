@@ -1,0 +1,2 @@
+p1_s1_combined cells 37383 dofs 33579 assembling
+{"name": "p1_s1_combined", "cells": 37383, "dofs": 33579, "peak_surface_MPa": 53.16228694770096, "peak_r_R": 0.2594247964187749, "max_sample_displacement_mm": 3.9470497802595266, "pressure_force_N": [0.9085018773893732, 0.2608601144179982, 3.950413870318296], "body_force_N": [-4.085865689724843, 171.08482486309504, 0.0], "relative_residual": 7.720976930382203e-10, "solver_reason": 4, "seconds": 23.053764581680298, "probe_valid_fraction": 0.5436542776314506}

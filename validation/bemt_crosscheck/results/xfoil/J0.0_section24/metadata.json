@@ -1,0 +1,15 @@
+{
+  "J": 0.0,
+  "section": 24,
+  "Re": 129000.0,
+  "Mach": 0.0,
+  "ncrit": 9,
+  "panels": 160,
+  "vacc": 0,
+  "converged_rows": 150,
+  "attempted_unique_rows": 161,
+  "exit_codes": [
+    0,
+    0
+  ]
+}

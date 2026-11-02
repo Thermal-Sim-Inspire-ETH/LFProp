@@ -1,0 +1,160 @@
+{
+  "runs": [
+    {
+      "name": "p2_s0.5_combined",
+      "cells": 237607,
+      "dofs": 1167228,
+      "peak_surface_MPa": 98.99102882724115,
+      "peak_r_R": 0.22055738211314602,
+      "max_sample_displacement_mm": 11.60324527733872,
+      "pressure_force_N": [
+        0.9308548796638275,
+        0.25890430270447257,
+        3.962255675464374
+      ],
+      "body_force_N": [
+        -4.108076678463609,
+        171.42264017784353,
+        0.0
+      ],
+      "relative_residual": 3.5442793964445033e-08,
+      "solver_reason": 4,
+      "seconds": 349.3419542312622,
+      "probe_valid_fraction": 0.6777875329236172,
+      "area_weighted_p99_MPa": 82.32572477710899,
+      "area_weighted_p95_MPa": 63.52675377429855
+    },
+    {
+      "name": "p2_s0.7_combined",
+      "cells": 94766,
+      "dofs": 493188,
+      "peak_surface_MPa": 94.59556285072438,
+      "peak_r_R": 0.21926692479999269,
+      "max_sample_displacement_mm": 11.60434225700068,
+      "pressure_force_N": [
+        0.9318249045870824,
+        0.2585525362162084,
+        3.9574321519434172
+      ],
+      "body_force_N": [
+        -4.1013353224925515,
+        171.3107409309904,
+        0.0
+      ],
+      "relative_residual": 1.8438177106980006e-08,
+      "solver_reason": 4,
+      "seconds": 60.532254457473755,
+      "probe_valid_fraction": 0.6284264949760999,
+      "area_weighted_p99_MPa": 82.18784604376505,
+      "area_weighted_p95_MPa": 63.54531934810939
+    },
+    {
+      "name": "p2_s1.5_combined",
+      "cells": 14976,
+      "dofs": 88545,
+      "peak_surface_MPa": 85.46380294722681,
+      "peak_r_R": 0.21908074815317827,
+      "max_sample_displacement_mm": 11.263343646681305,
+      "pressure_force_N": [
+        0.8214043652944735,
+        0.2683158991792038,
+        3.888941775694687
+      ],
+      "body_force_N": [
+        -4.039446820924573,
+        170.3829746865982,
+        0.0
+      ],
+      "relative_residual": 5.649989953437928e-09,
+      "solver_reason": 4,
+      "seconds": 18.262973308563232,
+      "probe_valid_fraction": 0.43137254901960786,
+      "area_weighted_p99_MPa": 79.39239656859013,
+      "area_weighted_p95_MPa": 61.55088272560182
+    },
+    {
+      "name": "p2_s1_combined",
+      "cells": 37383,
+      "dofs": 208095,
+      "peak_surface_MPa": 89.87490324966596,
+      "peak_r_R": 0.2210936349426092,
+      "max_sample_displacement_mm": 11.562235600222513,
+      "pressure_force_N": [
+        0.9085018773893732,
+        0.2608601144179982,
+        3.950413870318296
+      ],
+      "body_force_N": [
+        -4.085865689724843,
+        171.08482486309504,
+        0.0
+      ],
+      "relative_residual": 9.779772047367028e-09,
+      "solver_reason": 4,
+      "seconds": 43.72456979751587,
+      "probe_valid_fraction": 0.5436542776314506,
+      "area_weighted_p99_MPa": 81.6634626828626,
+      "area_weighted_p95_MPa": 63.17011798203054
+    }
+  ],
+  "finest": {
+    "name": "p2_s0.5_combined",
+    "cells": 237607,
+    "dofs": 1167228,
+    "peak_surface_MPa": 98.99102882724115,
+    "peak_r_R": 0.22055738211314602,
+    "max_sample_displacement_mm": 11.60324527733872,
+    "pressure_force_N": [
+      0.9308548796638275,
+      0.25890430270447257,
+      3.962255675464374
+    ],
+    "body_force_N": [
+      -4.108076678463609,
+      171.42264017784353,
+      0.0
+    ],
+    "relative_residual": 3.5442793964445033e-08,
+    "solver_reason": 4,
+    "seconds": 349.3419542312622,
+    "probe_valid_fraction": 0.6777875329236172,
+    "area_weighted_p99_MPa": 82.32572477710899,
+    "area_weighted_p95_MPa": 63.52675377429855
+  },
+  "analytical_peak_MPa": 134.71818335653825,
+  "pressure_matched_beam_peak_MPa": 132.98922727631836,
+  "peak_ratio_fem_to_analytical": 0.7348007994233159,
+  "high_stress_threshold_fraction": 0.8,
+  "area_weighted_hotspot_jaccard": 0.0,
+  "fem_hot_r_R": [
+    0.2162416099714227,
+    0.2686611369697704
+  ],
+  "beam_hot_r_R": [
+    0.2153632957469289,
+    0.26350059460092323
+  ],
+  "pressure_matched_force_at_peak_N": [
+    -1.0891189229426002,
+    157.1416755327985,
+    3.9360696840474967
+  ],
+  "pressure_matched_moment_at_peak_Nm": [
+    0.6215503647707697,
+    -0.02831795914316739,
+    0.45592330630766925
+  ],
+  "original_force_at_peak_N": [
+    -1.156697404077047,
+    157.69212553618488,
+    3.9708923462133887
+  ],
+  "original_moment_at_peak_Nm": [
+    0.6274310869744318,
+    -0.005861591736414899,
+    0.4583674004364502
+  ],
+  "bemt_per_blade_thrust_N": 3.9931886492071045,
+  "bemt_per_blade_torque_Nm": 0.06965264999771323,
+  "neuralfoil_min_confidence_active": 1.8152083287232675e-22
+}

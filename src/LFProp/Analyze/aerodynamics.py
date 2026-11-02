@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Final, NamedTuple
 
 import aerosandbox as asb
@@ -104,6 +105,11 @@ class BEMT:
         vectorized_root: Solve active radial sections together with NumPy
             Picard iteration, falling back to scalar root selection for any
             section that does not converge. Set False to use scalar solves.
+        calculate_boundary_layer: Whether to compute boundary-layer properties.
+            Disable this for load-only evaluations such as an RPM search.
+        polar_workers: Worker threads used to generate independent radial-section
+            NeuralFoil polar tables. Keep at one when BEMT instances are already
+            evaluated concurrently.
         radial_velocity: Optional spanwise flow speed, scalar or one value per
             blade section. Used only by the radial-flow drag correction.
     """
@@ -120,6 +126,8 @@ class BEMT:
         collective_deg: float = 0.0,
         fast_root: bool = False,
         vectorized_root: bool = True,
+        calculate_boundary_layer: bool = True,
+        polar_workers: int = 1,
         radial_velocity: OperatingInput = 0.0,
     ) -> None:
         self.propeller = propeller
@@ -129,6 +137,10 @@ class BEMT:
         self.collective_deg = float(collective_deg)
         self.fast_root = bool(fast_root)
         self.vectorized_root = bool(vectorized_root)
+        self.calculate_boundary_layer = bool(calculate_boundary_layer)
+        self.polar_workers = int(polar_workers)
+        if self.polar_workers <= 0:
+            raise ValueError("polar_workers must be positive.")
         if not np.isfinite(self.collective_deg):
             raise ValueError("collective_deg must be finite.")
         radial_velocity_array = np.asarray(radial_velocity, dtype=float)
@@ -219,7 +231,13 @@ class BEMT:
 
         for rpm, v_inf in self.operating_points:
             sections = self._build_sections(float(rpm))
-            case_frames.append(self._solve_operating_point(sections, float(v_inf)))
+            case_frames.append(
+                self._solve_operating_point(
+                    sections,
+                    float(v_inf),
+                    calculate_boundary_layer=self.calculate_boundary_layer,
+                )
+            )
 
         return pd.concat(
             case_frames,
@@ -292,6 +310,12 @@ class BEMT:
                 if vectorized_roots is None
                 else vectorized_roots.get(section_index)
             )
+            if vectorized_roots is not None and inflow_angle is None:
+                radius = float(self.propeller.geometry["r"][section_index])
+                raise RuntimeError(
+                    "BEMT inflow root did not converge at "
+                    f"section {section_index} (r={radius:.9g} m)."
+                )
             row = self._solve_section(
                 section,
                 section_index,
@@ -336,7 +360,6 @@ class BEMT:
         theta = np.empty(radial_count)
         radial_velocity = np.empty(radial_count)
         mach = np.empty(radial_count)
-        tables = []
         omega = sections[0][1].omega
 
         for row, (_, section) in enumerate(sections):
@@ -354,7 +377,18 @@ class BEMT:
             theta[row] = section.theta
             radial_velocity[row] = section.radial_velocity
             mach[row] = section.ma
-            tables.append(section._coefficient_table(section.re, section.ma))
+
+        def coefficient_table(item: tuple[int, SectionForces]):
+            section = item[1]
+            return section._coefficient_table(section.re, section.ma)
+
+        if self.polar_workers == 1:
+            tables = [coefficient_table(item) for item in sections]
+        else:
+            with ThreadPoolExecutor(
+                max_workers=min(self.polar_workers, radial_count)
+            ) as executor:
+                tables = list(executor.map(coefficient_table, sections))
 
         alpha_grid = tables[0].alpha
         if any(
@@ -490,16 +524,17 @@ class BEMT:
 
         converged = np.zeros(radial_count, dtype=bool)
         invalid = np.zeros(radial_count, dtype=bool)
+        target, _ = evaluate(phi)
         for _ in range(80):
-            target, _ = evaluate(phi)
             invalid |= ~np.isfinite(target) | (target < phi_min) | (target > phi_max)
             next_phi = 0.55 * phi + 0.45 * target
-            _, residual = evaluate(next_phi)
+            next_target, residual = evaluate(next_phi)
             active = ~(converged | invalid)
             newly_converged = (
                 active & (np.abs(next_phi - phi) < 1e-7) & (np.abs(residual) < 1e-6)
             )
             phi = np.where(active, next_phi, phi)
+            target = np.where(active, next_target, target)
             converged |= newly_converged
             if np.all(converged | invalid):
                 break

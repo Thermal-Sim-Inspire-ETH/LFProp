@@ -1,0 +1,3 @@
+Linear exit: 0; nonlinear exit: 137
+Analysis exit: 1; report exit: 0
+Results copied to /home/dpusino/LFProp/validation/fem_apc_7000rpm

@@ -1,0 +1,28 @@
+FoamFile
+{
+    format ascii;
+    class polyBoundaryMesh;
+    location    "constant/polyMesh";
+    object boundary;
+}
+3
+(
+fixedRoot
+{
+    type patch;
+    nFaces 400;
+    startFace 54600;
+}
+freeTip
+{
+    type patch;
+    nFaces 400;
+    startFace 55000;
+}
+bladeSkin
+{
+    type patch;
+    nFaces 5000;
+    startFace 55400;
+}
+)

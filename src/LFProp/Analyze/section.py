@@ -592,11 +592,10 @@ class SectionForces:
                 self.ma,
             )
         else:
-            _, _, self.pitching_moment_coefficient = self.airfoil_coefficients(
-                alpha,
-                self.re,
-                self.ma,
-            )
+            # Load-only callers do not consume pitching moment or boundary-layer
+            # state. Avoid a second NeuralFoil polar at the converged velocity;
+            # thrust and torque were already obtained from ``section_parameters``.
+            self.pitching_moment_coefficient = np.nan
             nan_side = BoundaryLayerSideState(*(float("nan"),) * 6)
             boundary_layer = BoundaryLayerState(
                 upper=nan_side,

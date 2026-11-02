@@ -1,0 +1,18 @@
+FoamFile
+{
+    format ascii;
+    class dictionary;
+    location    "system";
+    object fvSolution;
+}
+solvers
+{
+ D { solver GAMG; smoother GaussSeidel; tolerance 1e-10; relTol 0; }
+}
+PIMPLE
+{
+ compactNormalStress yes;
+ accelerationFactor 1.0;
+ nCorrectors 200;
+ D 1e-8;
+}

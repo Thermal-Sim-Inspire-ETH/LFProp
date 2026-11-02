@@ -1,0 +1,21 @@
+{
+  "formulation": "enriched",
+  "comparison_layout": "2x2: analytical/FEM columns; upper/lower rows",
+  "deformation_style": "orthographic section contours; undeformed vs deformed at scale 1",
+  "order": 4,
+  "span_subdivisions": 4,
+  "rpm": 7000,
+  "deformation_scale": 1,
+  "arrows": "pressure_distribution only; schematic centrifugal axial stress (outboard force / area)",
+  "pressure": "frozen NeuralFoil gauge pressure, interpolated in radius and chord; kPa",
+  "pressure_color_limits_kPa": [
+    -2.0,
+    2.0
+  ],
+  "pressure_colorbar_extend": "both",
+  "peak_MPa": 99.10447146478784,
+  "max_displacement_mm": 11.667056222463355,
+  "surface": "connected native section contours; independent traces at shared knots",
+  "FEM_visualization": "interpolation in radius/chord; nearest extrapolation to boundary; not used for metrics",
+  "original_plot": "Artifacts/lfprop_enriched/plot_results.py, recovered from session 2026-10-23T16:03:54.787Z; scatter s=2"
+}

@@ -1,0 +1,15 @@
+FoamFile
+{
+    format ascii;
+    class dictionary;
+    location    "constant";
+    object physicalProperties;
+}
+rho { type uniform; value 1700.0; }
+nu { type uniform; value 0.35; }
+E { type uniform; value 21370000000.0; }
+Cv { type uniform; value 1000; }
+kappa { type uniform; value 1; }
+alphav { type uniform; value 0; }
+planeStress no;
+thermalStress no;

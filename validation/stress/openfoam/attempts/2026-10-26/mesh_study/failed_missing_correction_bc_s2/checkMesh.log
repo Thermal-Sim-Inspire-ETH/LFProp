@@ -1,0 +1,224 @@
+/*---------------------------------------------------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2512                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+Build  : _bd2b6720-20260127 OPENFOAM=2512 version=2512
+Arch   : "LSB;label=32;scalar=64"
+Exec   : checkMesh
+Date   : Oct 26 2026
+Time   : 08:05:12
+Host   : 949525ab0170
+PID    : 1
+I/O    : uncollated
+Case   : /case
+nProcs : 1
+trapFpe: Floating point exception trapping enabled (FOAM_SIGFPE).
+memory pool : not available
+fileModificationChecking : Monitoring run-time modified files using timeStampMaster (fileModificationSkew 5, maxFileModificationPolls 20)
+allowSystemOperations : Allowing user-supplied system call operations
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+Create time
+
+Create mesh for time = 0
+
+Check mesh...
+
+Time = 0
+
+Mesh stats 
+    points:           2855
+    faces:            19068
+    internal faces:   13516
+    cells:            8146
+    faces per cell:   4
+    boundary patches: 129
+    point zones:      0
+    face zones:       0
+    cell zones:       1
+
+Overall number of cells of each type:
+    hexahedra:     0
+    prisms:        0
+    wedges:        0
+    pyramids:      0
+    tet wedges:    0
+    tetrahedra:    8146
+    polyhedra:     0
+
+Checking topology...
+    Boundary definition OK.
+    Cell to face addressing OK.
+    Point usage OK.
+    Upper triangular ordering OK.
+    Face vertices OK.
+    Number of regions: 1 (OK).
+
+Checking patch topology for multiply connected surfaces...
+    Patch               Faces    Points     Surface topology
+    pressure000         6        15       ok (non-closed singly connected)  
+    pressure001         4        11       ok (non-closed singly connected)  
+    pressure002         3        9        ok (non-closed singly connected)  
+    pressure003         1        3        ok (non-closed singly connected)  
+    pressure004         5        14       ok (non-closed singly connected)  
+    pressure005         6        16       ok (non-closed singly connected)  
+    pressure006         8        21       ok (non-closed singly connected)  
+    pressure007         4        11       ok (non-closed singly connected)  
+    pressure008         4        10       ok (non-closed singly connected)  
+    pressure009         3        9        ok (non-closed singly connected)  
+    pressure010         6        16       ok (non-closed singly connected)  
+    pressure011         4        10       ok (non-closed singly connected)  
+    pressure012         2        6        ok (non-closed singly connected)  
+    pressure013         3        9        ok (non-closed singly connected)  
+    pressure014         6        16       ok (non-closed singly connected)  
+    pressure015         6        17       ok (non-closed singly connected)  
+    pressure016         6        16       ok (non-closed singly connected)  
+    pressure017         6        17       ok (non-closed singly connected)  
+    pressure018         8        20       ok (non-closed singly connected)  
+    pressure019         6        16       ok (non-closed singly connected)  
+    pressure020         11       27       ok (non-closed singly connected)  
+    pressure021         7        19       ok (non-closed singly connected)  
+    pressure022         8        21       ok (non-closed singly connected)  
+    pressure023         9        21       ok (non-closed singly connected)  
+    pressure024         6        17       ok (non-closed singly connected)  
+    pressure025         10       25       ok (non-closed singly connected)  
+    pressure026         8        22       ok (non-closed singly connected)  
+    pressure027         5        15       ok (non-closed singly connected)  
+    pressure028         6        17       ok (non-closed singly connected)  
+    pressure029         8        21       ok (non-closed singly connected)  
+    pressure030         11       27       ok (non-closed singly connected)  
+    pressure031         17       44       ok (non-closed singly connected)  
+    pressure032         10       28       ok (non-closed singly connected)  
+    pressure033         6        18       ok (non-closed singly connected)  
+    pressure034         11       32       ok (non-closed singly connected)  
+    pressure035         14       35       ok (non-closed singly connected)  
+    pressure036         12       28       ok (non-closed singly connected)  
+    pressure037         9        23       ok (non-closed singly connected)  
+    pressure038         11       30       ok (non-closed singly connected)  
+    pressure039         23       56       ok (non-closed singly connected)  
+    pressure040         13       37       ok (non-closed singly connected)  
+    pressure041         18       47       ok (non-closed singly connected)  
+    pressure042         21       49       ok (non-closed singly connected)  
+    pressure043         25       60       ok (non-closed singly connected)  
+    pressure044         19       49       ok (non-closed singly connected)  
+    pressure045         21       51       ok (non-closed singly connected)  
+    pressure046         18       45       ok (non-closed singly connected)  
+    pressure047         17       40       ok (non-closed singly connected)  
+    pressure048         10       27       ok (non-closed singly connected)  
+    pressure049         15       36       ok (non-closed singly connected)  
+    pressure050         14       34       ok (non-closed singly connected)  
+    pressure051         18       44       ok (non-closed singly connected)  
+    pressure052         10       29       ok (non-closed singly connected)  
+    pressure053         9        24       ok (non-closed singly connected)  
+    pressure054         9        27       ok (non-closed singly connected)  
+    pressure055         8        23       ok (non-closed singly connected)  
+    pressure056         15       36       ok (non-closed singly connected)  
+    pressure057         8        23       ok (non-closed singly connected)  
+    pressure058         7        21       ok (non-closed singly connected)  
+    pressure059         17       41       ok (non-closed singly connected)  
+    pressure060         6        16       ok (non-closed singly connected)  
+    pressure061         9        23       ok (non-closed singly connected)  
+    pressure062         12       29       ok (non-closed singly connected)  
+    pressure063         11       25       ok (non-closed singly connected)  
+    pressure064         19       48       ok (non-closed singly connected)  
+    pressure065         15       42       ok (non-closed singly connected)  
+    pressure066         24       52       ok (non-closed singly connected)  
+    pressure067         17       34       ok (non-closed singly connected)  
+    pressure068         16       35       ok (non-closed singly connected)  
+    pressure069         24       49       ok (non-closed singly connected)  
+    pressure070         22       53       ok (non-closed singly connected)  
+    pressure071         24       58       ok (non-closed singly connected)  
+    pressure072         23       51       ok (non-closed singly connected)  
+    pressure073         18       44       ok (non-closed singly connected)  
+    pressure074         22       48       ok (non-closed singly connected)  
+    pressure075         31       64       ok (non-closed singly connected)  
+    pressure076         26       59       ok (non-closed singly connected)  
+    pressure077         30       56       ok (non-closed singly connected)  
+    pressure078         35       60       ok (non-closed singly connected)  
+    pressure079         41       70       ok (non-closed singly connected)  
+    pressure080         50       80       ok (non-closed singly connected)  
+    pressure081         53       86       ok (non-closed singly connected)  
+    pressure082         59       90       ok (non-closed singly connected)  
+    pressure083         103      128      ok (non-closed singly connected)  
+    pressure084         131      133      ok (non-closed singly connected)  
+    pressure085         396      284      ok (non-closed singly connected)  
+    pressure086         208      188      ok (non-closed singly connected)  
+    pressure087         238      194      ok (non-closed singly connected)  
+    pressure088         910      565      ok (non-closed singly connected)  
+    pressure089         305      240      ok (non-closed singly connected)  
+    pressure090         238      200      ok (non-closed singly connected)  
+    pressure091         200      164      ok (non-closed singly connected)  
+    pressure092         172      159      ok (non-closed singly connected)  
+    pressure093         166      164      ok (non-closed singly connected)  
+    pressure094         150      146      ok (non-closed singly connected)  
+    pressure095         142      147      ok (non-closed singly connected)  
+    pressure096         117      135      ok (non-closed singly connected)  
+    pressure097         105      125      ok (non-closed singly connected)  
+    pressure098         91       118      ok (non-closed singly connected)  
+    pressure099         83       120      ok (non-closed singly connected)  
+    pressure100         83       124      ok (non-closed singly connected)  
+    pressure101         65       106      ok (non-closed singly connected)  
+    pressure102         57       108      ok (non-closed singly connected)  
+    pressure103         36       76       ok (non-closed singly connected)  
+    pressure104         28       62       ok (non-closed singly connected)  
+    pressure105         24       58       ok (non-closed singly connected)  
+    pressure106         24       55       ok (non-closed singly connected)  
+    pressure107         25       61       ok (non-closed singly connected)  
+    pressure108         15       38       ok (non-closed singly connected)  
+    pressure109         13       34       ok (non-closed singly connected)  
+    pressure110         18       48       ok (non-closed singly connected)  
+    pressure111         14       35       ok (non-closed singly connected)  
+    pressure112         12       30       ok (non-closed singly connected)  
+    pressure113         8        21       ok (non-closed singly connected)  
+    pressure114         7        16       ok (non-closed singly connected)  
+    pressure115         9        23       ok (non-closed singly connected)  
+    pressure116         9        23       ok (non-closed singly connected)  
+    pressure117         4        11       ok (non-closed singly connected)  
+    pressure118         8        19       ok (non-closed singly connected)  
+    pressure119         8        20       ok (non-closed singly connected)  
+    pressure120         12       32       ok (non-closed singly connected)  
+    pressure121         9        24       ok (non-closed singly connected)  
+    pressure122         7        15       ok (non-closed singly connected)  
+    pressure123         4        12       ok (non-closed singly connected)  
+    pressure124         3        9        ok (non-closed singly connected)  
+    pressure125         10       23       ok (non-closed singly connected)  
+    pressure126         9        24       ok (non-closed singly connected)  
+    pressure127         4        10       ok (non-closed singly connected)  
+    fixedRoot           94       60       ok (non-closed singly connected)  
+    ".*"                5552     2778     ok (closed singly connected)      
+
+
+Checking faceZone topology for multiply connected surfaces...
+    No faceZones found.
+
+Checking basic cellZone addressing...
+    CellZone            Cells        Points       Volume       BoundingBox
+    blade               8146         2855         4.01578178411e-06 (-0.0111740823743 0 -0.00646695408629) (0.0122985838994 0.127 0.00970298626342)
+
+Checking basic pointZone addressing...
+    No pointZones found.
+
+Checking geometry...
+    Overall domain bounding box (-0.0111740823743 0 -0.00646695408629) (0.0122985838994 0.127 0.00970298626342)
+    Mesh has 3 geometric (non-empty/wedge) directions (1 1 1)
+    Mesh has 3 solution (non-empty) directions (1 1 1)
+    Boundary openness (-2.38324588604e-16 1.14682206356e-16 -1.20128014718e-16) OK.
+    Max cell openness = 3.34249428132e-16 OK.
+    Max aspect ratio = 9.06424399338 OK.
+    Minimum face area = 3.40116492638e-09. Maximum face area = 4.54765403493e-06.  Face area magnitudes OK.
+    Min volume = 2.20360479727e-13. Max volume = 2.99551024209e-09.  Total volume = 4.01578178411e-06.  Cell volumes OK.
+    Mesh non-orthogonality Max: 81.1815787276 average: 27.737393177
+   *Number of severely non-orthogonal (> 70 degrees) faces: 109.
+    Non-orthogonality check OK.
+  <<Writing 109 non-orthogonal faces to set nonOrthoFaces
+    Face pyramids OK.
+    Max skewness = 1.88141684334 OK.
+    Coupled point location match (average 0) OK.
+
+Mesh OK.
+
+End
+

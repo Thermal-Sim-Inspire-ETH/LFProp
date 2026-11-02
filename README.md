@@ -15,7 +15,12 @@ The repository includes:
 - NSGA-II and SMS-EMOA multi-objective optimization; and
 - a compact APC 10x7E reference geometry in `Data/10x7E.pkl`.
 
-No FastBEMT, PropGen, or other sibling checkout is required.
+The core package needs no sibling checkout. The optional `GAN-FFD/` workflow
+requires PropGen; the supplied generative optimization configuration also points
+to an airfoil checkpoint in that sibling checkout.
+
+For transfer to another computer, see [MIGRATION.md](MIGRATION.md), including
+the local datasets and external model checkpoints that Git does not contain.
 
 ## Install with uv
 
@@ -39,6 +44,17 @@ The committed `uv.lock` makes the environment reproducible across machines.
 PyTorch comes from its standard package index, so the base setup is not tied to
 a particular CUDA release. Set a simulation device to `"cpu"`, `"cuda"`, or
 use `"auto"` in the optimization configuration.
+
+Run the core regression suite and source checks with:
+
+```sh
+uv run --frozen --extra dev pytest
+uv run --frozen --extra dev ruff check src tests
+```
+
+Root test discovery is scoped to `tests/`. The standalone package under
+`standalone/lfprop-lite` has its own environment and test suite; external FEM
+validation studies under `validation/` require their documented solver setups.
 
 ## Analyze a propeller
 
@@ -159,7 +175,23 @@ by the same analysis models used in the standalone workflow. The default
 problem maximizes figure of merit and minimizes A-weighted downward-hemisphere
 acoustic intensity subject to thrust and material-strength constraints. When RPM bounds
 are configured, LFProp finds the lowest thrust-feasible RPM before evaluating
-noise and stress.
+noise and stress. Choose the search mode under `[problem]`:
+
+```toml
+rpm_search_mode = "shared" # One RPM meeting thrust targets at all J (default).
+# rpm_search_mode = "per_condition" # A separate thrust-matching RPM per J.
+```
+
+Without `rpm_bounds`, both modes use the fixed `rpm`. All conditions use the
+same blade geometry. Reference APC conditions remain at `reference_rpm`;
+matching thrust at the same J can imply different flight speeds because
+`V = J * (rpm / 60) * diameter`. Objectives remain weighted averages of the
+per-condition efficiency and noise ratios, so they do not require improvement
+at every J individually.
+
+Saved results, generation histories, and reconstructed blade dictionaries include
+`condition_rpms` in `advance_ratios` order (one entry for a fixed `v_inf` condition).
+The legacy `design_rpm` field reports the maximum of that schedule.
 
 ## Geometry contract
 
@@ -172,6 +204,13 @@ noise and stress.
 Use `Propeller.from_file(path)` for a pickled mapping. Geometry validation and
 normalization are centralized in `LFProp.geometry`, so analysis and
 optimization use one representation.
+
+The model assumes a trailing-edge thickness of **2% of local chord** outside
+the physical hub, including the APC reference. Geometry normalization opens or
+closes each section's TE gap with a linear adjustment from the leading edge,
+preserving the TE midpoint. Generated optimizer geometries use the same gap.
+BPM's trailing-edge bluntness component uses this same 2% assumption in both
+scalar and batched evaluations.
 
 ## Repository layout
 
@@ -215,3 +254,185 @@ uv run --extra dev ruff check src examples validation
 uv run --extra dev ruff format --check src examples validation
 uv build
 ```
+
+### Structural fidelity
+
+`BladeStressCalculator.compute_full_stress()` is the fast beam calculation.
+Centrifugal forces and intrinsic couples are integrated through the polygonal
+loft with three-point Gauss quadrature. The bending stress satisfies section
+force/moment equilibrium. Aerodynamic strip loads are integrated over midpoint
+control volumes, including nonuniform spacing and a genuinely free tip.
+These corrections change historical stress values and optimization constraints.
+The equivalent-ellipse torsion and affine section-normal-stress assumptions
+remain approximations, particularly near abrupt root/profile transitions.
+
+For full 3D stress redistribution, use the optional quadratic solid backend:
+
+```python
+result = stress.compute_solid_stress(
+    material_density=1700.0,
+    bemt=bemt,
+    youngs_modulus=21.37e9,
+    poisson_ratio=0.35,
+    output_directory="validation/my_solid_case",
+    mesh_scale=0.7,
+)
+peak_mpa = result.von_mises_stress.max() / 1e6
+```
+
+This requires Docker access and an already installed `dolfinx/dolfinx:stable`
+image. It does not install dependencies or pull images. It solves one isotropic
+blade clamped at its innermost radial plane, with P2 tetrahedral displacement,
+full 3D stresses, and linear small-strain kinematics. The default CAD retains
+all radial stations; `profile_stride`, `radial_stride` and `mesh_scale` control
+geometry/mesh resolution. `mesh_file` accepts an existing matching XDMF mesh.
+A mesh study is still required for local peaks.
+
+Pressure defaults to a NeuralFoil boundary-layer-speed reconstruction at the
+same BEMT operating point/configuration. This is frozen pressure, with no
+viscous wall shear or aeroelastic re-evaluation. Its integrated loads need not
+exactly match BEMT CL/CD/CM strip loads. For a frozen reference, pass both
+`pressure` (Pa, shape `[radial station, upper/lower, chordwise point]`) and
+`pressure_x` (increasing x/c). Pressure and body-load quadratures and actual
+outboard section resultants are retained alongside tensor stresses,
+displacements, solver metrics, and an XDMF mesh. Nonzero collective pitch is
+currently rejected by the solid backend rather than using inconsistent
+structural geometry. Beam and solid results have different spatial sampling;
+`SolidBladeStressResult` exposes the solid surface sampling explicitly.
+
+### Cached enriched section model
+
+For a faster alternative to the solid solver that allows section warping,
+use the semi-analytical polynomial-section model (the optimization default):
+
+```python
+result = stress.compute_enriched_stress(
+    1700.0,
+    bemt,
+    youngs_modulus=21.37e9,
+    poisson_ratio=0.35,
+    order=4,
+    span_subdivisions=4,
+)
+```
+
+It couples actual-profile deformation modes along the span, replaces the
+ellipse by actual-profile elasticity/torsion, and recovers the full 3D stress
+tensor. Geometry assembly and the stiffness factorization are cached. By
+default, assembly and the banded solve run on CPU and surface stresses are
+recovered in float64 on CUDA when available. Set `recovery_device="cpu"` in
+the stress/preparation API to force CPU recovery, or `"cuda"`/`"cuda:0"` to
+require a CUDA device. The selected device is recorded in
+`result.metrics["stress_recovery_device"]`; its operators are cached with the
+geometry. Optimization omits unused surface displacement recovery; analysis
+calls retain it by default (`recover_displacement=True`). For frozen
+pressure input, pass `pressure` and `pressure_x`; otherwise NeuralFoil pressure
+is reconstructed at each call. The default two-subdivision setting is faster;
+four or more subdivisions improve local spanwise stress equilibrium.
+See [the CPU/GPU benchmark](validation/stress/gpu/README.md) for cached and
+new-geometry timings. Geometry preparation still dominates new candidates.
+
+On APC 10×7E at 7000 RPM, order 4/four subdivisions gives a sampled 99.10 MPa
+peak. Local peak convergence is not certified; the
+[analytical refinement study](validation/stress/analytical_refinement/README.md)
+reaches 109.11 MPa at order 8/eight subdivisions. Optimization uses this formulation by default
+with order 4/two span subdivisions; set `stress_model = "beam"` for the legacy
+model. Elastic properties are configured with `youngs_modulus` (Pa) and
+`poisson_ratio`. See [the enriched-model study](validation/stress/enriched/README.md)
+for refinement, full-field comparisons, assumptions and reproducible timings.
+
+### Evaluate advance ratios as one structural batch
+
+Pass the multi-condition BEMT directly to the structural batch API:
+
+```python
+bemt = Analyze.BEMT(propeller, rpm=7000.0, J=[0.0, 0.2, 0.4, 0.6])
+calculator = Analyze.BladeStressCalculator(propeller)
+results = calculator.compute_enriched_stress_batch(
+    1700.0,
+    bemt,
+    youngs_modulus=21.37e9,
+    poisson_ratio=0.35,
+    order=4,
+    span_subdivisions=4,
+)
+# Fast beam alternative:
+beam_results = calculator.compute_full_stress_batch(1700.0, bemt)
+```
+
+Geometry, centrifugal integrals and stress operators are shared; enriched
+batches also share one stiffness factorization and use matrix-RHS solves.
+Pressure reconstruction is vectorized over operating conditions per section.
+Optimization automatically batches its enriched stress evaluations per
+candidate, including reference calibration and acoustic fallback paths.
+Results retain operating-point order; different candidates remain separate.
+See [the consolidated stress study](validation/stress/README.md) for figures,
+validation status and reproduction commands.
+See [the batch benchmark](validation/stress/batch/README.md) for measured times,
+frozen-pressure input shapes and the prepared-model `solve_batch()` interface.
+
+### Deformative optimization with FFD
+
+Run NSGA-II starting from the APC 10x7E geometry with:
+
+```bash
+uv run lfprop-optimize optimization_ffd_config.toml
+```
+
+This configuration retains the generative optimization's operating conditions,
+objectives, thrust-matching RPM search, and APC-relative stress limits. It
+replaces GAN airfoils and analytical chord/twist laws with a `10 × 10 × 3`
+Bernstein free-form deformation box around `Data/10x7E.pkl`. Its 810 active
+coordinates move individual non-root control points chordwise, radially, and
+axially by up to 3 mm. The root control plane is fixed. Blade length follows
+the deformed surface; there is no separate tip-radius variable.
+
+Both FFD configurations set `allow_radial_movement = true` under
+`[problem.parametrization_kwargs]`. After deformation, piecewise-linear spanwise
+surface tracks are intersected with constant-radius planes to rebuild planar
+airfoils, chord, twist, sweep, and rake. The new tip is the shortest deformed tip
+track, ensuring complete profiles without extrapolating across a warped tip.
+The reference station count and normalized hub-to-tip spacing are retained,
+with the physical hub radius fixed. Folded or collapsed surface tracks are
+rejected. Radial movement defaults to disabled for existing callers; combining
+it with `r_tip_bounds` or an explicit `FFDBox.deform(tip_radius=...)` is rejected.
+The initial population includes the undeformed APC blade. FFD needs no GAN
+checkpoint. `control_points` and `max_displacement` are configurable in the same
+table.
+
+For parent-relative steps, run
+`uv run lfprop-optimize optimization_ffd_parent_config.toml`, or set
+`displacement_mode = "parent"` under `[problem.parametrization_kwargs]`.
+The default `"total"` mode bounds control coordinates relative to the original
+lattice. Parent mode bounds each child's active control-coordinate
+change relative to the first selected parent of its mating, after crossover and
+mutation. The initial population is within one step of the original lattice.
+Displacements can accumulate over generations; stored coordinates remain total
+displacements from the original lattice. The launcher sets finite coordinate
+bounds to `n_gen * max_displacement`, the maximum reachable lineage extent.
+Direct `FFDBox` users can set `displacement_steps` to their optimization horizon;
+they must also use `ParentRelativeMating` to enforce the parent-child step bound.
+The bounds apply to FFD control coordinates, rather than surface-point vector
+lengths. Surface motion is their Bernstein-weighted blend, including radial
+motion that can shorten or lengthen the blade.
+
+Optimization implementation lives in `Optimize/common` (evaluation, optimizer,
+plotting, export and datasets), `Optimize/generative` (GAN and analytical geometry),
+and `Optimize/deformative` (FFD and reference seeding). Existing imports from
+`LFProp.Optimize` and its original modules remain supported. The original
+`optimization_config.toml` continues to select generative optimization.
+
+Acoustic optimization assumes rotation-averaged axial symmetry about the global
+x-axis. Downstream means `x < 0`, following the assumed wake direction. This
+hemisphere is integrated using Gauss–Legendre observers on one meridian over
+`-1 < x/r < 0`, with full azimuth integrated analytically. The supplied configs
+use 8 observers (`n_downward_hemisphere_observers`) and 36 timesteps per
+revolution (`timesteps_per_revolution`), down from 200 surface samples.
+For APC 10x7E at 7000 RPM in hover, this combination differs by +0.035 dB
+in the combined metric from the 80-observer, 1440-timestep reference. Scalar and batched evaluations, including reference calibration, use
+the quadrature weights and retain the existing full-sphere normalization.
+Non-axial inflow or azimuth-dependent sources require surface sampling instead;
+`fibonacci_downward_hemisphere` provides points on the same `x < 0` hemisphere.
+The current F1A A-weighted output retains some azimuth dependence, so meridian
+quadrature applies the physical symmetry assumption rather than reproducing
+azimuth-dependent solver output exactly.

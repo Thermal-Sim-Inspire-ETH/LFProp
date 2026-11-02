@@ -1,0 +1,11 @@
+FoamFile
+{
+    format ascii;
+    class dictionary;
+    location "constant";
+    object mechanicalProperties;
+}
+rho { type uniform; value 1700; }
+nu { type uniform; value 0.35; }
+E { type uniform; value 2.137e10; }
+planeStress no;

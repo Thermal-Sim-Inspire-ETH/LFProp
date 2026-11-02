@@ -1,0 +1,17 @@
+FoamFile
+{
+    format ascii;
+    class dictionary;
+    location "system";
+    object controlDict;
+}
+application apcSolidEquilibriumFoam;
+startFrom startTime;
+startTime 0;
+stopAt endTime;
+endTime 300;
+deltaT 1;
+writeControl timeStep;
+writeInterval 100;
+writeFormat ascii;
+runTimeModifiable false;

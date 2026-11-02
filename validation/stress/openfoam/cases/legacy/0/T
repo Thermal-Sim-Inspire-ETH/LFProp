@@ -1,0 +1,15 @@
+FoamFile
+{
+    format ascii;
+    class volScalarField;
+    location    "0";
+    object T;
+}
+dimensions [0 0 0 1 0 0 0];
+internalField uniform 0;
+boundaryField
+{
+fixedRoot { type calculated; value uniform 0; }
+freeTip { type calculated; value uniform 0; }
+bladeSkin { type calculated; value uniform 0; }
+}

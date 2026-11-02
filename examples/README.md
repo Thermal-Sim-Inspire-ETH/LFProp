@@ -9,6 +9,9 @@ generated `Datasets` and `Figures` paths resolve consistently.
 - `optimization/` demonstrates `LFProp.Optimize` design sampling and result
   post-processing.
 
+For compact versus surface-panel F1A acoustics, see
+[the comparison example](analysis/f1a_panel_comparison.md).
+
 Install and launch the notebook environment with:
 
 ```powershell

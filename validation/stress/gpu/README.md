@@ -11,12 +11,19 @@ result = calculator.compute_enriched_stress(1700, bemt, 21.37e9, 0.35)
 
 # Explicit CPU recovery for comparisons or CPU-only runs.
 result = calculator.compute_enriched_stress(
-    1700, bemt, 21.37e9, 0.35, recovery_device="cpu",
+    1700,
+    bemt,
+    21.37e9,
+    0.35,
+    recovery_device="cpu",
 )
 
 # Require CUDA; an unavailable device raises an error.
 prepared = calculator.prepare_enriched_stress(
-    21.37e9, 0.35, pressure_x=x_over_c, recovery_device="cuda:0",
+    21.37e9,
+    0.35,
+    pressure_x=x_over_c,
+    recovery_device="cuda:0",
 )
 ```
 

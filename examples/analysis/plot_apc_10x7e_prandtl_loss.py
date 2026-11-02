@@ -14,10 +14,13 @@ from LFProp.geometry import load_propeller_geometry
 
 GEOMETRY_PATH = Path("Data/10x7E.pkl")
 OUTPUT_PATHS = (
+    Path("Figures/apc_10x7e_prandtl_loss.png"),
     Path("Figures/apc_10x7e_prandtl_loss.svg"),
     Path("Figures/apc_10x7e_prandtl_loss.pdf"),
 )
 RPM = 7000.0
+LINE_WIDTH = 2.4
+EMPHASIZED_LINE_WIDTH = 3.0
 
 
 def prandtl_factors() -> tuple[
@@ -83,16 +86,24 @@ def main() -> None:
     FigureCanvasAgg(figure)
     axis = figure.add_subplot(111)
     axis.plot(
-        radius_ratio, tip_factor, color=set1[1], linewidth=2.0, label=r"$F_{tip}$"
+        radius_ratio,
+        tip_factor,
+        color=set1[1],
+        linewidth=LINE_WIDTH,
+        label=r"$F_{tip}$",
     )
     axis.plot(
-        radius_ratio, hub_factor, color=set1[0], linewidth=2.0, label=r"$F_{hub}$"
+        radius_ratio,
+        hub_factor,
+        color=set1[0],
+        linewidth=LINE_WIDTH,
+        label=r"$F_{hub}$",
     )
     axis.plot(
         radius_ratio,
         combined_factor,
         color=set1[2],
-        linewidth=2.5,
+        linewidth=EMPHASIZED_LINE_WIDTH,
         label=r"$F$",
     )
     axis.axvline(
@@ -109,14 +120,19 @@ def main() -> None:
     axis.set_ylim(0.2, 1.01)
     axis.set_yticks(np.linspace(0.2, 1.0, 5))
     axis.tick_params(direction="in")
-    axis.spines[["top", "right"]].set_visible(False)
+    axis.spines[["top", "right"]].set_visible(True)
     axis.grid(True, linestyle=":", linewidth=0.5, alpha=0.45)
     axis.legend(frameon=False, ncols=3, loc="lower center")
     figure.tight_layout(pad=0.35)
 
     for output_path in OUTPUT_PATHS:
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        figure.savefig(output_path, bbox_inches="tight", pad_inches=0.02)
+        figure.savefig(
+            output_path,
+            dpi=300,
+            bbox_inches="tight",
+            pad_inches=0.02,
+        )
     figure.clear()
 
 
