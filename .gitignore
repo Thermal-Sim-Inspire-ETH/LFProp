@@ -35,3 +35,6 @@ tmp/
 *.o
 *.so
 *.a
+
+# XFOIL scratch output has a Windows-incompatible filename
+:00.bl
