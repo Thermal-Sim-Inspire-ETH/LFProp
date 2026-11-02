@@ -38,3 +38,9 @@ tmp/
 
 # XFOIL scratch output has a Windows-incompatible filename
 :00.bl
+
+# Machine-specific OpenFOAM compiler outputs and executables
+validation/stress/archive/openfoam_build/
+validation/stress/openfoam/solver/Make/linux*/
+validation/stress/openfoam/solver/bin/
+*.dep
