@@ -7,15 +7,18 @@ from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Final, NamedTuple
 
-import aerosandbox as asb
 import numpy as np
 import pandas as pd
 
+from ._aerodynamic_cache import BEMTAerodynamicCache, SectionAerodynamicCache
+from ._bemt_physics import induction_state
+from .angles import wrap_degrees
 from .section import NeuralFoilConfig, SectionCorrectionConfig, SectionForces
 
 _DEFAULT_AIRFOIL_COEFFICIENTS = SectionForces.airfoil_coefficients
 _DEFAULT_COEFFICIENT_CORRECTIONS = SectionForces.apply_coefficient_corrections
 _DEFAULT_SECTION_PARAMETERS = SectionForces.section_parameters
+_DEFAULT_COEFFICIENT_TABLE = SectionForces._coefficient_table
 
 if TYPE_CHECKING:
     from ..propeller import Propeller
@@ -112,6 +115,10 @@ class BEMT:
             evaluated concurrently.
         radial_velocity: Optional spanwise flow speed, scalar or one value per
             blade section. Used only by the radial-flow drag correction.
+        aerodynamic_cache: Optional geometry-checked cache shared by sequential
+            RPM trials. A local cache is created when omitted. Use a separate
+            cache for each concurrent candidate. Its default device is CUDA
+            when supported and CPU otherwise.
     """
 
     def __init__(
@@ -129,6 +136,8 @@ class BEMT:
         calculate_boundary_layer: bool = True,
         polar_workers: int = 1,
         radial_velocity: OperatingInput = 0.0,
+        aerodynamic_cache: BEMTAerodynamicCache | None = None,
+        _load_solution: BEMT | None = None,
     ) -> None:
         self.propeller = propeller
         self.environment = propeller.environment
@@ -183,13 +192,54 @@ class BEMT:
                 names=["rpm", "v_inf"],
             )
 
-        self._airfoils = [
-            asb.Airfoil(coordinates=coordinates)
-            for coordinates in self.propeller.geometry["airfoils"]
-        ]
+        self._aerodynamic_cache = (
+            BEMTAerodynamicCache() if aerodynamic_cache is None else aerodynamic_cache
+        )
+        self._prepared_airfoils = self._aerodynamic_cache.prepare(
+            self.propeller.geometry["airfoils"]
+        )
+        self._airfoils = [section.airfoil for section in self._prepared_airfoils]
         self._section_cache: dict[float, list[tuple[int, SectionForces]]] = {}
+        self._boundary_layer_outputs = {}
+        self._root_reuse_key = self._root_input_signature()
+        self._inflow_roots = {}
+        self._reused_inflow_roots = {}
+        if (
+            _load_solution is not None
+            and getattr(_load_solution, "_root_reuse_key", None) == self._root_reuse_key
+        ):
+            self._reused_inflow_roots = _load_solution._inflow_roots
         self.solution_data = self._solve()
+        self._reused_inflow_roots = {}
         self.performance = self._integrate_performance()
+
+    def _root_input_signature(self):
+        """Freeze every root input, including geometry before any later edits."""
+        geometry = self.propeller.geometry
+        arrays = [
+            np.asarray(geometry[name])
+            for name in ("airfoils", "r", "dr", "chord", "twist")
+        ] + [self.radial_velocity, np.asarray(self.propeller.aerodynamic_section_mask)]
+        return (
+            tuple((a.shape, a.dtype.str, a.tobytes()) for a in arrays),
+            float(geometry["tip_radius"]),
+            float(geometry["hub_radius"]),
+            self.propeller.n_blades,
+            self.environment.rho,
+            self.environment.mu,
+            self.environment.a_inf,
+            self.collective_deg,
+            self.neuralfoil_config,
+            self.correction_config,
+            self.fast_root,
+            self.vectorized_root,
+            self._aerodynamic_cache.inference_device,
+            type(self)._vectorized_inflow_roots,
+            SectionForces.section_parameters,
+            SectionForces.airfoil_coefficients,
+            SectionForces.apply_coefficient_corrections,
+            SectionForces._select_inflow_root,
+        )
 
     @property
     def has_single_operating_point(self) -> bool:
@@ -229,8 +279,14 @@ class BEMT:
         """Solve all radial sections for every operating point."""
         case_frames: list[pd.DataFrame] = []
 
+        prepared_rpms = set()
         for rpm, v_inf in self.operating_points:
+            self._active_operating_point = (float(rpm), float(v_inf))
+            self._last_inflow_roots = None
             sections = self._build_sections(float(rpm))
+            if float(rpm) not in prepared_rpms:
+                self._preload_operating_polars(sections, float(rpm))
+                prepared_rpms.add(float(rpm))
             case_frames.append(
                 self._solve_operating_point(
                     sections,
@@ -238,12 +294,110 @@ class BEMT:
                     calculate_boundary_layer=self.calculate_boundary_layer,
                 )
             )
+            if self._last_inflow_roots is not None:
+                self._inflow_roots[self._active_operating_point] = dict(
+                    self._last_inflow_roots
+                )
+            if self.calculate_boundary_layer:
+                for index, section in sections:
+                    output = getattr(section, "_last_boundary_layer_output", None)
+                    row = case_frames[-1].iloc[index]
+                    if output is not None and np.isfinite(row.inflow_angle_deg):
+                        state = (
+                            float(row.angle_of_attack_deg),
+                            float(row.reynolds_number),
+                            float(row.mach_number),
+                        )
+                        self._boundary_layer_outputs[
+                            (float(rpm), float(v_inf), index)
+                        ] = (
+                            state,
+                            self.neuralfoil_config,
+                            {
+                                name: np.asarray(value).copy()
+                                for name, value in output.items()
+                                if "bl_ue/vinf_" in name
+                                or name == "analysis_confidence"
+                            },
+                        )
 
         return pd.concat(
             case_frames,
             keys=list(self.operating_points),
             names=["rpm", "v_inf", "section"],
         )
+
+    def boundary_layer_output(self, rpm, v_inf, section_index, state):
+        """Return pressure-recovery inputs only for the exact solved state/config."""
+        cached = getattr(self, "_boundary_layer_outputs", {}).get(
+            (float(rpm), float(v_inf), section_index)
+        )
+        if cached is None:
+            return None
+        inputs = (
+            float(state.angle_of_attack_deg),
+            float(state.reynolds_number),
+            float(state.mach_number),
+        )
+        if cached[0] != inputs or cached[1] != self.neuralfoil_config:
+            return None
+        if not np.array_equal(
+            self.propeller.geometry["airfoils"][section_index],
+            self._prepared_airfoils[section_index].airfoil.coordinates,
+        ):
+            return None
+        return cached[2]
+
+    def _preload_operating_polars(self, sections, rpm):
+        """Prepare this RPM's multi-condition polars in per-airfoil batches."""
+        speeds = [
+            float(speed)
+            for point_rpm, speed in self.operating_points
+            if point_rpm == rpm
+        ]
+        if (
+            not self.vectorized_root
+            or len(speeds) < 2
+            or SectionForces._coefficient_table is not _DEFAULT_COEFFICIENT_TABLE
+            or SectionForces.airfoil_coefficients is not _DEFAULT_AIRFOIL_COEFFICIENTS
+            or SectionForces.section_parameters is not _DEFAULT_SECTION_PARAMETERS
+            or any(type(section) is not SectionForces for _, section in sections)
+        ):
+            return
+
+        def preload(item):
+            section, states = item
+            section._preload_coefficient_tables(states)
+
+        # Every radial section owns its cache; no shared table is written by
+        # multiple workers. Already cached multi-J solves avoid a worker pool.
+        pending = []
+        for _, section in sections:
+            states = []
+            for speed in speeds:
+                velocity = np.hypot(speed, section.omega * section.r)
+                states.append(
+                    (
+                        section.environment.rho
+                        * velocity
+                        * section.chord
+                        / section.environment.mu,
+                        velocity / section.environment.a_inf,
+                    )
+                )
+            if any(
+                section._coefficient_table_key(*state) not in section._tables
+                for state in states
+            ):
+                pending.append((section, states))
+        if self.polar_workers == 1 or len(pending) < 2:
+            for item in pending:
+                preload(item)
+        else:
+            with ThreadPoolExecutor(
+                max_workers=min(self.polar_workers, len(pending))
+            ) as executor:
+                list(executor.map(preload, pending))
 
     def _build_sections(self, rpm: float) -> list[tuple[int, SectionForces]]:
         """Create fresh section solvers for the active RPM."""
@@ -279,6 +433,7 @@ class BEMT:
                         correction_config=self.correction_config,
                         fast_root=self.fast_root,
                         radial_velocity=float(self.radial_velocity[index]),
+                        aerodynamic_cache=self._prepared_airfoils[index],
                     ),
                 )
             )
@@ -299,11 +454,18 @@ class BEMT:
             self._empty_section_row(section_index)
             for section_index in range(self.propeller.n_sections)
         ]
-        vectorized_roots = (
-            self._vectorized_inflow_roots(sections, v_inf, previous_phi)
-            if self.vectorized_root
-            else None
+        vectorized_roots = getattr(self, "_reused_inflow_roots", {}).get(
+            getattr(self, "_active_operating_point", None)
         )
+        if vectorized_roots is None:
+            vectorized_roots = (
+                self._vectorized_inflow_roots(sections, v_inf, previous_phi)
+                if self.vectorized_root
+                else None
+            )
+        self._last_inflow_roots = vectorized_roots
+        if calculate_boundary_layer and vectorized_roots is not None:
+            self._preload_boundary_layers(sections, vectorized_roots, v_inf)
         for section_index, section in sections:
             inflow_angle = (
                 None
@@ -312,18 +474,33 @@ class BEMT:
             )
             if vectorized_roots is not None and inflow_angle is None:
                 radius = float(self.propeller.geometry["r"][section_index])
-                raise RuntimeError(
+                warnings.warn(
                     "BEMT inflow root did not converge at "
-                    f"section {section_index} (r={radius:.9g} m)."
+                    f"section {section_index} (r={radius:.9g} m); "
+                    "retaining NaN outputs and continuing with other sections.",
+                    RuntimeWarning,
+                    stacklevel=2,
                 )
-            row = self._solve_section(
-                section,
-                section_index,
-                v_inf,
-                previous_phi,
-                calculate_boundary_layer=calculate_boundary_layer,
-                inflow_angle=inflow_angle,
-            )
+                continue
+            try:
+                row = self._solve_section(
+                    section,
+                    section_index,
+                    v_inf,
+                    previous_phi,
+                    calculate_boundary_layer=calculate_boundary_layer,
+                    inflow_angle=inflow_angle,
+                )
+            except RuntimeError as error:
+                radius = float(self.propeller.geometry["r"][section_index])
+                warnings.warn(
+                    "BEMT section solve failed at "
+                    f"section {section_index} (r={radius:.9g} m): {error}; "
+                    "retaining NaN outputs and continuing with other sections.",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
+                continue
             if np.isfinite(row[4]):
                 previous_phi = float(np.radians(row[4]))
             rows[section_index] = row
@@ -331,6 +508,69 @@ class BEMT:
         frame = pd.DataFrame(rows, columns=SOLUTION_COLUMNS)
         frame.index = pd.RangeIndex(len(frame), name="section")
         return frame
+
+    def _preload_boundary_layers(self, sections, roots, v_inf):
+        """Batch exact converged states across independent radial geometries."""
+        if SectionForces.section_parameters is not _DEFAULT_SECTION_PARAMETERS or any(
+            type(section) is not SectionForces for _, section in sections
+        ):
+            return
+        selected, states = [], []
+        for index, section in sections:
+            root = roots.get(index)
+            if root is None or section._aerodynamic_cache is None:
+                continue
+            section.v_inf = v_inf
+            velocity = np.sqrt(v_inf**2 + (section.omega * section.r) ** 2)
+            section.re = (
+                section.environment.rho
+                * velocity
+                * section.chord
+                / section.environment.mu
+            )
+            section.ma = velocity / section.environment.a_inf
+            try:
+                state = section.section_parameters(root)
+            except (RuntimeError, ValueError, ArithmeticError):
+                continue
+            alpha, relative_velocity = state[0], state[6]
+            query_state = (
+                alpha,
+                section.environment.rho
+                * relative_velocity
+                * section.chord
+                / section.environment.mu,
+                relative_velocity / section.environment.a_inf,
+            )
+            if np.all(np.isfinite(query_state)):
+                selected.append(section)
+                states.append(query_state)
+        if len(selected) < 2:
+            return
+        alpha, reynolds, mach = np.asarray(states).T
+        config = self.neuralfoil_config
+        try:
+            output = SectionAerodynamicCache.query_batch(
+                [section._aerodynamic_cache for section in selected],
+                alpha=wrap_degrees(alpha),
+                Re=reynolds,
+                mach=mach,
+                model_size=config.model_size,
+                n_crit=config.n_crit,
+                xtr_upper=config.xtr_upper,
+                xtr_lower=config.xtr_lower,
+            )
+        except (RuntimeError, ValueError, ArithmeticError):
+            # Retain scalar failure isolation if one query cannot be batched.
+            return
+        for index, (section, state) in enumerate(zip(selected, states, strict=True)):
+            section._precomputed_boundary_layer = (
+                state,
+                {
+                    name: np.asarray(value)[index : index + 1].copy()
+                    for name, value in output.items()
+                },
+            )
 
     def _vectorized_inflow_roots(
         self,
@@ -382,7 +622,7 @@ class BEMT:
             section = item[1]
             return section._coefficient_table(section.re, section.ma)
 
-        if self.polar_workers == 1:
+        if self.polar_workers == 1 or self._polar_tables_cached(sections):
             tables = [coefficient_table(item) for item in sections]
         else:
             with ThreadPoolExecutor(
@@ -443,7 +683,7 @@ class BEMT:
             radial_drag_factor = np.ones(radial_count)
 
         def evaluate(phi: np.ndarray):
-            alpha = np.degrees(theta - phi)
+            alpha = wrap_degrees(np.degrees(theta - phi))
             alpha_clamped = np.clip(alpha, alpha_grid[0], alpha_grid[-1])
             high = np.clip(
                 np.searchsorted(alpha_grid, alpha_clamped, side="right"),
@@ -481,10 +721,6 @@ class BEMT:
             c_l /= beta
             c_d = c_d / beta * radial_drag_factor
 
-            sin_phi = np.sin(phi)
-            cos_phi = np.cos(phi)
-            normal = c_l * cos_phi - c_d * sin_phi
-            tangential = c_l * sin_phi + c_d * cos_phi
             phi_clamped = np.clip(phi, phi_grid[0], phi_grid[-1])
             f_high = np.clip(
                 np.searchsorted(phi_grid, phi_clamped, side="right"),
@@ -499,13 +735,15 @@ class BEMT:
             loss = f_grid[row_indices, f_low] + f_weight * (
                 f_grid[row_indices, f_high] - f_grid[row_indices, f_low]
             )
-            denominator = 4.0 * loss * sin_phi * cos_phi
-            axial_term = solidity * normal / denominator
-            tangential_term = solidity * tangential / denominator
-            induced_velocity = omega_radius * axial_term / (1.0 + tangential_term)
-            tangential_induction = tangential_term / (1.0 + tangential_term)
-            axial_velocity = v_inf + induced_velocity
-            tangential_velocity = omega_radius * (1.0 - tangential_induction)
+            *_, axial_velocity, tangential_velocity = induction_state(
+                phi,
+                c_l,
+                c_d,
+                loss,
+                solidity,
+                omega_radius,
+                v_inf,
+            )
             target = np.arctan2(axial_velocity, tangential_velocity)
             residual = np.tan(phi) - axial_velocity / tangential_velocity
             return target, residual
@@ -559,6 +797,14 @@ class BEMT:
             if selected_phi is not None:
                 radial_continuation = selected_phi
         return roots
+
+    @staticmethod
+    def _polar_tables_cached(sections: list[tuple[int, SectionForces]]) -> bool:
+        """Avoid a worker pool when every lookup is already an in-memory hit."""
+        return all(
+            section._coefficient_table_key(section.re, section.ma) in section._tables
+            for _, section in sections
+        )
 
     def _solve_section(
         self,

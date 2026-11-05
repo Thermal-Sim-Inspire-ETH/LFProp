@@ -2,6 +2,7 @@
 
 import torch
 
+from ...angles import wrap_degrees
 from .._bpm_common import (
     safe_log10,
     st,
@@ -28,6 +29,7 @@ def st1_prime(re_c: torch.Tensor) -> torch.Tensor:
 
 def st_peak_prime(re_c: torch.Tensor, alpha: torch.Tensor) -> torch.Tensor:
     """Compute peak Strouhal number with angle-of-attack correction."""
+    alpha = wrap_degrees(alpha)
     return st1_prime(re_c) * torch.pow(10.0, -0.04 * alpha)
 
 
@@ -73,6 +75,7 @@ def g2(d: torch.Tensor) -> torch.Tensor:
 
 def re_c0(alpha: torch.Tensor) -> torch.Tensor:
     """Compute reference Reynolds number from angle of attack."""
+    alpha = wrap_degrees(alpha)
     conditions = [
         alpha <= 3.0,
         alpha > 3.0,
@@ -86,6 +89,7 @@ def re_c0(alpha: torch.Tensor) -> torch.Tensor:
 
 def g3(alpha: torch.Tensor) -> torch.Tensor:
     """Compute the LBL angle-of-attack correction."""
+    alpha = wrap_degrees(alpha)
     return 171.04 - 3.03 * alpha
 
 
@@ -99,6 +103,7 @@ def compute_lbl_noise(
     base_val_le: torch.Tensor,
 ) -> torch.Tensor:
     """Compute laminar boundary-layer broadband noise."""
+    alpha = wrap_degrees(alpha)
     delta_p_5d = delta_p[None, None, :, None, None]
     re_c_5d = re_c[None, None, :, None, None]
     alpha_5d = alpha[None, None, :, None, None]

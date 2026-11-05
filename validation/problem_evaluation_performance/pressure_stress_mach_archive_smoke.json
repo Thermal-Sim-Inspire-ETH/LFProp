@@ -1,0 +1,18 @@
+{
+  "blade": 7825,
+  "status": "ok",
+  "condition_metrics": 3,
+  "acoustic_snapshots": 6,
+  "stress_cases": 3,
+  "objectives": [
+    1.2671037553159,
+    -339.71993873650626
+  ],
+  "constraints": [
+    3.5983764776335447,
+    1.7590023340748298
+  ],
+  "unconverged_sections": [],
+  "errors": [],
+  "serialized_bytes": 10796515
+}

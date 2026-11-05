@@ -3,6 +3,8 @@
 import numpy as np
 import torch
 
+from ...angles import wrap_degrees
+
 
 @torch.inference_mode()
 def compute_ti_noise(
@@ -19,6 +21,7 @@ def compute_ti_noise(
     turbulence_intensity: float,
 ) -> torch.Tensor:
     """Compute turbulence-ingestion broadband noise."""
+    alpha = wrap_degrees(alpha)
     n_sections = alpha.shape[0]
     bv_le = base_val_le[None, :, :, :, :]
     bv_low = base_val_low[None, :, :, :, :]

@@ -89,8 +89,8 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--candidates", type=int, default=6)
     parser.add_argument("--repeats", type=int, default=3)
-    parser.add_argument("--observers", type=int, default=200)
-    parser.add_argument("--observer-batch-size", type=int, default=1000)
+    parser.add_argument("--observers", type=int, default=8)
+    parser.add_argument("--observer-batch-size", type=int, default=16)
     parser.add_argument("--timesteps", type=int, default=72)
     args = parser.parse_args()
 

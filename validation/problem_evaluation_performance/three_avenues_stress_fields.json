@@ -1,0 +1,3798 @@
+{
+  "config": "sdsc_resume_config.toml",
+  "repeats": 4,
+  "recovery_device": "cpu",
+  "results": [
+    {
+      "design": 0,
+      "samples": {
+        "baseline": [
+          {
+            "seconds": 0.6342196750920266,
+            "preparation_seconds": 0.5755957320798188
+          },
+          {
+            "seconds": 0.5082452199421823,
+            "preparation_seconds": 0.4792160429060459
+          },
+          {
+            "seconds": 0.5684853871352971,
+            "preparation_seconds": 0.5089670429006219
+          },
+          {
+            "seconds": 0.5784751800820231,
+            "preparation_seconds": 0.5272576750721782
+          }
+        ],
+        "optimized": [
+          {
+            "seconds": 0.5402602260001004,
+            "preparation_seconds": 0.4953061039559543
+          },
+          {
+            "seconds": 0.5841866468545049,
+            "preparation_seconds": 0.5301427410449833
+          },
+          {
+            "seconds": 0.5553168680053204,
+            "preparation_seconds": 0.5021828880999237
+          },
+          {
+            "seconds": 0.4963024880271405,
+            "preparation_seconds": 0.4552107888739556
+          }
+        ]
+      },
+      "field_differences": [
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 0,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 0,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 0,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 0,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 0,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 0,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 0,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 0,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 0,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 0,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 0,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 1,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 1,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 1,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 1,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 1,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 1,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 1,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 1,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 1,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 1,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 1,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 2,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 2,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 2,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 2,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 2,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 2,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 2,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 2,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 2,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 2,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 2,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 0,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 0,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 0,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 0,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 0,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 0,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 0,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 0,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 0,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 0,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 0,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 1,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 1,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 1,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 1,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 1,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 1,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 1,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 1,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 1,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 1,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 1,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 2,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 2,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 2,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 2,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 2,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 2,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 2,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 2,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 2,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 2,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 2,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 0,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 0,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 0,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 0,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 0,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 0,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 0,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 0,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 0,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 0,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 0,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 1,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 1,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 1,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 1,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 1,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 1,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 1,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 1,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 1,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 1,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 1,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 2,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 2,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 2,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 2,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 2,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 2,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 2,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 2,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 2,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 2,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 2,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 0,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 0,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 0,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 0,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 0,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 0,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 0,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 0,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 0,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 0,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 0,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 1,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 1,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 1,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 1,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 1,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 1,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 1,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 1,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 1,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 1,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 1,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 2,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 2,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 2,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 2,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 2,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 2,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 2,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 2,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 2,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 2,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 2,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 0,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 0,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 0,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 0,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 0,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 0,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 0,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 0,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 0,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 0,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 0,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 1,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 1,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 1,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 1,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 1,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 1,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 1,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 1,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 1,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 1,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 1,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 2,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 2,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 2,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 2,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 2,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 2,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 2,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 2,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 2,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 2,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 2,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 0,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 0,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 0,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 0,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 0,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 0,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 0,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 0,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 0,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 0,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 0,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 1,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 1,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 1,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 1,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 1,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 1,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 1,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 1,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 1,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 1,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 1,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 2,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 2,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 2,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 2,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 2,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 2,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 2,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 2,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 2,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 2,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 2,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 0,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 0,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 0,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 0,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 0,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 0,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 0,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 0,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 0,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 0,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 0,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 1,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 1,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 1,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 1,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 1,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 1,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 1,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 1,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 1,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 1,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 1,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 2,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 2,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 2,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 2,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 2,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 2,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 2,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 2,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 2,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 2,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 2,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 0,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 0,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 0,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 0,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 0,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 0,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 0,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 0,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 0,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 0,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 0,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 1,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 1,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 1,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 1,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 1,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 1,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 1,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 1,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 1,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 1,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 1,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 2,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 2,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 2,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 2,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 2,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 2,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 2,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 2,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 2,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 2,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 2,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        }
+      ],
+      "median_seconds": {
+        "baseline": 0.5734802836086601,
+        "optimized": 0.5477885470027104
+      }
+    },
+    {
+      "design": 1,
+      "samples": {
+        "baseline": [
+          {
+            "seconds": 0.5531116100028157,
+            "preparation_seconds": 0.510173762915656
+          },
+          {
+            "seconds": 0.5697340099141002,
+            "preparation_seconds": 0.505429738201201
+          },
+          {
+            "seconds": 0.6509094461798668,
+            "preparation_seconds": 0.5771502829156816
+          },
+          {
+            "seconds": 0.6358918829355389,
+            "preparation_seconds": 0.5754279089160264
+          }
+        ],
+        "optimized": [
+          {
+            "seconds": 0.5861503509804606,
+            "preparation_seconds": 0.5368612271267921
+          },
+          {
+            "seconds": 0.5227732490748167,
+            "preparation_seconds": 0.4828604890499264
+          },
+          {
+            "seconds": 0.5821805479936302,
+            "preparation_seconds": 0.5282836640253663
+          },
+          {
+            "seconds": 0.6062900659162551,
+            "preparation_seconds": 0.5400794849265367
+          }
+        ]
+      },
+      "field_differences": [
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 0,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 0,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 0,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 0,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 0,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 0,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 0,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 0,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 0,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 0,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 0,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 1,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 1,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 1,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 1,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 1,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 1,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 1,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 1,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 1,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 1,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 1,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 2,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 2,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 2,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 2,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 2,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 2,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 2,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 2,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 2,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 2,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 0,
+          "condition": 2,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 0,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 0,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 0,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 0,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 0,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 0,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 0,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 0,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 0,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 0,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 0,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 1,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 1,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 1,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 1,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 1,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 1,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 1,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 1,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 1,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 1,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 1,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 2,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 2,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 2,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 2,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 2,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 2,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 2,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 2,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 2,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 2,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 0,
+          "condition": 2,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 0,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 0,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 0,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 0,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 0,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 0,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 0,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 0,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 0,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 0,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 0,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 1,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 1,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 1,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 1,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 1,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 1,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 1,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 1,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 1,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 1,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 1,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 2,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 2,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 2,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 2,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 2,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 2,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 2,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 2,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 2,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 2,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 1,
+          "condition": 2,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 0,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 0,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 0,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 0,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 0,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 0,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 0,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 0,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 0,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 0,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 0,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 1,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 1,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 1,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 1,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 1,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 1,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 1,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 1,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 1,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 1,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 1,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 2,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 2,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 2,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 2,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 2,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 2,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 2,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 2,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 2,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 2,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 1,
+          "condition": 2,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 0,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 0,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 0,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 0,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 0,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 0,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 0,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 0,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 0,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 0,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 0,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 1,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 1,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 1,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 1,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 1,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 1,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 1,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 1,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 1,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 1,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 1,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 2,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 2,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 2,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 2,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 2,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 2,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 2,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 2,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 2,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 2,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 2,
+          "condition": 2,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 0,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 0,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 0,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 0,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 0,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 0,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 0,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 0,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 0,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 0,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 0,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 1,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 1,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 1,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 1,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 1,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 1,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 1,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 1,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 1,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 1,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 1,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 2,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 2,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 2,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 2,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 2,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 2,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 2,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 2,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 2,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 2,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 2,
+          "condition": 2,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 0,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 0,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 0,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 0,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 0,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 0,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 0,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 0,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 0,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 0,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 0,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 1,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 1,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 1,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 1,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 1,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 1,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 1,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 1,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 1,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 1,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 1,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 2,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 2,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 2,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 2,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 2,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 2,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 2,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 2,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 2,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 2,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "optimized",
+          "repeat": 3,
+          "condition": 2,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 0,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 0,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 0,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 0,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 0,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 0,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 0,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 0,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 0,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 0,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 0,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 1,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 1,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 1,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 1,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 1,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 1,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 1,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 1,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 1,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 1,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 1,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 2,
+          "field": "points",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 2,
+          "field": "stress_tensor",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 2,
+          "field": "von_mises_stress",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 2,
+          "field": "displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 2,
+          "field": "section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 2,
+          "field": "section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 2,
+          "field": "applied_section_force",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 2,
+          "field": "applied_section_moment",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 2,
+          "field": "section_radius",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 2,
+          "field": "generalized_displacement",
+          "relative_to_peak": 0.0
+        },
+        {
+          "mode": "baseline",
+          "repeat": 3,
+          "condition": 2,
+          "field": "section_reference_points",
+          "relative_to_peak": 0.0
+        }
+      ],
+      "median_seconds": {
+        "baseline": 0.6028129464248195,
+        "optimized": 0.5841654494870454
+      }
+    }
+  ],
+  "complete": true
+}

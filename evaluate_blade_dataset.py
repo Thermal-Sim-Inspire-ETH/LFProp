@@ -4,7 +4,9 @@ Run: python evaluate_blade_dataset.py --config optimization_config.toml
 Results are written locally then transferred to --transfer-dir with SHA-256
 verification. Rerunning resumes completed blades and pending local transfers.
 Only load trusted input/result pickle files. Stress arrays use Pa;
-condition_metrics.max_stress_mpa uses MPa. No stress samples are downsampled.
+condition_metrics.max_stress_mpa uses MPa. No stress samples are downsampled. Objectives and constraints are evaluated
+without feasibility rejection; failed sections/metrics remain NaN and completed
+results from other sections and operating conditions are retained.
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ import shutil
 import time
 import tomllib
 import traceback
+import warnings
 from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
@@ -71,6 +74,14 @@ def snapshot(value, active=None):
                 "bemt",
                 "_section_cache",
                 "_airfoils",
+                "_aerodynamic_cache",
+                "_prepared_airfoils",
+                "_boundary_layer_outputs",
+                "_root_reuse_key",
+                "_inflow_roots",
+                "_reused_inflow_roots",
+                "_active_operating_point",
+                "_last_inflow_roots",
                 "generalized_displacement",
             }
         },
@@ -127,26 +138,44 @@ def evaluate_blade(problem, blade):
     }
     bemts = []
     original_stress = problem._compute_stress_batch
-    original_point = problem._evaluate_operating_point
     record["condition_metrics"] = []
 
     def capture_point(propeller, bemt, performance, *, advance_ratio):
-        result = original_point(
-            propeller, bemt, performance, advance_ratio=advance_ratio
-        )
-        record["condition_metrics"].append(
-            {
-                "advance_ratio": advance_ratio,
-                "rpm": float(np.asarray(bemt.rpm).item()),
-                "v_inf": float(np.asarray(bemt.v_inf).item()),
-                "performance": snapshot(performance),
-                "aerodynamic_efficiency": result[0],
-                "acoustic_intensity": result[1],
-                "acoustic_area": result[2],
-                "max_stress_mpa": result[3],
-            }
-        )
-        return result
+        # Aerodynamics and stress remain available if acoustics fails. Never
+        # apply the optimizer's infeasibility penalties to archived metrics.
+        metrics = {
+            "advance_ratio": advance_ratio,
+            "rpm": float(np.asarray(bemt.rpm).item()),
+            "v_inf": float(np.asarray(bemt.v_inf).item()),
+            "performance": snapshot(performance),
+            "aerodynamic_efficiency": np.nan,
+            "acoustic_intensity": np.nan,
+            "acoustic_area": None,
+            "max_stress_mpa": np.nan,
+        }
+        record["condition_metrics"].append(metrics)
+        try:
+            metrics["aerodynamic_efficiency"] = problem_module._aerodynamic_efficiency(
+                performance, advance_ratio
+            )
+        except Exception:
+            record["errors"].append(traceback.format_exc())
+        try:
+            stress = problem._stress_result_for(propeller, bemt)
+            metrics["max_stress_mpa"] = float(
+                np.nanmax(np.asarray(stress.von_mises_stress, dtype=float)) / 1e6
+            )
+        except Exception:
+            record["errors"].append(traceback.format_exc())
+        try:
+            intensity, area = problem._evaluate_acoustic_operating_point(
+                propeller, bemt
+            )
+            metrics["acoustic_intensity"] = intensity
+            metrics["acoustic_area"] = area
+        except Exception:
+            record["errors"].append(traceback.format_exc())
+        return metrics
 
     def capture_constructor(cls, target):
         def construct(*args, **kwargs):
@@ -159,7 +188,17 @@ def evaluate_blade(problem, blade):
     acoustic_solvers = []
 
     def capture_stress(calculator, cases):
-        results = original_stress(calculator, cases)
+        try:
+            results = original_stress(calculator, cases)
+        except Exception:
+            record["errors"].append(traceback.format_exc())
+            results = []
+            for case in cases:
+                try:
+                    results.append(original_stress(calculator, [case])[0])
+                except Exception:
+                    record["errors"].append(traceback.format_exc())
+                    results.append(None)
         record["stress"].extend(
             {
                 "rpm": snapshot(case.rpm),
@@ -172,9 +211,8 @@ def evaluate_blade(problem, blade):
 
     started = time.monotonic()
     with ExitStack() as stack:
-        stack.enter_context(
-            patch.object(problem, "_evaluate_operating_point", capture_point)
-        )
+        notices = stack.enter_context(warnings.catch_warnings(record=True))
+        warnings.simplefilter("always", RuntimeWarning)
         for name, target in [
             ("BEMT", bemts),
             ("F1A", acoustic_solvers),
@@ -201,14 +239,16 @@ def evaluate_blade(problem, blade):
             # An infeasible upper search endpoint may be one batched BEMT
             # without boundary-layer data; downstream solvers need scalar cases.
             if any(not case.calculate_boundary_layer for case in cases):
-                source = cases[-1]
                 cases = [
                     problem_module.BEMT(
                         propeller=propeller,
                         rpm=float(point_rpm),
                         v_inf=float(v_inf),
                         polar_workers=problem.bemt_polar_workers,
+                        aerodynamic_cache=source._aerodynamic_cache,
+                        _load_solution=source,
                     )
+                    for source in cases
                     for point_rpm, v_inf in source.operating_points
                 ]
             record["operating_rpm"] = float(rpm)
@@ -231,18 +271,74 @@ def evaluate_blade(problem, blade):
         except Exception:
             record["errors"].append(traceback.format_exc())
         finally:
+            record["warnings"] = [str(notice.message) for notice in notices]
             record["bemt"] = [snapshot(case) for case in bemts]
             record["acoustics"] = [
                 acoustic_snapshot(solver) for solver in acoustic_solvers
             ]
+    _archive_objectives_and_constraints(problem, record)
     record["elapsed_seconds"] = time.monotonic() - started
-    record["status"] = "error" if record["errors"] else "ok"
+    unsolved = []
+    for case_index, case in enumerate(bemts):
+        frame = case.solution_data
+        active = np.tile(
+            case.propeller.aerodynamic_section_mask, len(case.operating_points)
+        )
+        failed = active & ~np.isfinite(frame["inflow_angle_deg"].to_numpy())
+        unsolved.extend(
+            {"bemt_index": case_index, "operating_point_section": tuple(index)}
+            for index in frame.index[failed]
+        )
+    record["unconverged_sections"] = unsolved
+    record["status"] = "error" if record["errors"] else "partial" if unsolved else "ok"
     return record
+
+
+def _archive_objectives_and_constraints(problem, record):
+    """Save the optimizer's physical objective/constraint convention without gates."""
+    count = len(problem.min_thrust)
+    efficiency = np.full(count, np.nan)
+    intensity = np.full(count, np.nan)
+    thrust = np.full(count, np.nan)
+    stress = np.full(count, np.nan)
+    for index, metrics in enumerate(record["condition_metrics"]):
+        efficiency[index] = metrics["aerodynamic_efficiency"]
+        intensity[index] = metrics["acoustic_intensity"]
+        thrust[index] = float(metrics["performance"]["thrust"])
+        stress[index] = metrics["max_stress_mpa"]
+    if problem.objectives_are_relative:
+        efficiency /= problem.reference_aerodynamic_efficiency
+        intensity /= problem.reference_acoustic_intensity
+    thrust_margins = (problem.min_thrust - thrust) / problem.min_thrust
+    if problem.reference_max_stress is not None:
+        stress_margins = stress / problem.reference_max_stress - 1.0
+    else:
+        stress_margins = stress / problem.material_strength - 1.0
+    record["objectives"] = np.array(
+        [
+            np.dot(problem.advance_ratio_weights, efficiency),
+            -np.dot(problem.advance_ratio_weights, intensity),
+        ]
+    )
+    record["constraints"] = np.array([np.max(thrust_margins), np.max(stress_margins)])
+    record["condition_constraints"] = {
+        "thrust_margin": thrust_margins,
+        "stress_margin": stress_margins,
+    }
+    record["objective_names"] = [
+        "aerodynamic_efficiency",
+        "negative_acoustic_intensity",
+    ]
+    record["constraint_names"] = ["thrust_margin", "stress_margin"]
+    record["feasible"] = bool(
+        np.all(np.isfinite(record["constraints"]))
+        and np.all(record["constraints"] <= 0.0)
+    )
 
 
 DEFAULT_TRANSFER_DIR = Path(
     "/media/inspire-data/Teams/Groups/ThermalSim/Projects/Public/"
-    "BAZL Propeller/SDSC/evaluations"
+    "BAZL Propeller/SDSC/evaluation_v3"
 )
 
 
@@ -282,7 +378,7 @@ def main():
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("Datasets/SDSC/evaluations_staging"),
+        default=Path("Datasets/SDSC/evaluations_v3_staging"),
         help="Local staging directory; results are removed after verified transfer.",
     )
     parser.add_argument(
@@ -306,7 +402,7 @@ def main():
     }
     # Require the share to be mounted instead of silently filling a local /media.
     if (
-        args.transfer_dir == DEFAULT_TRANSFER_DIR
+        args.transfer_dir.resolve().is_relative_to(Path("/media/inspire-data"))
         and not Path("/media/inspire-data").is_mount()
     ):
         parser.error("The share /media/inspire-data is not mounted")

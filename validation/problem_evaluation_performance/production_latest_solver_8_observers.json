@@ -1,0 +1,140 @@
+{
+  "config": "optimization_config.toml",
+  "designs": "validation/problem_evaluation_performance/designs.json",
+  "observers": 8,
+  "timesteps": 36,
+  "polar_workers": 4,
+  "bemt_workers": 1,
+  "acoustic_batch_size": 2,
+  "torch_threads": 8,
+  "threadpools": [
+    {
+      "user_api": "blas",
+      "internal_api": "openblas",
+      "num_threads": 1,
+      "prefix": "libscipy_openblas",
+      "filepath": "/home/dpusino/LFProp/.venv/lib/python3.12/site-packages/numpy.libs/libscipy_openblas64_-096271d3.so",
+      "version": "0.3.31.dev",
+      "threading_layer": "pthreads",
+      "architecture": "SkylakeX"
+    },
+    {
+      "user_api": "blas",
+      "internal_api": "openblas",
+      "num_threads": 1,
+      "prefix": "libscipy_openblas",
+      "filepath": "/home/dpusino/LFProp/.venv/lib/python3.12/site-packages/scipy.libs/libscipy_openblas-6cdc3b4a.so",
+      "version": "0.3.30",
+      "threading_layer": "pthreads",
+      "architecture": "SkylakeX"
+    },
+    {
+      "user_api": "openmp",
+      "internal_api": "openmp",
+      "num_threads": 8,
+      "prefix": "libgomp",
+      "filepath": "/home/dpusino/LFProp/.venv/lib/python3.12/site-packages/torch/lib/libgomp.so.1",
+      "version": null
+    }
+  ],
+  "samples": {
+    "baseline": [
+      {
+        "seconds": 25.76023626513779,
+        "stages_seconds": {
+          "_generate_blade_dict": 0.01469131512567401,
+          "_select_rpm_for_thrust": 22.872814600123093,
+          "_compute_stress_batch": 2.718192801810801,
+          "_evaluate_acoustic_batch": 2.865171588025987
+        },
+        "counts": {
+          "polar_queries": 2348,
+          "kulfan_fits": 2580,
+          "bl_queries": 174
+        },
+        "output": [
+          [
+            0.9161019225635754,
+            -0.5279910272013757,
+            -0.0015973005704066705,
+            -0.08649025205027339
+          ],
+          [
+            1.08606145222177,
+            -10.410455425222189,
+            -0.0009960385233580265,
+            -0.1518125865926656
+          ]
+        ],
+        "condition_rpms": [
+          [
+            5472.65625,
+            5472.65625,
+            5472.65625
+          ],
+          [
+            10587.890625,
+            10587.890625,
+            10587.890625
+          ]
+        ],
+        "errors": [
+          null,
+          null
+        ],
+        "max_absolute_output_difference": 0.0
+      }
+    ],
+    "combined": [
+      {
+        "seconds": 18.14573152991943,
+        "stages_seconds": {
+          "_generate_blade_dict": 0.02167480206117034,
+          "_select_rpm_for_thrust": 15.557636549230665,
+          "_compute_stress_batch": 2.4132942461874336,
+          "_evaluate_acoustic_batch": 2.5504570070188493
+        },
+        "counts": {
+          "polar_queries": 1337,
+          "kulfan_fits": 116,
+          "bl_queries": 174
+        },
+        "output": [
+          [
+            0.9161019225635754,
+            -0.5279910272013757,
+            -0.0015973005704066705,
+            -0.08649025205027339
+          ],
+          [
+            1.08606145222177,
+            -10.410455425222189,
+            -0.0009960385233580265,
+            -0.1518125865926656
+          ]
+        ],
+        "condition_rpms": [
+          [
+            5472.65625,
+            5472.65625,
+            5472.65625
+          ],
+          [
+            10587.890625,
+            10587.890625,
+            10587.890625
+          ]
+        ],
+        "errors": [
+          null,
+          null
+        ],
+        "max_absolute_output_difference": 0.0
+      }
+    ]
+  },
+  "median_seconds": {
+    "baseline": 25.76023626513779,
+    "combined": 18.14573152991943
+  }
+}

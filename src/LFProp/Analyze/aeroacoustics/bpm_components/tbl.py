@@ -2,6 +2,7 @@
 
 import torch
 
+from ...angles import wrap_degrees
 from .._bpm_common import (
     safe_log10,
     st,
@@ -18,6 +19,7 @@ def st1(m: torch.Tensor) -> torch.Tensor:
 
 def st2(m: torch.Tensor, alpha: torch.Tensor) -> torch.Tensor:
     """Compute st2 parameter based on Mach number and angle of attack."""
+    alpha = wrap_degrees(alpha)
     conditions = [
         alpha <= 1.333,
         (alpha > 1.333) & (alpha <= 12.5),
@@ -161,6 +163,7 @@ def k1(re_c: torch.Tensor) -> torch.Tensor:
 
 def delta_k1(re_dp: torch.Tensor, alpha: torch.Tensor) -> torch.Tensor:
     """Compute delta_k1 pressure-side correction."""
+    alpha = wrap_degrees(alpha)
     return torch.where(
         re_dp <= 5000,
         alpha * (1.43 * torch.log10(re_dp) - 5.29),
@@ -170,6 +173,7 @@ def delta_k1(re_dp: torch.Tensor, alpha: torch.Tensor) -> torch.Tensor:
 
 def k2(re_c: torch.Tensor, m: torch.Tensor, alpha: torch.Tensor) -> torch.Tensor:
     """Compute k2 parameter for separated-flow TBL noise."""
+    alpha = wrap_degrees(alpha)
     gamma = 27.094 * m + 3.31
     gamma0 = 23.43 * m + 4.651
     beta = 72.65 * m + 10.74
@@ -207,6 +211,7 @@ def compute_tbl_noise(
     base_val_low: torch.Tensor,
 ) -> torch.Tensor:
     """Compute turbulent boundary-layer broadband noise."""
+    alpha = wrap_degrees(alpha)
     m_5d = m[None, None, :, None, None]
     alpha_5d = alpha[None, None, :, None, None]
     re_c_5d = re_c[None, None, :, None, None]

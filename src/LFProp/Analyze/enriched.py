@@ -10,6 +10,7 @@ Surface stress recovery uses CUDA when available, with a CPU-only override.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from time import perf_counter
 
 import numpy as np
@@ -20,8 +21,19 @@ from scipy.sparse.linalg import splu
 from threadpoolctl import threadpool_limits
 
 from ._stress_recovery import make_stress_recovery, resolve_recovery_device
+from ._stress_solve import CudaDenseFactor, resolve_solve_device
 
 
+@lru_cache(maxsize=32)
+def _quadrature(order):
+    """Geometry-independent immutable rules shared across blade assemblies."""
+    nodes, weights = leg.leggauss(order)
+    nodes.setflags(write=False)
+    weights.setflags(write=False)
+    return nodes, weights
+
+
+@lru_cache(maxsize=8)
 def _basis(order):
     powers = np.array([(i, d - i) for d in range(order + 1) for i in range(d + 1)])
     lookup = {tuple(ij): k for k, ij in enumerate(powers)}
@@ -49,7 +61,9 @@ def _basis(order):
             if tuple(target) in lookup:
                 mat[k, lookup[tuple(target)]] = 1
         shifts.append(mat)
-    return powers, coeff, dx, dz, shifts
+    for array in (powers, coeff, dx, dz, *shifts):
+        array.setflags(write=False)
+    return powers, coeff, dx, dz, tuple(shifts)
 
 
 def _coordinate_powers(values, degree):
@@ -66,7 +80,7 @@ def _moments(polygon, degree):
     x, z = np.asarray(polygon).T
     xn, zn = np.roll(x, -1), np.roll(z, -1)
     sign = np.sign(np.sum(x * zn - xn * z))
-    t, w = leg.leggauss((degree + 2) // 2)
+    t, w = _quadrature((degree + 2) // 2)
     t = (t + 1) / 2
     w = w / 2
     xx = (x[:, None] * (1 - t) + xn[:, None] * t).ravel()
@@ -168,7 +182,9 @@ class EnrichedBladeModel:
     FEM stresses or peak scaling is used.
     recovery_device="auto" selects float64 CUDA surface recovery when available;
     use "cpu" to keep recovery on CPU, or "cuda[:index]" to require CUDA.
-    Assembly, the banded linear solve and cut resultants always stay on CPU.
+    Assembly and cut resultants stay on CPU. solve_device="cpu" (also "auto")
+    uses the banded CPU solver; "cuda[:index]" requests dense float64 GPU
+    factorization/solve, including transfer costs and quadratic matrix storage.
     """
 
     def __init__(
@@ -183,9 +199,11 @@ class EnrichedBladeModel:
         radial_quadrature=4,
         span_subdivisions=2,
         recovery_device="auto",
+        solve_device="cpu",
     ):
         start = perf_counter()
         self.recovery_device = resolve_recovery_device(recovery_device)
+        self.solve_device = resolve_solve_device(solve_device)
         if not isinstance(order, int) or isinstance(order, bool) or not 2 <= order <= 8:
             raise ValueError("Cross-section order must be an integer from 2 to 8.")
         if not isinstance(radial_quadrature, int) or radial_quadrature < 3:
@@ -292,6 +310,9 @@ class EnrichedBladeModel:
         self.preparation_seconds = perf_counter() - start
 
     def _section(self, segment, t):
+        cache = getattr(self, "_assembly_sections", None)
+        if cache is not None and (segment, t) in cache:
+            return cache[segment, t]
         h = self.r[segment + 1] - self.r[segment]
         poly = (1 - t) * self.profiles[segment] + t * self.profiles[segment + 1]
         center, b, a, change, drift = _mapping(
@@ -303,14 +324,24 @@ class EnrichedBladeModel:
             h,
         )
         local = (poly[:, [0, 2]] - center) @ a.T
-        moments = _moments(local, 2 * self.order + 2) * abs(np.linalg.det(b))
-        i = self.powers[:, 0]
-        j = self.powers[:, 1]
-        gram = moments[i[:, None] + i, j[:, None] + j]
+        station = segment if t == 0 else segment + 1 if t == 1 else None
+        station_cache = getattr(self, "_assembly_station_moments", {})
+        if station is not None and station in station_cache:
+            moments, gram = station_cache[station]
+        else:
+            moments = _moments(local, 2 * self.order + 2) * abs(np.linalg.det(b))
+            i = self.powers[:, 0]
+            j = self.powers[:, 1]
+            gram = moments[i[:, None] + i, j[:, None] + j]
+            if cache is not None and station is not None:
+                station_cache[station] = (moments, gram)
         derivative = _derivatives(
             self.coeff, self.dx, self.dz, self.shifts, a, change, drift
         )
-        return poly, center, b, a, moments, gram, derivative
+        result = poly, center, b, a, moments, gram, derivative
+        if cache is not None and station is not None:
+            cache[segment, t] = result
+        return result
 
     @threadpool_limits.wrap(limits=1, user_api="blas")
     def _assemble(self, radial_quadrature):
@@ -328,8 +359,10 @@ class EnrichedBladeModel:
         self.rigid_energy_errors = []
         self.body_load = np.zeros(self.ndof)
         self.recovery = []
-        gauss, weights = leg.leggauss(radial_quadrature)
-        edge_t, edge_w = leg.leggauss(self.order + 2)
+        self._assembly_sections = {}
+        self._assembly_station_moments = {}
+        gauss, weights = _quadrature(radial_quadrature)
+        edge_t, edge_w = _quadrature(self.order + 2)
         edge_t = (edge_t + 1) / 2
         edge_w = edge_w / 2
         for seg, h in enumerate(np.diff(self.r)):
@@ -348,7 +381,8 @@ class EnrichedBladeModel:
                 )
                 d[:, :, 1, :] += dn[:, None, None] * self.coeff[None, :, :]
                 d = d.reshape(3 * m, 3, m)
-                g = np.einsum("aik,kl,bjl->aibj", d, gram, d, optimize=True)
+                flat_d = d.reshape(9 * m, m)
+                g = ((flat_d @ gram) @ flat_d.T).reshape(3 * m, 3, 3 * m, 3)
                 k = self.lam * g + self.mu * g.swapaxes(1, 3)
                 trace = np.einsum("aibi->ab", g)
                 for axis in range(3):
@@ -412,12 +446,19 @@ class EnrichedBladeModel:
         if np.any(diag <= 0):
             raise ValueError("Nonpositive Ritz stiffness diagonal.")
         self.scaling = 1 / np.sqrt(diag)
-        scaled = sparse.diags(self.scaling) @ self.k @ sparse.diags(self.scaling)
-        try:
-            self.factor = _BandedFactor(scaled)
-        except LinAlgError:
-            # Retain pivoted LU if numerical conditioning prevents Cholesky.
-            self.factor = splu(scaled.tocsc())
+        # self.k is CSC: scale rows/columns directly, avoiding two sparse
+        # matrix products and their temporary graph allocations.
+        scaled = self.k.copy()
+        scaled.data *= self.scaling[scaled.indices]
+        scaled.data *= np.repeat(self.scaling, np.diff(scaled.indptr))
+        if self.solve_device != "cpu":
+            self.factor = CudaDenseFactor(scaled, self.solve_device)
+        else:
+            try:
+                self.factor = _BandedFactor(scaled)
+            except LinAlgError:
+                # Retain pivoted LU if numerical conditioning prevents Cholesky.
+                self.factor = splu(scaled.tocsc())
         self.pressure_map = sparse.coo_matrix(
             (np.concatenate(pvalues), (np.concatenate(prows), np.concatenate(pcols))),
             shape=(self.ndof, nr * 2 * nc),
@@ -426,6 +467,7 @@ class EnrichedBladeModel:
         self.segment_body = np.asarray(self.segment_body)
         self.segment_pressure = np.asarray(self.segment_pressure)
         self.section_torsion_constant = self._torsion_constants()
+        del self._assembly_sections, self._assembly_station_moments
         self._recovery_segment = np.array([v[0] for v in self.recovery])
         self._recovery_points = np.array([v[2] for v in self.recovery])
         self._recovery_points.flags.writeable = False
@@ -527,9 +569,10 @@ class EnrichedBladeModel:
             ),
             shape=(len(sample), 2 * nc),
         ).tocsr()
-        force = np.empty((self.m, 3, 2 * nc))
-        for axis in range(3):
-            force[:, axis, :] = np.asarray((phi.T * (-area_vector[:, axis])) @ interp)
+        weighted = -phi.T[:, None, :] * area_vector.T[None, :, :]
+        force = np.asarray(weighted.reshape(self.m * 3, -1) @ interp).reshape(
+            self.m, 3, 2 * nc
+        )
         local = np.einsum("r,aic->raic", n, force).reshape(3 * self.m * 3, 2 * nc)
         return np.c_[(1 - t) * local, t * local]
 
@@ -732,6 +775,7 @@ class EnrichedBladeModel:
             peak_converged=False,
             displacement_recovered=recover_displacement,
             stress_recovery_device=self.recovery_device,
+            stress_solve_device=self.solve_device,
             body_force_N=(
                 self.segment_body[:, :3].sum(axis=0)
                 * (material_density * (rpm * 2 * np.pi / 60) ** 2)
@@ -843,16 +887,18 @@ def prepare_enriched_model(
     span_subdivisions=2,
     radial_quadrature=4,
     recovery_device="auto",
+    solve_device="cpu",
 ):
     """Prepare/cache a geometry-specific Ritz model; invalidate on geometry edits.
 
     At most one prepared model is retained per calculator. Pass pressure_x
     when supplying a pressure grid other than NeuralFoil's native stations.
-    The resolved recovery device is included in the preparation cache key.
+    Resolved recovery and solve devices are included in the preparation key.
     """
     import hashlib
 
     recovery_device = resolve_recovery_device(recovery_device)
+    solve_device = resolve_solve_device(solve_device)
 
     if pressure_x is None:
         import neuralfoil as nf
@@ -875,6 +921,7 @@ def prepare_enriched_model(
         span_subdivisions,
         radial_quadrature,
         recovery_device,
+        solve_device,
     )
     cached = getattr(calculator, "_enriched_model_cache", None)
     if cached is not None and cached[0] == key:
@@ -889,6 +936,7 @@ def prepare_enriched_model(
         span_subdivisions=span_subdivisions,
         radial_quadrature=radial_quadrature,
         recovery_device=recovery_device,
+        solve_device=solve_device,
     )
     calculator._enriched_model_cache = (key, model)
     return model
@@ -939,6 +987,7 @@ def solve_enriched_stress_batch(
     batch_size=4,
     recover_displacement=True,
     recovery_device="auto",
+    solve_device="cpu",
 ):
     """Prepare one propeller and evaluate all its advance-ratio load cases.
 
@@ -950,6 +999,8 @@ def solve_enriched_stress_batch(
     retaining the internal displacement solution required for stress.
     recovery_device="auto" uses CPU banded solves with CUDA surface stress
     recovery when available. Explicit "cpu" and "cuda[:index]" are supported.
+    solve_device="cuda[:index]" additionally requests GPU factorization/solving;
+    its default "cpu" retains the sparse banded CPU solve.
     """
     from ._structural_pressure import operating_cases, surface_pressure_batch
 
@@ -979,6 +1030,7 @@ def solve_enriched_stress_batch(
         span_subdivisions=span_subdivisions,
         radial_quadrature=radial_quadrature,
         recovery_device=recovery_device,
+        solve_device=solve_device,
     )
     results = model.solve_batch(
         material_density,

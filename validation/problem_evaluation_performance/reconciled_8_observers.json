@@ -1,0 +1,120 @@
+{
+  "config": "optimization_config.toml",
+  "designs": "/home/dpusino/LFProp/validation/problem_evaluation_performance/designs.json",
+  "observers": 8,
+  "torch_threads": 8,
+  "blas_threads": 1,
+  "polar_workers": 4,
+  "bemt_workers": 1,
+  "source_sha256": {
+    "/home/dpusino/LFProp/src/LFProp/Analyze/aerodynamics.py": "1901f3a5d40237864dfbe6823f87e5b882cd2e297fae93ac665a9f8995463eb4",
+    "/home/dpusino/LFProp/src/LFProp/Analyze/section.py": "22dd7b931cd2da701ee4a5c4e6c45de3c2b24630d99acdef94425bbff9cea527",
+    "/home/dpusino/LFProp/src/LFProp/Analyze/_bemt_physics.py": "2d5aec5e2fe4c2c49d4160ae533b513bec0bec34d708d32da0de987ae01fc1d6"
+  },
+  "samples": {
+    "baseline": [
+      {
+        "seconds": 15.415683889994398,
+        "stages_seconds": {
+          "_generate_blade_dict": 0.018829618114978075,
+          "_select_rpm_for_thrust": 14.103482697159052,
+          "_compute_stress_batch": 1.1523435642011464,
+          "_evaluate_acoustic_batch": 1.2822920540347695
+        },
+        "counts": {
+          "polar_queries": 1337,
+          "kulfan_fits": 116,
+          "bl_queries": 174
+        },
+        "output": [
+          [
+            0.9161019225635754,
+            -0.5279910272013757,
+            -0.0015973005704066705,
+            -0.08649025205027339
+          ],
+          [
+            1.08606145222177,
+            -10.410455425222189,
+            -0.0009960385233580265,
+            -0.1518125865926656
+          ]
+        ],
+        "condition_rpms": [
+          [
+            5472.65625,
+            5472.65625,
+            5472.65625
+          ],
+          [
+            10587.890625,
+            10587.890625,
+            10587.890625
+          ]
+        ],
+        "errors": [
+          null,
+          null
+        ],
+        "polar_pools_created": 84,
+        "max_absolute_output_difference": 0.0
+      }
+    ],
+    "combined": [
+      {
+        "seconds": 11.562545330030844,
+        "stages_seconds": {
+          "_generate_blade_dict": 0.020465931156650186,
+          "_select_rpm_for_thrust": 8.739880827022716,
+          "_compute_stress_batch": 2.6422649710439146,
+          "_evaluate_acoustic_batch": 2.783660933142528
+        },
+        "counts": {
+          "polar_queries": 1337,
+          "kulfan_fits": 116,
+          "bl_queries": 174
+        },
+        "output": [
+          [
+            0.9161019225635754,
+            -0.5279910272013757,
+            -0.0015973005704066705,
+            -0.08649025205027339
+          ],
+          [
+            1.08606145222177,
+            -10.410455425222189,
+            -0.0009960385233580265,
+            -0.1518125865926656
+          ]
+        ],
+        "condition_rpms": [
+          [
+            5472.65625,
+            5472.65625,
+            5472.65625
+          ],
+          [
+            10587.890625,
+            10587.890625,
+            10587.890625
+          ]
+        ],
+        "errors": [
+          null,
+          null
+        ],
+        "polar_pools_created": 66,
+        "max_absolute_output_difference": 0.0
+      }
+    ]
+  },
+  "median_seconds": {
+    "baseline": 15.415683889994398,
+    "combined": 11.562545330030844
+  },
+  "reconciliation_checks": {
+    "bitwise_equal_to_scalar_control": true,
+    "bitwise_equal_to_pre_reconciliation_evaluator": true
+  }
+}

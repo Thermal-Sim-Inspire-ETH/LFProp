@@ -18,7 +18,9 @@ from pymoo.operators.sampling.lhs import LHS
 from pymoo.operators.sampling.rnd import FloatRandomSampling
 from pymoo.optimize import minimize
 from pymoo.termination import get_termination
+from threadpoolctl import threadpool_limits
 
+from ...Analyze._neuralfoil_torch import resolve_inference_device
 from ...Analyze.environment import Environment
 from ...Analyze.simulation import Simulation
 from ..generative.airfoil_generator import AirfoilGenerator
@@ -111,6 +113,29 @@ def _build_configured_problem(
     """Construct the shared evaluator for runs and geometry reconstruction."""
     simulation_config = _section(config, "simulation")
     device = _configured_device(simulation_config.get("device", "auto"))
+    torch_threads = simulation_config.get("torch_threads", 8)
+    if (
+        isinstance(torch_threads, bool)
+        or not isinstance(torch_threads, int)
+        or torch_threads <= 0
+    ):
+        raise ValueError("[simulation].torch_threads must be a positive integer.")
+    blas_threads = simulation_config.get("blas_threads", 1)
+    if (
+        isinstance(blas_threads, bool)
+        or not isinstance(blas_threads, int)
+        or blas_threads <= 0
+    ):
+        raise ValueError("[simulation].blas_threads must be a positive integer.")
+    neuralfoil_device = resolve_inference_device(
+        simulation_config.get("neuralfoil_device", "auto")
+    )
+    # BLAS pools are process-wide. Configure them once, before calibration and
+    # candidate/polar workers, instead of racing per-worker context managers.
+    # BEMT uses CPU BLAS even when acoustics and the GAN run on CUDA.
+    threadpool_limits(limits=blas_threads, user_api="blas")
+    if torch.device(device).type == "cpu":
+        torch.set_num_threads(torch_threads)
     gan_config = dict(_optional_section(config, "gan"))
     if checkpoint_path is not None:
         gan_config["checkpoint"] = str(Path(checkpoint_path).resolve())
@@ -144,6 +169,7 @@ def _build_configured_problem(
         bemt_workers=simulation_config.get("bemt_workers", 1),
         bemt_polar_workers=simulation_config.get("bemt_polar_workers", 1),
         acoustic_batch_size=simulation_config.get("acoustic_batch_size", 1),
+        neuralfoil_device=neuralfoil_device,
         environment=environment,
         simulation=simulation,
         gan=gan,
@@ -378,7 +404,10 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
         "Population compute: "
         f"{problem.bemt_workers} BEMT worker(s), "
         f"{problem.bemt_polar_workers} section-polar worker(s) per BEMT, "
-        f"{problem.acoustic_batch_size} acoustic candidate(s) per tensor batch"
+        f"{problem.acoustic_batch_size} acoustic candidate(s) per tensor batch, "
+        f"{torch.get_num_threads()} PyTorch CPU thread(s), "
+        f"{_section(config, 'simulation').get('blas_threads', 1)} BLAS thread(s) per worker, "
+        f"{getattr(problem, 'neuralfoil_device', 'cpu')} NeuralFoil device"
     )
     if problem.rpm_bounds is not None:
         print(
@@ -674,6 +703,9 @@ def _build_simulation(config: Mapping[str, Any], device: str) -> Simulation:
     simulation_config.pop("bemt_workers", None)
     simulation_config.pop("bemt_polar_workers", None)
     simulation_config.pop("acoustic_batch_size", None)
+    simulation_config.pop("torch_threads", None)
+    simulation_config.pop("blas_threads", None)
+    simulation_config.pop("neuralfoil_device", None)
     return Simulation(**simulation_config)
 
 
@@ -687,6 +719,7 @@ def _build_problem(
     bemt_workers: Any,
     bemt_polar_workers: Any,
     acoustic_batch_size: Any,
+    neuralfoil_device: Any,
     environment: Environment,
     simulation: Simulation,
     gan: AirfoilGenerator,
@@ -709,6 +742,7 @@ def _build_problem(
     problem_config["bemt_workers"] = bemt_workers
     problem_config["bemt_polar_workers"] = bemt_polar_workers
     problem_config["acoustic_batch_size"] = acoustic_batch_size
+    problem_config["neuralfoil_device"] = neuralfoil_device
 
     parametrization_kwargs = dict(problem_config.get("parametrization_kwargs", {}))
     reference_blade_path = parametrization_kwargs.get("reference_blade_path")

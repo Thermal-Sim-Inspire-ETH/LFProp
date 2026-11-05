@@ -10,6 +10,7 @@ from ..acoustic_metrics import (
     power_ratio_to_spl,
     spl_spectrum_to_overall_level,
 )
+from ..angles import wrap_degrees
 from ..kinematics import Kinematics
 from ._common import ArrayLike, normalize_observer_batch_size, observer_tensor
 from ._retarded_geometry import (
@@ -104,9 +105,11 @@ class BPM:
         self.section_radius = self._section_tensor(geometry["r"])
         self.section_width = self._section_tensor(geometry["dr"])
         self.section_chord = self._section_tensor(geometry["chord"])
-        self.angle_of_attack_deg = self._solution_tensor(
-            solution,
-            "angle_of_attack_deg",
+        self.angle_of_attack_deg = wrap_degrees(
+            self._solution_tensor(
+                solution,
+                "angle_of_attack_deg",
+            )
         )
         self.relative_velocity = self._solution_tensor(
             solution,

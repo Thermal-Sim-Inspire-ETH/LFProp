@@ -7,6 +7,7 @@ from typing import Any
 
 _EXPORTS = {
     "BEMT": (".aerodynamics", "BEMT"),
+    "BEMTAerodynamicCache": ("._aerodynamic_cache", "BEMTAerodynamicCache"),
     "BEMTPerformance": (".aerodynamics", "BEMTPerformance"),
     "BPM": (".aeroacoustics.bpm", "BPM"),
     "BladeStressCalculator": (".stress", "BladeStressCalculator"),

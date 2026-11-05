@@ -146,6 +146,32 @@ candidate dimension to the F1A and BPM tensor kernels; together with
 `observer_batch_size`, it controls the main acoustic memory/speed tradeoff.
 The Amiet broadband model currently falls back to scalar candidate evaluation.
 
+The default objective uses eight Gauss-Legendre observers on one meridian of
+the downstream hemisphere, with the azimuth integrated under axial symmetry.
+The default aggregate `observer_batch_size` is 16. CPU optimization defaults
+to eight PyTorch threads; set `[simulation].torch_threads` to override this
+without changing the independent BEMT polar-worker setting. Each candidate's
+RPM search reuses airfoil fits and polar tables and releases trial tables
+after selecting its operating RPMs.
+
+The config builder also defaults to one BLAS thread per worker, avoiding nested
+parallelism between NeuralFoil's matrix products and the BEMT workers. Set
+`[simulation].blas_threads` to a positive integer to override it. This setting
+applies to the process's loaded NumPy/SciPy BLAS pools before model loading and
+reference calibration, including when acoustics run on CUDA; it is independent
+of PyTorch's thread setting and overrides BLAS environment defaults.
+
+NeuralFoil inference defaults to `neuralfoil_device = "auto"` under
+`[simulation]`: it uses CUDA when available with NeuralFoil 0.3.2 and
+AeroSandbox 4.2.9, and otherwise uses the CPU. Set the option to `"cpu"` to
+force CPU inference or to `"cuda:0"` (or another CUDA device) to require that
+GPU. An explicit CUDA request reports an error if it cannot be used. This
+setting is independent of the simulation device used for the GAN and acoustics.
+The float32 CUDA backend uses the installed network weights, keeps them on the
+GPU, combines the two symmetry passes, and runs fused matrix and activation
+operations in PyTorch inference mode. Input preparation, output decoding, and
+aerodynamic corrections remain float64 on the CPU. CPU inference remains float64.
+
 Each completed generation atomically updates its `run_NNN.pkl` file. While a
 run is in progress, the file contains the current population and has
 `status="running"`; an interrupted run is marked `status="interrupted"`.

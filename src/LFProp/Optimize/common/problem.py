@@ -12,6 +12,7 @@ from typing import Any
 import numpy as np
 import torch
 
+from ...Analyze._aerodynamic_cache import BEMTAerodynamicCache
 from ...Analyze.acoustic_metrics import (
     get_downward_hemisphere_acoustic_intensity,
     get_oaspl_contour_area,
@@ -154,8 +155,8 @@ class ProblemOutputs:
         simulation: Simulation,
         rpm: float,
         gan: Any,
-        n_downward_hemisphere_observers: int,
-        sphere_radius: float,
+        n_downward_hemisphere_observers: int = 8,
+        sphere_radius: float = 1.88,
         min_thrust: float | Sequence[float] | None = None,
         material_strength: float | None = None,
         n_observers_per_side: int = 20,
@@ -189,10 +190,11 @@ class ProblemOutputs:
         tbl_noise_model: str = "bpm",
         bpm_turbulence_length_scale: float = 1,
         bpm_turbulence_intensity: float = 1e-4,
-        observer_batch_size: int | None = 75,
+        observer_batch_size: int | None = 16,
         bemt_workers: int = 1,
         bemt_polar_workers: int = 1,
         acoustic_batch_size: int = 1,
+        neuralfoil_device: str = "auto",
         candidate_callback: Callable[[CandidateEvaluation], None] | None = None,
         stress_model: str = "enriched",
         youngs_modulus: float = 21.37e9,
@@ -279,6 +281,9 @@ class ProblemOutputs:
                 candidates in an optimizer population.
             bemt_polar_workers: CPU worker threads used to generate independent
                 section polars within each BEMT solve.
+            neuralfoil_device: ``"auto"`` (default) selects CUDA when available
+                with supported dependencies, otherwise CPU. ``"cpu"`` or an
+                explicit CUDA device overrides the automatic choice.
             acoustic_batch_size: Number of candidates evaluated together by
                 the tensorized F1A and BPM kernels.
             candidate_callback: Optional function called after every candidate.
@@ -442,6 +447,9 @@ class ProblemOutputs:
         self.bpm_turbulence_intensity = float(bpm_turbulence_intensity)
         self.observer_batch_size = observer_batch_size
         self.bemt_workers = int(bemt_workers)
+        from ...Analyze._neuralfoil_torch import resolve_inference_device
+
+        self.neuralfoil_device = resolve_inference_device(neuralfoil_device)
         self.bemt_polar_workers = int(bemt_polar_workers)
         self.acoustic_batch_size = int(acoustic_batch_size)
         if self.bemt_workers <= 0:
@@ -607,6 +615,12 @@ class ProblemOutputs:
         intensity = []
         stress = []
         bemts = []
+        reference_device = getattr(self, "neuralfoil_device", "cpu")
+        reference_cache = (
+            BEMTAerodynamicCache(reference_device)
+            if reference_device != "cpu"
+            else None
+        )
         for advance_ratio in condition_ratios:
             if self.advance_ratios is None:
                 bemt = BEMT(
@@ -614,6 +628,7 @@ class ProblemOutputs:
                     rpm=self.reference_rpm,
                     v_inf=self.v_inf,
                     polar_workers=getattr(self, "bemt_polar_workers", 1),
+                    aerodynamic_cache=reference_cache,
                 )
             else:
                 bemt = BEMT(
@@ -621,6 +636,7 @@ class ProblemOutputs:
                     rpm=self.reference_rpm,
                     J=float(advance_ratio),
                     polar_workers=getattr(self, "bemt_polar_workers", 1),
+                    aerodynamic_cache=reference_cache,
                 )
             bemts.append(bemt)
         self._register_stress_conditions(propeller, bemts)
@@ -1496,6 +1512,26 @@ class ProblemOutputs:
         advance_ratio: float,
     ) -> tuple[float, float, float | None, float, np.ndarray]:
         """Evaluate objectives and stress for one scalar operating point."""
+        acoustic_intensity, acoustic_area = self._evaluate_acoustic_operating_point(
+            propeller, bemt
+        )
+        stress_result = self._stress_result_for(propeller, bemt)
+        von_mises_stress = np.asarray(stress_result.von_mises_stress, dtype=float)
+        max_stress = float(np.nanmax(von_mises_stress) / 1e6)
+        return (
+            _aerodynamic_efficiency(performance, advance_ratio),
+            float(acoustic_intensity),
+            None if acoustic_area is None else float(acoustic_area),
+            max_stress,
+            self._stress_preview(propeller, stress_result),
+        )
+
+    def _evaluate_acoustic_operating_point(
+        self,
+        propeller: Propeller,
+        bemt: BEMT,
+    ) -> tuple[float, float | None]:
+        """Evaluate acoustic metrics independently of aerodynamic/stress feasibility."""
         f1a = F1A(propeller=propeller, bemt=bemt)
         f1a.run(
             observers=self.r_observers,
@@ -1561,16 +1597,7 @@ class ProblemOutputs:
                 self.size,
                 self.downwards_surface_weight,
             )
-        stress_result = self._stress_result_for(propeller, bemt)
-        von_mises_stress = np.asarray(stress_result.von_mises_stress, dtype=float)
-        max_stress = float(np.nanmax(von_mises_stress) / 1e6)
-        return (
-            _aerodynamic_efficiency(performance, advance_ratio),
-            float(acoustic_intensity),
-            None if acoustic_area is None else float(acoustic_area),
-            max_stress,
-            self._stress_preview(propeller, stress_result),
-        )
+        return float(acoustic_intensity), acoustic_area
 
     def _build_tbl_noise_model(
         self,
@@ -1596,6 +1623,18 @@ class ProblemOutputs:
         self,
         propeller: Propeller,
     ) -> tuple[float, list[BEMT], list[Any]]:
+        """Search one candidate with shared fits/polars, releasing trial tables."""
+        cache = BEMTAerodynamicCache(getattr(self, "neuralfoil_device", "cpu"))
+        try:
+            return self._select_rpm_for_thrust_cached(propeller, cache)
+        finally:
+            cache.clear_tables()
+
+    def _select_rpm_for_thrust_cached(
+        self,
+        propeller: Propeller,
+        aerodynamic_cache: BEMTAerodynamicCache,
+    ) -> tuple[float, list[BEMT], list[Any]]:
         """Select thrust-feasible RPMs using the configured search mode.
 
         Return the maximum selected RPM as a legacy summary, plus one BEMT
@@ -1604,12 +1643,14 @@ class ProblemOutputs:
         An infeasible condition stays at the upper bound for caller rejection.
         """
         if self.rpm_search_mode == "shared":
-            return self._select_shared_rpm_for_thrust(propeller)
+            return self._select_shared_rpm_for_thrust(propeller, aerodynamic_cache)
         ratios = [None] if self.advance_ratios is None else self.advance_ratios
         selected = []
         for index, ratio in enumerate(ratios):
+            feasible_solution = None
 
             def evaluate(rpm: float, *, full: bool = False) -> tuple[BEMT, Any]:
+                nonlocal feasible_solution
                 condition = (
                     {"v_inf": self.v_inf} if ratio is None else {"J": float(ratio)}
                 )
@@ -1619,8 +1660,13 @@ class ProblemOutputs:
                     **condition,
                     calculate_boundary_layer=full,
                     polar_workers=self.bemt_polar_workers,
+                    aerodynamic_cache=aerodynamic_cache,
+                    _load_solution=feasible_solution if full else None,
                 )
-                return bemt, bemt.performance_for()
+                performance = bemt.performance_for()
+                if not full and float(performance.thrust) >= self.min_thrust[index]:
+                    feasible_solution = bemt
+                return bemt, performance
 
             if self.rpm_bounds is None:
                 selected.append((self.rpm, *evaluate(self.rpm, full=True)))
@@ -1629,6 +1675,7 @@ class ProblemOutputs:
             target = self.min_thrust[index]
             lower, upper = self.rpm_bounds
             _, performance = evaluate(lower)
+            lower_margin = float(performance.thrust) / target - 1.0
             if float(performance.thrust) >= target:
                 selected.append((lower, *evaluate(lower, full=True)))
                 continue
@@ -1638,15 +1685,17 @@ class ProblemOutputs:
                 selected.append((upper, bemt, performance))
                 continue
 
-            for _ in range(self.rpm_search_max_iterations):
-                if upper - lower <= self.rpm_search_tolerance:
-                    break
-                midpoint = 0.5 * (lower + upper)
-                _, performance = evaluate(midpoint)
-                if float(performance.thrust) >= target:
-                    upper = midpoint
-                else:
-                    lower = midpoint
+            def margin(rpm):
+                _, performance = evaluate(rpm)
+                return float(performance.thrust) / target - 1.0
+
+            upper = self._refine_rpm_bracket(
+                lower,
+                upper,
+                lower_margin,
+                float(performance.thrust) / target - 1.0,
+                margin,
+            )
             selected.append((upper, *evaluate(upper, full=True)))
 
         return (
@@ -1655,13 +1704,52 @@ class ProblemOutputs:
             [item[2] for item in selected],
         )
 
+    def _refine_rpm_bracket(self, lower, upper, lower_margin, upper_margin, evaluate):
+        """Refine an infeasible/feasible bracket, returning its feasible endpoint.
+
+        Thrust is approximately quadratic in RPM at fixed advance ratio. Use
+        interpolation in RPM squared, with periodic bisection for irregular
+        polars and near-endpoint probes to close the bracket to RPM tolerance.
+        No thrust-residual stopping criterion replaces the configured RPM bound.
+        """
+        tolerance = self.rpm_search_tolerance
+        for iteration in range(self.rpm_search_max_iterations):
+            if upper - lower <= tolerance:
+                break
+            candidate = 0.5 * (lower + upper)
+            if (
+                iteration % 4 != 3
+                and np.isfinite(lower_margin)
+                and np.isfinite(upper_margin)
+                and upper_margin > lower_margin
+            ):
+                fraction = -lower_margin / (upper_margin - lower_margin)
+                estimate = np.sqrt(lower**2 + fraction * (upper**2 - lower**2))
+                if np.isfinite(estimate) and lower <= estimate <= upper:
+                    if upper - estimate < tolerance:
+                        candidate = upper - 0.99 * tolerance
+                    elif estimate - lower < tolerance:
+                        candidate = lower + 0.99 * tolerance
+                    else:
+                        candidate = float(estimate)
+            margin = evaluate(candidate)
+            if np.isfinite(margin) and margin >= 0.0:
+                upper, upper_margin = candidate, margin
+            else:
+                lower, lower_margin = candidate, margin
+        return float(upper)
+
     def _select_shared_rpm_for_thrust(
         self,
         propeller: Propeller,
+        aerodynamic_cache: BEMTAerodynamicCache,
     ) -> tuple[float, list[BEMT], list[Any]]:
         """Find one RPM satisfying all conditions, batching thrust-only solves."""
+        feasible_solution = None
+        last_solution = None
 
         def evaluate_thrust(rpm: float) -> list[Any]:
+            nonlocal feasible_solution, last_solution
             condition = (
                 {"v_inf": self.v_inf}
                 if self.advance_ratios is None
@@ -1673,35 +1761,41 @@ class ProblemOutputs:
                 **condition,
                 calculate_boundary_layer=False,
                 polar_workers=self.bemt_polar_workers,
+                aerodynamic_cache=aerodynamic_cache,
             )
-            return [
+            performances = [
                 bemt.performance_for(float(point_rpm), float(speed))
                 for point_rpm, speed in bemt.operating_points
             ]
+            last_solution = bemt
+            if np.all(np.asarray([p.thrust for p in performances]) >= self.min_thrust):
+                feasible_solution = bemt
+            return performances
 
-        def feasible(performances: Sequence[Any]) -> bool:
-            thrusts = np.asarray([float(p.thrust) for p in performances])
-            return bool(np.all(thrusts >= self.min_thrust))
+        def margin(rpm):
+            thrusts = np.asarray([float(p.thrust) for p in evaluate_thrust(rpm)])
+            return float(np.min(thrusts / self.min_thrust - 1.0))
 
         full = True
         rpm = self.rpm
         if self.rpm_bounds is not None:
             lower, upper = self.rpm_bounds
-            if feasible(evaluate_thrust(lower)):
+            lower_margin = margin(lower)
+            if lower_margin >= 0.0:
                 rpm = lower
-            elif not feasible(evaluate_thrust(upper)):
-                rpm = upper
-                full = False
             else:
-                for _ in range(self.rpm_search_max_iterations):
-                    if upper - lower <= self.rpm_search_tolerance:
-                        break
-                    midpoint = 0.5 * (lower + upper)
-                    if feasible(evaluate_thrust(midpoint)):
-                        upper = midpoint
-                    else:
-                        lower = midpoint
-                rpm = upper
+                upper_margin = margin(upper)
+                if not upper_margin >= 0.0:
+                    rpm = upper
+                    full = False
+                else:
+                    rpm = self._refine_rpm_bracket(
+                        lower,
+                        upper,
+                        lower_margin,
+                        upper_margin,
+                        margin,
+                    )
 
         ratios = [None] if self.advance_ratios is None else self.advance_ratios
         bemts = []
@@ -1714,6 +1808,8 @@ class ProblemOutputs:
                     **condition,
                     calculate_boundary_layer=full,
                     polar_workers=self.bemt_polar_workers,
+                    aerodynamic_cache=aerodynamic_cache,
+                    _load_solution=feasible_solution if full else last_solution,
                 )
             )
         return rpm, bemts, [bemt.performance_for() for bemt in bemts]

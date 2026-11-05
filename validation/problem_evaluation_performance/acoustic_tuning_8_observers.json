@@ -1,0 +1,46 @@
+{
+  "initial_torch_threads": 144,
+  "observers": 8,
+  "timesteps": 36,
+  "rpms": [
+    6500.0,
+    7000.0
+  ],
+  "advance_ratio": 0.3,
+  "warmups_per_setting": 1,
+  "samples": [
+    {
+      "torch_threads": 1,
+      "aggregate_observer_batch_size": 1000,
+      "samples_seconds": [
+        0.16275115497410297,
+        0.15851193014532328,
+        0.13511553616262972
+      ],
+      "median_seconds": 0.15851193014532328,
+      "max_absolute_db_difference": 0.0
+    },
+    {
+      "torch_threads": 8,
+      "aggregate_observer_batch_size": 1000,
+      "samples_seconds": [
+        0.07212298200465739,
+        0.07286503398790956,
+        0.0738652239087969
+      ],
+      "median_seconds": 0.07286503398790956,
+      "max_absolute_db_difference": 0.0
+    },
+    {
+      "torch_threads": 144,
+      "aggregate_observer_batch_size": 1000,
+      "samples_seconds": [
+        1.3903439671266824,
+        0.2172407121397555,
+        0.29965581302531064
+      ],
+      "median_seconds": 0.29965581302531064,
+      "max_absolute_db_difference": 0.0
+    }
+  ]
+}

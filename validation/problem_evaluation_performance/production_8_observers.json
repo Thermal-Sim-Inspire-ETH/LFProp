@@ -1,0 +1,320 @@
+{
+  "config": "optimization_config.toml",
+  "designs": "validation/problem_evaluation_performance/designs.json",
+  "observers": 8,
+  "timesteps": 36,
+  "polar_workers": 4,
+  "bemt_workers": 1,
+  "acoustic_batch_size": 2,
+  "torch_threads": 8,
+  "threadpools": [
+    {
+      "user_api": "blas",
+      "internal_api": "openblas",
+      "num_threads": 1,
+      "prefix": "libscipy_openblas",
+      "filepath": "/home/dpusino/LFProp/.venv/lib/python3.12/site-packages/numpy.libs/libscipy_openblas64_-096271d3.so",
+      "version": "0.3.31.dev",
+      "threading_layer": "pthreads",
+      "architecture": "SkylakeX"
+    },
+    {
+      "user_api": "blas",
+      "internal_api": "openblas",
+      "num_threads": 1,
+      "prefix": "libscipy_openblas",
+      "filepath": "/home/dpusino/LFProp/.venv/lib/python3.12/site-packages/scipy.libs/libscipy_openblas-6cdc3b4a.so",
+      "version": "0.3.30",
+      "threading_layer": "pthreads",
+      "architecture": "SkylakeX"
+    },
+    {
+      "user_api": "openmp",
+      "internal_api": "openmp",
+      "num_threads": 8,
+      "prefix": "libgomp",
+      "filepath": "/home/dpusino/LFProp/.venv/lib/python3.12/site-packages/torch/lib/libgomp.so.1",
+      "version": null
+    }
+  ],
+  "samples": {
+    "baseline": [
+      {
+        "seconds": 23.381902639986947,
+        "stages_seconds": {
+          "_generate_blade_dict": 0.014380987966433167,
+          "_select_rpm_for_thrust": 20.197742810705677,
+          "_compute_stress_batch": 3.027035750914365,
+          "_evaluate_acoustic_batch": 3.1622618997935206
+        },
+        "counts": {
+          "polar_queries": 2348,
+          "kulfan_fits": 2580,
+          "bl_queries": 174
+        },
+        "output": [
+          [
+            0.916101938227083,
+            -0.5279911034499326,
+            -0.0015973170940592127,
+            -0.08649025188961468
+          ],
+          [
+            1.0860614659044108,
+            -10.410456818978275,
+            -0.000996980910894215,
+            -0.15181266731110576
+          ]
+        ],
+        "condition_rpms": [
+          [
+            5472.65625,
+            5472.65625,
+            5472.65625
+          ],
+          [
+            10587.890625,
+            10587.890625,
+            10587.890625
+          ]
+        ],
+        "errors": [
+          null,
+          null
+        ],
+        "max_absolute_output_difference": 0.0
+      },
+      {
+        "seconds": 22.37326622195542,
+        "stages_seconds": {
+          "_generate_blade_dict": 0.014932196121662855,
+          "_select_rpm_for_thrust": 20.321480478160083,
+          "_compute_stress_batch": 1.9288459029048681,
+          "_evaluate_acoustic_batch": 2.029961456777528
+        },
+        "counts": {
+          "polar_queries": 2348,
+          "kulfan_fits": 2580,
+          "bl_queries": 174
+        },
+        "output": [
+          [
+            0.916101938227083,
+            -0.5279911034499326,
+            -0.0015973170940592127,
+            -0.08649025188961468
+          ],
+          [
+            1.0860614659044108,
+            -10.410456818978275,
+            -0.000996980910894215,
+            -0.15181266731110576
+          ]
+        ],
+        "condition_rpms": [
+          [
+            5472.65625,
+            5472.65625,
+            5472.65625
+          ],
+          [
+            10587.890625,
+            10587.890625,
+            10587.890625
+          ]
+        ],
+        "errors": [
+          null,
+          null
+        ],
+        "max_absolute_output_difference": 0.0
+      },
+      {
+        "seconds": 20.970750265056267,
+        "stages_seconds": {
+          "_generate_blade_dict": 0.009273021947592497,
+          "_select_rpm_for_thrust": 19.72431878792122,
+          "_compute_stress_batch": 1.1254259690176696,
+          "_evaluate_acoustic_batch": 1.2312762278597802
+        },
+        "counts": {
+          "polar_queries": 2348,
+          "kulfan_fits": 2580,
+          "bl_queries": 174
+        },
+        "output": [
+          [
+            0.916101938227083,
+            -0.5279911034499326,
+            -0.0015973170940592127,
+            -0.08649025188961468
+          ],
+          [
+            1.0860614659044108,
+            -10.410456818978275,
+            -0.000996980910894215,
+            -0.15181266731110576
+          ]
+        ],
+        "condition_rpms": [
+          [
+            5472.65625,
+            5472.65625,
+            5472.65625
+          ],
+          [
+            10587.890625,
+            10587.890625,
+            10587.890625
+          ]
+        ],
+        "errors": [
+          null,
+          null
+        ],
+        "max_absolute_output_difference": 0.0
+      }
+    ],
+    "combined": [
+      {
+        "seconds": 17.706663768040016,
+        "stages_seconds": {
+          "_generate_blade_dict": 0.016331781866028905,
+          "_select_rpm_for_thrust": 15.147395322099328,
+          "_compute_stress_batch": 2.3930136433336884,
+          "_evaluate_acoustic_batch": 2.5320928178261966
+        },
+        "counts": {
+          "polar_queries": 1337,
+          "kulfan_fits": 116,
+          "bl_queries": 174
+        },
+        "output": [
+          [
+            0.916101938227083,
+            -0.5279911034499326,
+            -0.0015973170940592127,
+            -0.08649025188961468
+          ],
+          [
+            1.0860614659044108,
+            -10.410456818978275,
+            -0.000996980910894215,
+            -0.15181266731110576
+          ]
+        ],
+        "condition_rpms": [
+          [
+            5472.65625,
+            5472.65625,
+            5472.65625
+          ],
+          [
+            10587.890625,
+            10587.890625,
+            10587.890625
+          ]
+        ],
+        "errors": [
+          null,
+          null
+        ],
+        "max_absolute_output_difference": 0.0
+      },
+      {
+        "seconds": 15.550113579956815,
+        "stages_seconds": {
+          "_generate_blade_dict": 0.010283234994858503,
+          "_select_rpm_for_thrust": 14.295518793165684,
+          "_compute_stress_batch": 1.139184464002028,
+          "_evaluate_acoustic_batch": 1.2348166857846081
+        },
+        "counts": {
+          "polar_queries": 1337,
+          "kulfan_fits": 116,
+          "bl_queries": 174
+        },
+        "output": [
+          [
+            0.916101938227083,
+            -0.5279911034499326,
+            -0.0015973170940592127,
+            -0.08649025188961468
+          ],
+          [
+            1.0860614659044108,
+            -10.410456818978275,
+            -0.000996980910894215,
+            -0.15181266731110576
+          ]
+        ],
+        "condition_rpms": [
+          [
+            5472.65625,
+            5472.65625,
+            5472.65625
+          ],
+          [
+            10587.890625,
+            10587.890625,
+            10587.890625
+          ]
+        ],
+        "errors": [
+          null,
+          null
+        ],
+        "max_absolute_output_difference": 0.0
+      },
+      {
+        "seconds": 15.761441375128925,
+        "stages_seconds": {
+          "_generate_blade_dict": 0.00904315710067749,
+          "_select_rpm_for_thrust": 13.323678918881342,
+          "_compute_stress_batch": 2.312214775942266,
+          "_evaluate_acoustic_batch": 2.416295934934169
+        },
+        "counts": {
+          "polar_queries": 1337,
+          "kulfan_fits": 116,
+          "bl_queries": 174
+        },
+        "output": [
+          [
+            0.916101938227083,
+            -0.5279911034499326,
+            -0.0015973170940592127,
+            -0.08649025188961468
+          ],
+          [
+            1.0860614659044108,
+            -10.410456818978275,
+            -0.000996980910894215,
+            -0.15181266731110576
+          ]
+        ],
+        "condition_rpms": [
+          [
+            5472.65625,
+            5472.65625,
+            5472.65625
+          ],
+          [
+            10587.890625,
+            10587.890625,
+            10587.890625
+          ]
+        ],
+        "errors": [
+          null,
+          null
+        ],
+        "max_absolute_output_difference": 0.0
+      }
+    ]
+  },
+  "median_seconds": {
+    "baseline": 22.37326622195542,
+    "combined": 15.761441375128925
+  }
+}

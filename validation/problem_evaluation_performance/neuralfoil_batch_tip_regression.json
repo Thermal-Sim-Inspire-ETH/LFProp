@@ -1,0 +1,37 @@
+{
+  "scope": "Four historical tip geometries, RPM 3000/15000 x J 0/0.3/0.6, load-only; baseline is corrected solver before polar batching.",
+  "rows": [
+    {
+      "blade": 350,
+      "section_cases": 180,
+      "converged": true,
+      "cold_warm_identical": true,
+      "max_absolute_section_table_difference": 0.0,
+      "bitwise_identical": true
+    },
+    {
+      "blade": 458,
+      "section_cases": 180,
+      "converged": true,
+      "cold_warm_identical": true,
+      "max_absolute_section_table_difference": 0.0,
+      "bitwise_identical": true
+    },
+    {
+      "blade": 1025,
+      "section_cases": 180,
+      "converged": true,
+      "cold_warm_identical": true,
+      "max_absolute_section_table_difference": 0.0,
+      "bitwise_identical": true
+    },
+    {
+      "blade": 7825,
+      "section_cases": 180,
+      "converged": true,
+      "cold_warm_identical": true,
+      "max_absolute_section_table_difference": 0.0,
+      "bitwise_identical": true
+    }
+  ]
+}

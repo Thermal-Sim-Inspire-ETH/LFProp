@@ -1,0 +1,70 @@
+{
+  "note": "Latest cached evaluator before follow-up changes. One saved design, eight observers, eight PyTorch threads, one polar worker. Profiling overhead included; initial calibration excluded.",
+  "total_profiled_seconds": 28.616104343000043,
+  "functions": [
+    {
+      "file": "problem.py",
+      "line": 1596,
+      "function": "_select_rpm_for_thrust",
+      "calls": 1,
+      "own_seconds": 1.8268000000000002e-05,
+      "cumulative_seconds": 26.978673107000002
+    },
+    {
+      "file": "section.py",
+      "line": 297,
+      "function": "_coefficient_table",
+      "calls": 238557,
+      "own_seconds": 0.147774111,
+      "cumulative_seconds": 19.422466882000002
+    },
+    {
+      "file": "section.py",
+      "line": 359,
+      "function": "_query_neuralfoil",
+      "calls": 790,
+      "own_seconds": 0.007244765,
+      "cumulative_seconds": 18.971502769
+    },
+    {
+      "file": "main.py",
+      "line": 211,
+      "function": "net",
+      "calls": 1638,
+      "own_seconds": 14.900253511,
+      "cumulative_seconds": 16.562483247
+    },
+    {
+      "file": "section.py",
+      "line": 726,
+      "function": "_candidate_inflow_roots",
+      "calls": 633,
+      "own_seconds": 0.00403609,
+      "cumulative_seconds": 7.35125962
+    },
+    {
+      "file": "section.py",
+      "line": 755,
+      "function": "_scan_inflow_grid",
+      "calls": 633,
+      "own_seconds": 0.349631862,
+      "cumulative_seconds": 7.2954366760000005
+    },
+    {
+      "file": "section.py",
+      "line": 884,
+      "function": "_safe_residual",
+      "calls": 229146,
+      "own_seconds": 0.065266797,
+      "cumulative_seconds": 6.758797165000001
+    },
+    {
+      "file": "enriched.py",
+      "line": 315,
+      "function": "_assemble",
+      "calls": 1,
+      "own_seconds": 0.127375437,
+      "cumulative_seconds": 1.040325363
+    }
+  ]
+}

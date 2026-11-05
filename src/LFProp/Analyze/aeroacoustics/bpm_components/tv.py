@@ -4,6 +4,7 @@ import numpy as np
 import torch
 from scipy.interpolate import Akima1DInterpolator
 
+from ...angles import wrap_degrees
 from .._bpm_common import safe_log10, st
 
 ASPECT_DATA = np.array([2.0, 2.67, 4.0, 6.0, 12.0, 24.0])
@@ -43,6 +44,7 @@ def compute_tv_noise(
     base_val_te: torch.Tensor,
 ) -> torch.Tensor:
     """Compute tip-vortex broadband noise."""
+    alpha = wrap_degrees(alpha)
     n_source_times, n_sections, n_blades, n_observers = base_val_te.shape
 
     chord_tip = chord[-1]

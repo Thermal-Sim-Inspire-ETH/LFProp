@@ -243,3 +243,53 @@ def test_invalid_rpm_search_mode_is_rejected():
             sphere_radius=1,
             rpm_search_mode="typo",
         )
+
+
+@pytest.mark.parametrize("curve", ["quadratic", "linear", "step", "irregular"])
+def test_interpolated_search_keeps_feasible_bracket_and_rpm_tolerance(
+    search_problem, curve
+):
+    problem, _ = search_problem
+    calls = []
+    target = 8123.4
+
+    def margin(rpm):
+        calls.append(rpm)
+        if curve == "quadratic":
+            return (rpm / target) ** 2 - 1
+        if curve == "linear":
+            return rpm / target - 1
+        if curve == "step":
+            return 1.0 if rpm >= target else -1.0
+        # Finite discontinuities/flat regions need the bracket safeguards.
+        return (
+            np.floor((rpm - target) / 30.0)
+            if rpm < target
+            else (rpm - target) / 10000.0
+        )
+
+    lower, upper = problem.rpm_bounds
+    result = problem._refine_rpm_bracket(
+        lower, upper, margin(lower), margin(upper), margin
+    )
+    assert target <= result <= target + problem.rpm_search_tolerance
+    assert margin(result) >= 0
+    assert all(lower <= rpm <= upper for rpm in calls)
+    if curve == "quadratic":
+        assert len(calls) <= 6
+
+
+def test_interpolated_search_handles_nonfinite_intermediate_margin(search_problem):
+    problem, _ = search_problem
+    target = 8123.4
+
+    def margin(rpm):
+        if 5000 < rpm < 7000:
+            return np.nan
+        return rpm / target - 1
+
+    lower, upper = problem.rpm_bounds
+    result = problem._refine_rpm_bracket(
+        lower, upper, margin(lower), margin(upper), margin
+    )
+    assert target <= result <= target + problem.rpm_search_tolerance

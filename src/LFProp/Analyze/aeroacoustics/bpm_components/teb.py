@@ -3,6 +3,7 @@
 import torch
 
 from ....geometry import TRAILING_EDGE_THICKNESS_RATIO
+from ...angles import wrap_degrees
 from .._bpm_common import (
     safe_log10,
     st,
@@ -14,6 +15,7 @@ from .._bpm_common import (
 
 def st_peak_3prime(q: torch.Tensor, psi: torch.Tensor) -> torch.Tensor:
     """Compute peak Strouhal number for trailing-edge bluntness noise."""
+    psi = wrap_degrees(psi)
     conditions = [
         q < 0.2,
         q >= 0.2,
@@ -27,6 +29,7 @@ def st_peak_3prime(q: torch.Tensor, psi: torch.Tensor) -> torch.Tensor:
 
 def g4(q: torch.Tensor, psi: torch.Tensor) -> torch.Tensor:
     """Compute the TEB bluntness-amplitude correction."""
+    psi = wrap_degrees(psi)
     conditions = [
         q <= 5,
         q > 5,
@@ -121,6 +124,7 @@ def g5_0(q: torch.Tensor, eta: torch.Tensor) -> torch.Tensor:
 
 def g5_tot(q: torch.Tensor, eta: torch.Tensor, psi: torch.Tensor) -> torch.Tensor:
     """Compute total g5 with the bounded boat-tail angle correction."""
+    psi = wrap_degrees(psi)
     g5_0_val = g5_0(q, eta)
     m = calc_m(q)
     mu = calc_mu(q)
@@ -149,6 +153,7 @@ def compute_teb_noise(
     base_val_te: torch.Tensor,
 ) -> torch.Tensor:
     """Compute bluntness noise with a TE thickness of 2% local chord."""
+    psi = wrap_degrees(psi)
     h_val = chord * TRAILING_EDGE_THICKNESS_RATIO
 
     delta_avg = (delta_p + delta_s) * 0.5

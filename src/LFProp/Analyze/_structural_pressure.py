@@ -5,6 +5,11 @@ from __future__ import annotations
 import numpy as np
 
 
+def _saved_boundary_layer(source, rpm, speed, station, state):
+    getter = getattr(source, "boundary_layer_output", None)
+    return None if getter is None else getter(rpm, speed, station, state)
+
+
 def surface_pressure(
     calculator,
     bemt,
@@ -40,15 +45,19 @@ def surface_pressure(
             config = getattr(bemt, "neuralfoil_config", NeuralFoilConfig())
             for i in np.flatnonzero(calculator.propeller.aerodynamic_section_mask):
                 state = states.iloc[i]
-                query = asb.Airfoil(coordinates=af[i]).get_aero_from_neuralfoil(
-                    alpha=float(state.angle_of_attack_deg),
-                    Re=float(state.reynolds_number),
-                    mach=float(state.mach_number),
-                    model_size=config.model_size,
-                    n_crit=config.n_crit,
-                    xtr_upper=config.xtr_upper,
-                    xtr_lower=config.xtr_lower,
+                query = _saved_boundary_layer(
+                    bemt, operating_rpm, operating_speed, i, state
                 )
+                if query is None:
+                    query = asb.Airfoil(coordinates=af[i]).get_aero_from_neuralfoil(
+                        alpha=float(state.angle_of_attack_deg),
+                        Re=float(state.reynolds_number),
+                        mach=float(state.mach_number),
+                        model_size=config.model_size,
+                        n_crit=config.n_crit,
+                        xtr_upper=config.xtr_upper,
+                        xtr_lower=config.xtr_lower,
+                    )
                 q = (
                     0.5
                     * calculator.propeller.environment.rho
@@ -163,19 +172,51 @@ def surface_pressure_batch(calculator, cases, pressure=None, pressure_x=None):
                 calculator.propeller.aerodynamic_section_mask
             ):
                 local = [states[i].iloc[station] for i in ids]
-                query = asb.Airfoil(
-                    coordinates=airfoils[station]
-                ).get_aero_from_neuralfoil(
-                    alpha=np.array(
-                        [float(state.angle_of_attack_deg) for state in local]
-                    ),
-                    Re=np.array([float(state.reynolds_number) for state in local]),
-                    mach=np.array([float(state.mach_number) for state in local]),
-                    model_size=config[0],
-                    n_crit=config[1],
-                    xtr_upper=config[2],
-                    xtr_lower=config[3],
-                )
+                cached = [
+                    _saved_boundary_layer(
+                        selected[i][0], selected[i][1], selected[i][2], station, state
+                    )
+                    for i, state in zip(ids, local, strict=True)
+                ]
+                missing = [i for i, query in enumerate(cached) if query is None]
+                if missing:
+                    missing_states = [local[i] for i in missing]
+                    fresh = asb.Airfoil(
+                        coordinates=airfoils[station]
+                    ).get_aero_from_neuralfoil(
+                        alpha=np.array(
+                            [
+                                float(state.angle_of_attack_deg)
+                                for state in missing_states
+                            ]
+                        ),
+                        Re=np.array(
+                            [float(state.reynolds_number) for state in missing_states]
+                        ),
+                        mach=np.array(
+                            [float(state.mach_number) for state in missing_states]
+                        ),
+                        model_size=config[0],
+                        n_crit=config[1],
+                        xtr_upper=config[2],
+                        xtr_lower=config[3],
+                    )
+                    for offset, i in enumerate(missing):
+                        cached[i] = {
+                            name: np.asarray(value).reshape(-1)[offset : offset + 1]
+                            for name, value in fresh.items()
+                        }
+                names = ["analysis_confidence"] + [
+                    f"{side}_bl_ue/vinf_{j}"
+                    for side in ("upper", "lower")
+                    for j in range(len(pressure_x))
+                ]
+                query = {
+                    name: np.array(
+                        [float(np.asarray(value[name]).item()) for value in cached]
+                    )
+                    for name in names
+                }
                 q = (
                     0.5
                     * calculator.propeller.environment.rho

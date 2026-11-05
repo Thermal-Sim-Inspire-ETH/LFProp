@@ -1,0 +1,62 @@
+{
+  "note": "cProfile of the first saved design only, CPU, one polar worker; includes profiling overhead, excludes initial problem/reference calibration. These times are not throughput measurements.",
+  "total_profiled_seconds": 32.25138604200003,
+  "functions": [
+    {
+      "file": "problem.py",
+      "line": 1595,
+      "function": "_select_rpm_for_thrust",
+      "calls": 1,
+      "own_seconds": 1.1597000000000001e-05,
+      "cumulative_seconds": 31.07672107
+    },
+    {
+      "file": "section.py",
+      "line": 290,
+      "function": "_coefficient_table",
+      "calls": 236634,
+      "own_seconds": 0.15156598500000001,
+      "cumulative_seconds": 24.202964508
+    },
+    {
+      "file": "section.py",
+      "line": 352,
+      "function": "_query_neuralfoil",
+      "calls": 1281,
+      "own_seconds": 0.014804022000000002,
+      "cumulative_seconds": 23.414173304000002
+    },
+    {
+      "file": "main.py",
+      "line": 211,
+      "function": "net",
+      "calls": 2620,
+      "own_seconds": 17.021330361,
+      "cumulative_seconds": 18.7859494
+    },
+    {
+      "file": "section.py",
+      "line": 712,
+      "function": "_candidate_inflow_roots",
+      "calls": 633,
+      "own_seconds": 0.346110012,
+      "cumulative_seconds": 7.023322681000001
+    },
+    {
+      "file": "section.py",
+      "line": 835,
+      "function": "_safe_residual",
+      "calls": 228513,
+      "own_seconds": 0.06576752000000001,
+      "cumulative_seconds": 6.496464241
+    },
+    {
+      "file": "enriched.py",
+      "line": 315,
+      "function": "_assemble",
+      "calls": 1,
+      "own_seconds": 0.08481355700000001,
+      "cumulative_seconds": 0.7627288600000001
+    }
+  ]
+}

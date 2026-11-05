@@ -7,7 +7,10 @@ p_ref = 2e-5
 [simulation]
 revolutions = 1
 timesteps_per_revolution = 36
-observer_batch_size = 1000
+observer_batch_size = 16
+torch_threads = 8
+blas_threads = 1
+neuralfoil_device = "auto" # Use "cpu" to force CPU NeuralFoil inference.
 # Measured CPU throughput settings.
 bemt_polar_workers = 4
 acoustic_batch_size = 2
