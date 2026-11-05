@@ -1,0 +1,44 @@
+{
+  "geometry": "Data/10x7E.pkl",
+  "rpm": 7000,
+  "v_inf": 0,
+  "frequency_range_hz": [
+    100,
+    10000
+  ],
+  "observer": "stationary, 1 m normal to strip TE",
+  "total_blade_faces": 92,
+  "valid_blade_faces": 34,
+  "checks": [
+    {
+      "station": 15,
+      "face": "lower",
+      "r_over_R": 0.33965998888015747,
+      "valid_amiet": true,
+      "alpha_deg": 21.21837996079284,
+      "profile": "edge",
+      "max_grid_difference_db": 0.014041581316972722,
+      "convection_06_vs_08_oaspl_db": 3.7766175117953598
+    },
+    {
+      "station": 26,
+      "face": "lower",
+      "r_over_R": 0.608199954032898,
+      "valid_amiet": true,
+      "alpha_deg": 10.007152189681843,
+      "profile": "edge",
+      "max_grid_difference_db": 0.021206799723649375,
+      "convection_06_vs_08_oaspl_db": 4.666695520333538
+    },
+    {
+      "station": 34,
+      "face": "lower",
+      "r_over_R": 0.8035199642181396,
+      "valid_amiet": true,
+      "alpha_deg": 8.634978328365687,
+      "profile": "edge",
+      "max_grid_difference_db": 0.020406885730794112,
+      "convection_06_vs_08_oaspl_db": 4.8590703085822735
+    }
+  ]
+}

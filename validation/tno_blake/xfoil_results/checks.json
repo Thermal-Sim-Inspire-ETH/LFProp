@@ -1,0 +1,20 @@
+[
+  {
+    "station": 26,
+    "face": "lower",
+    "profile": "edge",
+    "max_grid_difference_db": 0.02149185557002852
+  },
+  {
+    "station": 34,
+    "face": "lower",
+    "profile": "edge",
+    "max_grid_difference_db": 0.035362717075943115
+  },
+  {
+    "station": 40,
+    "face": "lower",
+    "profile": "edge",
+    "max_grid_difference_db": 0.03236765706952533
+  }
+]

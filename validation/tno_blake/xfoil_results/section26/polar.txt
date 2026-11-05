@@ -1,0 +1,13 @@
+  
+       XFOIL         Version 6.99
+  
+ Calculated polar for: APC10x7E_section26                              
+  
+ 1 1 Reynolds number fixed          Mach number fixed         
+  
+ xtrf =   0.050 (top)        0.050 (bottom)  
+ Mach =   0.162     Re =     0.084 e 6     Ncrit =   9.000  9.000
+  
+   alpha    CL        CD       CDp       CM     Top_Xtr  Bot_Xtr  Top_Itr  Bot_Itr
+  ------ -------- --------- --------- -------- -------- -------- -------- --------
+  10.007   1.2883   0.04127   0.01297  -0.0667   0.0500   0.0500  69.5251  94.0059

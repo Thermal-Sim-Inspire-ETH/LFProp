@@ -883,3 +883,33 @@ Use `sdsc_resume_config.toml`, resolving its checkpoint and reference-blade
 paths to the same files for both processes. Remove `torch_threads`,
 `blas_threads`, and `neuralfoil_device` from the GitHub config because that
 revision does not accept them; the script sets the same thread counts itself.
+
+## Cross-section polar batching and stress assembly follow-up
+
+A GPU prototype grouped 6, 12, or 24 polar states across different blade
+sections. On the two saved designs its first complete runs took 5.52, 5.73,
+and 4.67 seconds respectively, compared with 2.60 seconds for the current
+per-section preload. These are exploratory single-run results: the prototype
+ran its preparation serially and did not retain the existing raw-polar cache,
+so it does not establish that every cross-section batching design is slower.
+The prototype was not enabled.
+
+The stress assembly now creates each two-point pressure interpolation matrix
+directly in CSR format and calculates rigid modes for all three radial nodes in
+one array operation. Quadrature, pressure interpolation, the structural
+model, and solve precision remain unchanged. For four interleaved two-design
+evaluations on the same RTX PRO 4500 host as above, median stress time changed
+from **1.157 to 0.949 seconds**, and total time from **3.199 to 2.804 seconds**.
+These are small samples on a shared machine, so the exact speedup is variable.
+The saved objectives, constraints, and selected RPMs were identical. An
+independent comparison of both blades and all three conditions found identical
+pressure maps and stress, displacement, force, and moment fields, including
+surface displacement recovery.
+
+The samples are in `stress_assembly_csr_rigid.json`. Run the paired benchmark
+against the previous committed implementation with:
+
+```bash
+.venv/bin/python validation/problem_evaluation_performance/benchmark_stress_assembly.py \
+  --baseline-ref f709e79 --repeats 4 --output /tmp/stress_assembly.json
+```

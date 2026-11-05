@@ -499,21 +499,32 @@ class EnrichedBladeModel:
         out = np.zeros((3, self.m, 3, 6))
         ix = int(np.flatnonzero(np.all(self.powers == [1, 0], axis=1))[0])
         iz = int(np.flatnonzero(np.all(self.powers == [0, 1], axis=1))[0])
-        for node, t in enumerate((0.0, 0.5, 1.0)):
-            center = (1 - t) * self.centers[seg] + t * self.centers[seg + 1]
-            b = (1 - t) * self.frames[seg] + t * self.frames[seg + 1]
-            xyz = np.array(
-                [center[0], (1 - t) * self.r[seg] + t * self.r[seg + 1], center[1]]
-            )
-            out[node, 0, :, :3] = np.eye(3)
-            for axis in range(3):
-                out[node, 0, :, axis + 3] = np.cross(np.eye(3)[axis], xyz)
-                out[node, ix, :, axis + 3] = np.cross(
-                    np.eye(3)[axis], [b[0, 0], 0, b[1, 0]]
-                )
-                out[node, iz, :, axis + 3] = np.cross(
-                    np.eye(3)[axis], [b[0, 1], 0, b[1, 1]]
-                )
+        t = np.array([0.0, 0.5, 1.0])[:, None]
+        centers = (1 - t) * self.centers[seg] + t * self.centers[seg + 1]
+        frames = (1 - t[:, :, None]) * self.frames[seg] + t[:, :, None] * self.frames[
+            seg + 1
+        ]
+        radius = (1 - t[:, 0]) * self.r[seg] + t[:, 0] * self.r[seg + 1]
+        zeros = np.zeros(3)
+        vectors = np.stack(
+            (
+                np.column_stack((centers[:, 0], radius, centers[:, 1])),
+                np.column_stack((frames[:, 0, 0], zeros, frames[:, 1, 0])),
+                np.column_stack((frames[:, 0, 1], zeros, frames[:, 1, 1])),
+            ),
+            axis=1,
+        )
+        # Columns are e_x × v, e_y × v and e_z × v, for every node
+        # and both cross-section basis directions at once.
+        rotations = np.zeros((3, 3, 3, 3))
+        rotations[..., 0, 1] = vectors[..., 2]
+        rotations[..., 0, 2] = -vectors[..., 1]
+        rotations[..., 1, 0] = -vectors[..., 2]
+        rotations[..., 1, 2] = vectors[..., 0]
+        rotations[..., 2, 0] = vectors[..., 1]
+        rotations[..., 2, 1] = -vectors[..., 0]
+        out[:, 0, :, :3] = np.eye(3)
+        out[:, [0, ix, iz], :, 3:] = rotations
         return out.reshape(-1, 6)
 
     def _pressure_section(self, seg, t, poly, a, center, n, et, ew):
@@ -559,16 +570,12 @@ class EnrichedBladeModel:
             0,
             1,
         )
-        interp = sparse.coo_matrix(
-            (
-                np.r_[1 - fraction, fraction],
-                (
-                    np.r_[np.arange(len(sample)), np.arange(len(sample))],
-                    np.r_[side * nc + lo, side * nc + hi],
-                ),
-            ),
-            shape=(len(sample), 2 * nc),
-        ).tocsr()
+        # Each sample interpolates exactly two adjacent chordwise stations.
+        # Build CSR directly instead of sorting a temporary COO matrix.
+        indices = np.column_stack((side * nc + lo, side * nc + hi)).ravel()
+        data = np.column_stack((1 - fraction, fraction)).ravel()
+        indptr = np.arange(0, 2 * len(sample) + 1, 2)
+        interp = sparse.csr_matrix((data, indices, indptr), shape=(len(sample), 2 * nc))
         weighted = -phi.T[:, None, :] * area_vector.T[None, :, :]
         force = np.asarray(weighted.reshape(self.m * 3, -1) @ interp).reshape(
             self.m, 3, 2 * nc

@@ -1,0 +1,1691 @@
+
+ ===================================================
+  XFOIL Version 6.99
+  Copyright (C) 2000   Mark Drela, Harold Youngren
+
+  This software comes with ABSOLUTELY NO WARRANTY,
+    subject to the GNU General Public License.
+
+  Caveat computor
+ ===================================================
+
+ File  xfoil.def  not found
+
+   QUIT    Exit program
+
+  .OPER    Direct operating point(s)
+  .MDES    Complex mapping design routine
+  .QDES    Surface speed design routine
+  .GDES    Geometry design routine
+
+   SAVE f  Write airfoil to labeled coordinate file
+   PSAV f  Write airfoil to plain coordinate file
+   ISAV f  Write airfoil to ISES coordinate file
+   MSAV f  Write airfoil to MSES coordinate file
+   REVE    Reverse written-airfoil node ordering
+   DELI i  Change written-airfoil file delimiters
+
+   LOAD f  Read buffer airfoil from coordinate file
+   NACA i  Set NACA 4,5-digit airfoil and buffer airfoil
+   INTE    Set buffer airfoil by interpolating two airfoils
+   NORM    Buffer airfoil normalization toggle
+   HALF    Halve the number of points in buffer airfoil
+   XYCM rr Change CM reference location, currently  0.25000 0.00000
+
+   BEND    Display structural properties of current airfoil
+
+   PCOP    Set current-airfoil panel nodes directly from buffer airfoil points
+   PANE    Set current-airfoil panel nodes ( 160 ) based on curvature
+  .PPAR    Show/change paneling
+
+  .PLOP    Plotting options
+
+   WDEF f  Write  current-settings file
+   RDEF f  Reread current-settings file
+   NAME s  Specify new airfoil name
+   NINC    Increment name version number
+
+   Z       Zoom    | (available in all menus)
+   U       Unzoom  | 
+
+ XFOIL   c>   ...............................................
+
+  G raphics-enable flag:        T
+  S ize of plot object          10.00"
+  A spect ratio of plot object   0.5500
+  P age dimensions              11.00 x  8.50"
+  M argins from page edges       0.00",  0.00"
+  F ont size (relative)          0.0150
+  W indow/screen size fraction   0.8000
+  B lowup input method:        Cursor    
+  O rientation of plot:        Landscape 
+  C olor PostScript output?     T
+  L ine colors for top,bottom    8  3
+
+      Option, Value   (or <Return>)    c>   ...............................................
+
+  G raphics-enable flag:        F
+  S ize of plot object          10.00"
+  A spect ratio of plot object   0.5500
+  P age dimensions              11.00 x  8.50"
+  M argins from page edges       0.00",  0.00"
+  F ont size (relative)          0.0150
+  W indow/screen size fraction   0.8000
+  B lowup input method:        Cursor    
+  O rientation of plot:        Landscape 
+  C olor PostScript output?     T
+  L ine colors for top,bottom    8  3
+
+      Option, Value   (or <Return>)    c>  
+ XFOIL   c>  
+ Labeled airfoil file.  Name:  APC10x7E_section15                              
+
+ Number of input coordinate points: 201
+ Counterclockwise ordering
+ Max thickness =     0.060284  at x =   0.262
+ Max camber    =     0.049926  at x =   0.500
+
+  LE  x,y  =   0.00179   0.00080  |   Chord =   0.99821
+  TE  x,y  =   1.00000   0.00000  |
+
+ Current airfoil nodes set from buffer airfoil nodes ( 201 )
+
+ WARNING: Poor input coordinate distribution
+          Excessive panel angle   86.5  at i = 102
+          Repaneling with PANE and/or PPAR suggested
+           (doing GDES,CADD before repaneling _may_
+            improve excessively coarse LE spacing
+
+ XFOIL   c>  
+ Blunt trailing edge.  Gap =  0.00061
+
+ Paneling parameters used...
+   Number of panel nodes       160
+   Panel bunching parameter    1.000
+   TE/LE panel density ratio   0.150
+   Refined-area/LE panel density ratio    0.200
+   Top    side refined area x/c limits  1.000 1.000
+   Bottom side refined area x/c limits  1.000 1.000
+
+ XFOIL   c>  
+.OPERi   c>  
+ M  =    0.0000
+ Re =  0.5040E+05
+
+.OPERv   c>  
+ Sonic Cp =    -96.51      Sonic Q/Qinf =    10.962
+
+
+.OPERv   c>  
+.OPERv   c>  
+ Xtr/c     =  1.0000    top    side
+ Xtr/c     =  1.0000    bottom side
+ NcritT    =    9.00   ( 0.070 % turb. level )
+ NcritB    =    9.00   ( 0.070 % turb. level )
+ Vacc      =  0.0100
+ WakeL/c   =   1.000
+
+ Klag  =  5.6000     Uxwt  =    1.00       Kdl =  0.9000
+ A     =  6.7000     B     =  0.7500       KCt = 0.01485
+ CtiniK=  1.8000     CtiniX=  3.3000
+
+..VPAR   c>  
+..VPAR   c>  
+..VPAR   c>  
+..VPAR   c>  
+.OPERv   c>   Calculating unit vorticity distributions ...
+ Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Initializing BL ...
+    side            1  ...
+ MRCHUE: Inverse mode at  11     Hk =   2.500
+ MRCHUE: Inverse mode at  12     Hk =   2.500
+ MRCHUE: Inverse mode at  13     Hk =   2.500
+ MRCHUE: Inverse mode at  14     Hk =   2.500
+ MRCHUE: Inverse mode at  15     Hk =   2.500
+ MRCHUE: Inverse mode at  16     Hk =   2.500
+ MRCHUE: Inverse mode at  17     Hk =   2.500
+ MRCHUE: Inverse mode at  19     Hk =   2.500
+ MRCHUE: Inverse mode at  79     Hk =   2.500
+ MRCHUE: Inverse mode at  80     Hk =   2.500
+ MRCHUE: Convergence failed at  81  side 1    Res =  0.3632E+01
+    side            2  ...
+ MRCHUE: Inverse mode at  12     Hk =   2.500
+ MRCHUE: Inverse mode at  13     Hk =   2.500
+ MRCHUE: Inverse mode at  14     Hk =   2.500
+ MRCHUE: Inverse mode at  15     Hk =   2.500
+ MRCHUE: Inverse mode at  16     Hk =   2.500
+ MRCHUE: Inverse mode at  17     Hk =   2.500
+ MRCHUE: Inverse mode at  18     Hk =   2.500
+ MRCHUE: Inverse mode at  19     Hk =   2.500
+ MRCHUE: Inverse mode at  20     Hk =   2.500
+ MRCHUE: Inverse mode at  21     Hk =   2.500
+ MRCHUE: Inverse mode at  22     Hk =   2.500
+ MRCHUE: Inverse mode at  23     Hk =   2.500
+ MRCHUE: Inverse mode at  24     Hk =   2.500
+ MRCHUE: Inverse mode at  25     Hk =   2.500
+ MRCHUE: Inverse mode at  26     Hk =   2.500
+ MRCHUE: Inverse mode at  27     Hk =   2.500
+
+ MRCHDU: Convergence failed at  81  side 1    Res =  0.3805E+01
+ Side 1 forced transition at x/c =  0.0500   11
+ Side 2 forced transition at x/c =  0.0500   12
+
+   1   rms: 0.2883E+00   max: 0.8305E+00   D at   86  2   RLX: 0.291
+       a =  0.000      CL =  0.7538
+      Cm = -0.1867     CD =  0.01524   =>   CDf =  0.01830    CDp = -0.00305
+
+ Side 1 forced transition at x/c =  0.0500   11
+ Side 2 forced transition at x/c =  0.0500   12
+
+   2   rms: 0.1980E+00   max: 0.6122E+00   D at   88  2   RLX: 0.984
+       a =  0.000      CL =  0.5849
+      Cm = -0.1461     CD =  0.02140   =>   CDf =  0.01849    CDp =  0.00291
+
+ Side 1 forced transition at x/c =  0.0500   10
+ Side 2 forced transition at x/c =  0.0500   13
+
+   3   rms: 0.2417E-01   max: 0.1091E+00   D at    8  2
+       a =  0.000      CL =  0.5621
+      Cm = -0.1410     CD =  0.02356   =>   CDf =  0.01785    CDp =  0.00571
+
+ Side 1 forced transition at x/c =  0.0500   10
+ Side 2 forced transition at x/c =  0.0500   13
+
+   4   rms: 0.3649E-02   max: -.3381E-01   D at    4  2
+       a =  0.000      CL =  0.5610
+      Cm = -0.1408     CD =  0.02357   =>   CDf =  0.01766    CDp =  0.00591
+
+ Side 1 forced transition at x/c =  0.0500   10
+ Side 2 forced transition at x/c =  0.0500   13
+
+   5   rms: 0.4136E-04   max: -.8531E-03   D at    7  2
+       a =  0.000      CL =  0.5610
+      Cm = -0.1408     CD =  0.02357   =>   CDf =  0.01765    CDp =  0.00591
+      9.000    3.0079   0.023568   0.000000   0.000000   0.000000    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   10
+ Side 2 forced transition at x/c =  0.0500   13
+
+   1   rms: 0.8177E-01   max: -.1682E+00   C at   13  2
+       a =  0.500      CL =  0.6142
+      Cm = -0.1405     CD =  0.02380   =>   CDf =  0.01761    CDp =  0.00619
+
+ Side 1 forced transition at x/c =  0.0500   11
+ Side 2 forced transition at x/c =  0.0500   12
+
+   2   rms: 0.1322E-01   max: -.1594E+00   T at    2  1
+       a =  0.500      CL =  0.6139
+      Cm = -0.1404     CD =  0.02384   =>   CDf =  0.01792    CDp =  0.00592
+
+ Side 1 forced transition at x/c =  0.0500   11
+ Side 2 forced transition at x/c =  0.0500   12
+
+   3   rms: 0.1673E-02   max: 0.1462E-01   D at    4  1
+       a =  0.500      CL =  0.6139
+      Cm = -0.1404     CD =  0.02384   =>   CDf =  0.01792    CDp =  0.00592
+
+ Side 1 forced transition at x/c =  0.0500   11
+ Side 2 forced transition at x/c =  0.0500   12
+
+   4   rms: 0.4479E-05   max: 0.5211E-04   D at    8  1
+       a =  0.500      CL =  0.6139
+      Cm = -0.1404     CD =  0.02384   =>   CDf =  0.01792    CDp =  0.00592
+      9.000    3.0192   0.023838   0.000000   0.000000   0.000000    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   11
+ Side 2 forced transition at x/c =  0.0500   12
+
+   1   rms: 0.8173E-01   max: -.1617E+00   C at   12  2
+       a =  1.000      CL =  0.6665
+      Cm = -0.1400     CD =  0.02414   =>   CDf =  0.01792    CDp =  0.00622
+
+ Side 1 forced transition at x/c =  0.0500   11
+ Side 2 forced transition at x/c =  0.0500   12
+
+   2   rms: 0.9297E-03   max: -.9355E-02   D at    7  2
+       a =  1.000      CL =  0.6662
+      Cm = -0.1399     CD =  0.02418   =>   CDf =  0.01807    CDp =  0.00611
+
+ Side 1 forced transition at x/c =  0.0500   11
+ Side 2 forced transition at x/c =  0.0500   12
+
+   3   rms: 0.2608E-05   max: -.4863E-04   D at    7  2
+       a =  1.000      CL =  0.6662
+      Cm = -0.1399     CD =  0.02418   =>   CDf =  0.01807    CDp =  0.00611
+      9.000    3.0324   0.024180   0.000000   0.000000   0.000000    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   11
+ Side 2 forced transition at x/c =  0.0500   12
+
+   1   rms: 0.8174E-01   max: -.1569E+00   C at   12  2
+       a =  1.500      CL =  0.7183
+      Cm = -0.1394     CD =  0.02455   =>   CDf =  0.01791    CDp =  0.00665
+
+ Side 1 forced transition at x/c =  0.0500   12
+ Side 2 forced transition at x/c =  0.0500   11
+
+   2   rms: 0.1215E-01   max: -.1373E+00   T at    2  1
+       a =  1.500      CL =  0.7179
+      Cm = -0.1394     CD =  0.02459   =>   CDf =  0.01813    CDp =  0.00646
+
+ Side 1 forced transition at x/c =  0.0500   12
+ Side 2 forced transition at x/c =  0.0500   11
+
+   3   rms: 0.1725E-02   max: 0.1672E-01   D at    4  1
+       a =  1.500      CL =  0.7179
+      Cm = -0.1394     CD =  0.02459   =>   CDf =  0.01813    CDp =  0.00646
+
+ Side 1 forced transition at x/c =  0.0500   12
+ Side 2 forced transition at x/c =  0.0500   11
+
+   4   rms: 0.6382E-05   max: 0.7625E-04   D at    9  1
+       a =  1.500      CL =  0.7179
+      Cm = -0.1394     CD =  0.02459   =>   CDf =  0.01813    CDp =  0.00646
+      9.000    3.0476   0.024587   0.000000   0.000000   0.000000    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   12
+ Side 2 forced transition at x/c =  0.0500   11
+
+   1   rms: 0.8142E-01   max: -.1529E+00   C at   11  2
+       a =  2.000      CL =  0.7695
+      Cm = -0.1388     CD =  0.02502   =>   CDf =  0.01814    CDp =  0.00689
+
+ Side 1 forced transition at x/c =  0.0500   12
+ Side 2 forced transition at x/c =  0.0500   11
+
+   2   rms: 0.7894E-03   max: 0.3346E-02   D at    7  2
+       a =  2.000      CL =  0.7691
+      Cm = -0.1387     CD =  0.02506   =>   CDf =  0.01812    CDp =  0.00693
+
+ Side 1 forced transition at x/c =  0.0500   12
+ Side 2 forced transition at x/c =  0.0500   11
+
+   3   rms: 0.1858E-05   max: -.1246E-04   D at    8  1
+       a =  2.000      CL =  0.7691
+      Cm = -0.1387     CD =  0.02506   =>   CDf =  0.01812    CDp =  0.00694
+      9.000    3.0650   0.025056   0.000000   0.000000   0.000000    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   12
+ Side 2 forced transition at x/c =  0.0500   11
+
+   1   rms: 0.8126E-01   max: -.1493E+00   C at   11  2
+       a =  2.500      CL =  0.8201
+      Cm = -0.1381     CD =  0.02556   =>   CDf =  0.01780    CDp =  0.00776
+
+ Side 1 forced transition at x/c =  0.0500   13
+ Side 2 forced transition at x/c =  0.0500   10
+
+   2   rms: 0.1180E-02   max: 0.9552E-02   D at    3  1
+       a =  2.500      CL =  0.8196
+      Cm = -0.1380     CD =  0.02559   =>   CDf =  0.01801    CDp =  0.00758
+
+ Side 1 forced transition at x/c =  0.0500   13
+ Side 2 forced transition at x/c =  0.0500   10
+
+   3   rms: 0.1423E-03   max: 0.1447E-02   D at    4  1
+       a =  2.500      CL =  0.8196
+      Cm = -0.1380     CD =  0.02559   =>   CDf =  0.01801    CDp =  0.00758
+
+ Side 1 forced transition at x/c =  0.0500   13
+ Side 2 forced transition at x/c =  0.0500   10
+
+   4   rms: 0.9141E-07   max: 0.1225E-05   T at    6  1
+       a =  2.500      CL =  0.8196
+      Cm = -0.1380     CD =  0.02559   =>   CDf =  0.01801    CDp =  0.00758
+      9.000    3.0846   0.025589   0.000000   0.000000   0.000000    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   13
+ Side 2 forced transition at x/c =  0.0500   10
+
+   1   rms: 0.8102E-01   max: -.1478E+00   C at   10  2
+       a =  3.000      CL =  0.8700
+      Cm = -0.1372     CD =  0.02615   =>   CDf =  0.01802    CDp =  0.00814
+
+ Side 1 forced transition at x/c =  0.0500   13
+ Side 2 forced transition at x/c =  0.0500   10
+
+   2   rms: 0.7988E-03   max: -.5455E-02   D at    3  1
+       a =  3.000      CL =  0.8695
+      Cm = -0.1371     CD =  0.02618   =>   CDf =  0.01786    CDp =  0.00832
+
+ Side 1 forced transition at x/c =  0.0500   13
+ Side 2 forced transition at x/c =  0.0500   10
+
+   3   rms: 0.2153E-05   max: 0.5961E-05   D at    7  2
+       a =  3.000      CL =  0.8695
+      Cm = -0.1371     CD =  0.02618   =>   CDf =  0.01786    CDp =  0.00832
+      9.000    3.1070   0.026185   0.000000   0.000000   0.000000    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   13
+ Side 2 forced transition at x/c =  0.0500   10
+
+   1   rms: 0.8064E-01   max: -.1496E+00   C at   10  2
+       a =  3.500      CL =  0.9193
+      Cm = -0.1363     CD =  0.02681   =>   CDf =  0.01735    CDp =  0.00946
+
+ Side 1 forced transition at x/c =  0.0500   14
+ Side 2 forced transition at x/c =  0.0500    9
+
+   2   rms: 0.1121E-01   max: 0.9842E-01   T at    2  2
+       a =  3.500      CL =  0.9187
+      Cm = -0.1362     CD =  0.02685   =>   CDf =  0.01759    CDp =  0.00926
+
+ Side 1 forced transition at x/c =  0.0500   14
+ Side 2 forced transition at x/c =  0.0500    9
+
+   3   rms: 0.5996E-02   max: -.6085E-01   D at    4  1
+       a =  3.500      CL =  0.9187
+      Cm = -0.1362     CD =  0.02685   =>   CDf =  0.01758    CDp =  0.00927
+
+ Side 1 forced transition at x/c =  0.0500   14
+ Side 2 forced transition at x/c =  0.0500    9
+
+   4   rms: 0.2334E-03   max: -.2838E-02   D at    7  1
+       a =  3.500      CL =  0.9187
+      Cm = -0.1362     CD =  0.02685   =>   CDf =  0.01758    CDp =  0.00927
+
+ Side 1 forced transition at x/c =  0.0500   14
+ Side 2 forced transition at x/c =  0.0500    9
+
+   5   rms: 0.2419E-06   max: -.2790E-05   D at    9  1
+       a =  3.500      CL =  0.9187
+      Cm = -0.1362     CD =  0.02685   =>   CDf =  0.01758    CDp =  0.00927
+      9.000    3.1324   0.026850   0.000000   0.000000   0.000000    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   14
+ Side 2 forced transition at x/c =  0.0500    9
+
+   1   rms: 0.8070E-01   max: -.1571E+00   C at   10  2
+       a =  4.000      CL =  0.9678
+      Cm = -0.1352     CD =  0.02755   =>   CDf =  0.01759    CDp =  0.00996
+
+ Side 1 forced transition at x/c =  0.0500   14
+ Side 2 forced transition at x/c =  0.0500    9
+
+   2   rms: 0.1350E-02   max: 0.1032E-01   D at    6  1
+       a =  4.000      CL =  0.9671
+      Cm = -0.1351     CD =  0.02759   =>   CDf =  0.01730    CDp =  0.01030
+
+ Side 1 forced transition at x/c =  0.0500   14
+ Side 2 forced transition at x/c =  0.0500    9
+
+   3   rms: 0.3669E-05   max: 0.2350E-04   C at    9  2
+       a =  4.000      CL =  0.9671
+      Cm = -0.1351     CD =  0.02759   =>   CDf =  0.01730    CDp =  0.01030
+      9.000    3.1614   0.027594   0.000000   0.000000   0.000000    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   14
+ Side 2 forced transition at x/c =  0.0500    9
+
+   1   rms: 0.8028E-01   max: -.1706E+00   C at   10  2
+       a =  4.500      CL =  1.0154
+      Cm = -0.1340     CD =  0.02838   =>   CDf =  0.01658    CDp =  0.01180
+
+ Side 1 forced transition at x/c =  0.0500   15
+ Side 2 forced transition at x/c =  0.0500    8
+
+   2   rms: 0.1496E-01   max: 0.1439E+00   T at    2  2
+       a =  4.500      CL =  1.0147
+      Cm = -0.1339     CD =  0.02843   =>   CDf =  0.01687    CDp =  0.01155
+
+ Side 1 forced transition at x/c =  0.0500   15
+ Side 2 forced transition at x/c =  0.0500    8
+
+   3   rms: 0.8067E-02   max: -.7828E-01   D at    4  1
+       a =  4.500      CL =  1.0147
+      Cm = -0.1339     CD =  0.02843   =>   CDf =  0.01687    CDp =  0.01155
+
+ Side 1 forced transition at x/c =  0.0500   15
+ Side 2 forced transition at x/c =  0.0500    8
+
+   4   rms: 0.3771E-03   max: 0.5366E-02   D at    8  1
+       a =  4.500      CL =  1.0147
+      Cm = -0.1339     CD =  0.02843   =>   CDf =  0.01687    CDp =  0.01156
+
+ Side 1 forced transition at x/c =  0.0500   15
+ Side 2 forced transition at x/c =  0.0500    8
+
+   5   rms: 0.7095E-06   max: -.4591E-05   D at   11  1
+       a =  4.500      CL =  1.0147
+      Cm = -0.1339     CD =  0.02843   =>   CDf =  0.01687    CDp =  0.01155
+      9.000    3.1948   0.028425   0.000000   0.000000   0.000000    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   15
+ Side 2 forced transition at x/c =  0.0500    8
+
+   1   rms: 0.8012E-01   max: -.1889E+00   C at    9  2
+       a =  5.000      CL =  1.0620
+      Cm = -0.1326     CD =  0.02931   =>   CDf =  0.01688    CDp =  0.01243
+
+ Side 1 forced transition at x/c =  0.0500   15
+ Side 2 forced transition at x/c =  0.0500    8
+
+   2   rms: 0.1338E-02   max: -.7887E-02   D at    7  1
+       a =  5.000      CL =  1.0612
+      Cm = -0.1325     CD =  0.02936   =>   CDf =  0.01643    CDp =  0.01293
+
+ Side 1 forced transition at x/c =  0.0500   15
+ Side 2 forced transition at x/c =  0.0500    8
+
+   3   rms: 0.4380E-05   max: 0.1827E-04   C at    8  2
+       a =  5.000      CL =  1.0612
+      Cm = -0.1325     CD =  0.02936   =>   CDf =  0.01644    CDp =  0.01293
+      9.000    3.2332   0.029361   0.000000   0.000000   0.000000    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   15
+ Side 2 forced transition at x/c =  0.0500    8
+
+   1   rms: 0.8046E-01   max: -.2291E+00   C at    9  2
+       a =  5.500      CL =  1.1075
+      Cm = -0.1311     CD =  0.03035   =>   CDf =  0.01551    CDp =  0.01484
+
+ Side 1 forced transition at x/c =  0.0500   16
+ Side 2 forced transition at x/c =  0.0500    7
+
+   2   rms: 0.1578E-01   max: -.2232E+00   D at    2  1
+       a =  5.500      CL =  1.1065
+      Cm = -0.1309     CD =  0.03042   =>   CDf =  0.01587    CDp =  0.01455
+
+ Side 1 forced transition at x/c =  0.0500   16
+ Side 2 forced transition at x/c =  0.0500    7
+
+   3   rms: 0.8876E-02   max: -.9606E-01   D at    4  1
+       a =  5.500      CL =  1.1065
+      Cm = -0.1309     CD =  0.03042   =>   CDf =  0.01586    CDp =  0.01456
+
+ Side 1 forced transition at x/c =  0.0500   16
+ Side 2 forced transition at x/c =  0.0500    7
+
+   4   rms: 0.4189E-03   max: 0.6022E-02   D at    8  1
+       a =  5.500      CL =  1.1065
+      Cm = -0.1309     CD =  0.03042   =>   CDf =  0.01586    CDp =  0.01455
+
+ Side 1 forced transition at x/c =  0.0500   16
+ Side 2 forced transition at x/c =  0.0500    7
+
+   5   rms: 0.8973E-06   max: 0.3648E-05   D at   10  1
+       a =  5.500      CL =  1.1065
+      Cm = -0.1309     CD =  0.03042   =>   CDf =  0.01586    CDp =  0.01455
+      9.000    3.2783   0.030417   0.000000   0.000000   0.000000    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   16
+ Side 2 forced transition at x/c =  0.0500    7
+
+   1   rms: 0.8187E-01   max: -.2883E+00   C at    8  2
+       a =  6.000      CL =  1.1515
+      Cm = -0.1293     CD =  0.03154   =>   CDf =  0.01587    CDp =  0.01567
+
+ Side 1 forced transition at x/c =  0.0500   16
+ Side 2 forced transition at x/c =  0.0500    7
+
+   2   rms: 0.2081E-02   max: -.1241E-01   D at    7  1
+       a =  6.000      CL =  1.1503
+      Cm = -0.1291     CD =  0.03162   =>   CDf =  0.01527    CDp =  0.01636
+
+ Side 1 forced transition at x/c =  0.0500   16
+ Side 2 forced transition at x/c =  0.0500    7
+
+   3   rms: 0.1049E-04   max: -.4589E-04   D at   87  2
+       a =  6.000      CL =  1.1503
+      Cm = -0.1291     CD =  0.03162   =>   CDf =  0.01527    CDp =  0.01635
+      9.000    3.3315   0.031625   0.000000   0.000000   0.000000    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   16
+ Side 2 forced transition at x/c =  0.0500    7
+
+   1   rms: 0.8587E-01   max: -.3886E+00   C at    8  2
+       a =  6.500      CL =  1.1937
+      Cm = -0.1272     CD =  0.03292   =>   CDf =  0.01528    CDp =  0.01763
+
+ Side 1 forced transition at x/c =  0.0500   16
+ Side 2 forced transition at x/c =  0.0500    7
+
+   2   rms: 0.3556E-02   max: 0.2428E-01   C at    8  2
+       a =  6.500      CL =  1.1922
+      Cm = -0.1269     CD =  0.03302   =>   CDf =  0.01460    CDp =  0.01843
+
+ Side 1 forced transition at x/c =  0.0500   16
+ Side 2 forced transition at x/c =  0.0500    7
+
+   3   rms: 0.3627E-04   max: 0.3116E-03   C at    7  2
+       a =  6.500      CL =  1.1922
+      Cm = -0.1269     CD =  0.03303   =>   CDf =  0.01461    CDp =  0.01841
+      9.000    3.4704   0.033025   0.000000   0.000000   0.000000    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   16
+ Side 2 forced transition at x/c =  0.0500    7
+
+   1   rms: 0.9716E-01   max: -.5586E+00   C at    9  2   RLX: 0.895
+       a =  7.000      CL =  1.2292
+      Cm = -0.1250     CD =  0.03438   =>   CDf =  0.01344    CDp =  0.02094
+
+ Side 1 forced transition at x/c =  0.0500   17
+ Side 2 forced transition at x/c =  0.0500    6
+
+   2   rms: 0.2054E-01   max: -.1257E+00   C at    8  2
+       a =  7.000      CL =  1.2317
+      Cm = -0.1245     CD =  0.03469   =>   CDf =  0.01385    CDp =  0.02084
+
+ Side 1 forced transition at x/c =  0.0500   17
+ Side 2 forced transition at x/c =  0.0500    6
+
+   3   rms: 0.1169E-01   max: 0.8596E-01   C at    6  2
+       a =  7.000      CL =  1.2316
+      Cm = -0.1244     CD =  0.03470   =>   CDf =  0.01378    CDp =  0.02092
+
+ Side 1 forced transition at x/c =  0.0500   17
+ Side 2 forced transition at x/c =  0.0500    6
+
+   4   rms: 0.1023E-03   max: 0.6780E-03   C at    6  2
+       a =  7.000      CL =  1.2316
+      Cm = -0.1244     CD =  0.03470   =>   CDf =  0.01378    CDp =  0.02092
+
+ Side 1 forced transition at x/c =  0.0500   17
+ Side 2 forced transition at x/c =  0.0500    6
+
+   5   rms: 0.1371E-06   max: -.7140E-06   C at    8  2
+       a =  7.000      CL =  1.2316
+      Cm = -0.1244     CD =  0.03470   =>   CDf =  0.01378    CDp =  0.02092
+      9.000    3.8055   0.034697   0.000000   0.000000   0.000000    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   17
+ Side 2 forced transition at x/c =  0.0500    6
+
+   1   rms: 0.1703E+00   max: -.1261E+01   C at    8  2   RLX: 0.397
+       a =  7.500      CL =  1.2468
+      Cm = -0.1234     CD =  0.03543   =>   CDf =  0.01379    CDp =  0.02164
+
+ Side 1 forced transition at x/c =  0.0500   17
+ Side 2 forced transition at x/c =  0.0500    6
+
+   2   rms: 0.2028E+00   max: -.1493E+01   C at    8  2   RLX: 0.335
+       a =  7.500      CL =  1.2545
+      Cm = -0.1228     CD =  0.03584   =>   CDf =  0.01344    CDp =  0.02240
+
+ Side 1 forced transition at x/c =  0.0500   17
+ Side 2 forced transition at x/c =  0.0500    6
+
+   3   rms: 0.2865E+00   max: -.1983E+01   C at    8  2   RLX: 0.252
+       a =  7.500      CL =  1.2582
+      Cm = -0.1226     CD =  0.03604   =>   CDf =  0.01324    CDp =  0.02280
+
+ Side 1 forced transition at x/c =  0.0500   17
+ Side 2 forced transition at x/c =  0.0500    6
+
+   4   rms: 0.2235E-01   max: 0.8461E-01   C at   17  1
+       a =  7.500      CL =  1.2680
+      Cm = -0.1216     CD =  0.03676   =>   CDf =  0.01310    CDp =  0.02365
+
+ Side 1 forced transition at x/c =  0.0500   17
+ Side 2 forced transition at x/c =  0.0500    6
+
+   5   rms: 0.1053E-02   max: 0.6054E-02   C at   17  1
+       a =  7.500      CL =  1.2673
+      Cm = -0.1215     CD =  0.03680   =>   CDf =  0.01287    CDp =  0.02393
+
+ Side 1 forced transition at x/c =  0.0500   17
+ Side 2 forced transition at x/c =  0.0500    6
+
+   6   rms: 0.4740E-05   max: 0.5412E-04   C at   17  1
+       a =  7.500      CL =  1.2673
+      Cm = -0.1215     CD =  0.03680   =>   CDf =  0.01287    CDp =  0.02392
+      9.000    4.3784   0.036796   0.003836   0.004621   0.000785    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   17
+ Side 2 forced transition at x/c =  0.0500    6
+
+   1   rms: 0.7536E-01   max: 0.2691E+00   C at   17  1
+       a =  8.000      CL =  1.2993
+      Cm = -0.1178     CD =  0.03935   =>   CDf =  0.01288    CDp =  0.02647
+
+ Side 1 forced transition at x/c =  0.0500   17
+ Side 2 forced transition at x/c =  0.0500    6
+
+   2   rms: 0.9997E-02   max: 0.4391E-01   C at   17  1
+       a =  8.000      CL =  1.2923
+      Cm = -0.1167     CD =  0.03980   =>   CDf =  0.01208    CDp =  0.02772
+
+ Side 1 forced transition at x/c =  0.0500   17
+ Side 2 forced transition at x/c =  0.0500    6
+
+   3   rms: 0.3009E-03   max: 0.2060E-02   C at   17  1
+       a =  8.000      CL =  1.2922
+      Cm = -0.1167     CD =  0.03981   =>   CDf =  0.01214    CDp =  0.02767
+
+ Side 1 forced transition at x/c =  0.0500   17
+ Side 2 forced transition at x/c =  0.0500    6
+
+   4   rms: 0.3860E-05   max: 0.8731E-05   D at   79  1
+       a =  8.000      CL =  1.2922
+      Cm = -0.1167     CD =  0.03981   =>   CDf =  0.01214    CDp =  0.02767
+      9.000    5.3318   0.039810   0.003090   0.005609   0.002519    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   17
+ Side 2 forced transition at x/c =  0.0500    6
+
+   1   rms: 0.7646E-01   max: 0.2551E+00   C at   17  1
+       a =  8.500      CL =  1.3134
+      Cm = -0.1113     CD =  0.04335   =>   CDf =  0.01215    CDp =  0.03120
+
+ Side 1 forced transition at x/c =  0.0500   17
+ Side 2 forced transition at x/c =  0.0500    6
+
+   2   rms: 0.6558E-02   max: 0.4645E-01   D at   17  1
+       a =  8.500      CL =  1.3109
+      Cm = -0.1109     CD =  0.04385   =>   CDf =  0.01146    CDp =  0.03239
+
+ Side 1 forced transition at x/c =  0.0500   17
+ Side 2 forced transition at x/c =  0.0500    6
+
+   3   rms: 0.1289E-03   max: 0.1147E-02   D at   18  1
+       a =  8.500      CL =  1.3109
+      Cm = -0.1109     CD =  0.04385   =>   CDf =  0.01149    CDp =  0.03236
+
+ Side 1 forced transition at x/c =  0.0500   17
+ Side 2 forced transition at x/c =  0.0500    6
+
+   4   rms: 0.2791E-05   max: -.7075E-05   T at   86  1
+       a =  8.500      CL =  1.3109
+      Cm = -0.1109     CD =  0.04385   =>   CDf =  0.01149    CDp =  0.03236
+      9.000    6.7931   0.043855   0.002969   0.006927   0.003957    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   17
+ Side 2 forced transition at x/c =  0.0500    6
+
+   1   rms: 0.8242E-01   max: 0.2267E+00   D at   18  1   RLX: 0.954
+       a =  9.000      CL =  1.3341
+      Cm = -0.1059     CD =  0.04815   =>   CDf =  0.01011    CDp =  0.03804
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.2088E-01   max: 0.9822E-01   D at   19  1
+       a =  9.000      CL =  1.3520
+      Cm = -0.1075     CD =  0.04912   =>   CDf =  0.01078    CDp =  0.03834
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.1896E-02   max: -.2236E-01   D at    4  1
+       a =  9.000      CL =  1.3522
+      Cm = -0.1076     CD =  0.04922   =>   CDf =  0.01069    CDp =  0.03853
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.1897E-04   max: 0.5398E-04   D at   86  1
+       a =  9.000      CL =  1.3522
+      Cm = -0.1076     CD =  0.04922   =>   CDf =  0.01069    CDp =  0.03853
+      9.000    9.3845   0.049219   0.002900   0.009112   0.006212    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.1403E+00   max: 0.4359E+00   D at   20  1
+       a =  9.500      CL =  1.4411
+      Cm = -0.1099     CD =  0.05701   =>   CDf =  0.01070    CDp =  0.04631
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.4943E-01   max: -.1529E+00   D at   26  1
+       a =  9.500      CL =  1.4176
+      Cm = -0.1074     CD =  0.05824   =>   CDf =  0.00892    CDp =  0.04931
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.6491E-02   max: -.2465E-01   D at   26  1
+       a =  9.500      CL =  1.4122
+      Cm = -0.1069     CD =  0.05818   =>   CDf =  0.00952    CDp =  0.04865
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.7692E-04   max: 0.8264E-03   D at   35  1
+       a =  9.500      CL =  1.4122
+      Cm = -0.1069     CD =  0.05818   =>   CDf =  0.00959    CDp =  0.04859
+      9.000   13.3894   0.058184   0.002847   0.012669   0.009822    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.1125E+00   max: 0.3205E+00   D at   25  1   RLX: 0.954
+       a = 10.000      CL =  1.4455
+      Cm = -0.1038     CD =  0.06756   =>   CDf =  0.00960    CDp =  0.05797
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.3644E-01   max: -.1015E+00   D at   78  1
+       a = 10.000      CL =  1.4236
+      Cm = -0.1013     CD =  0.06770   =>   CDf =  0.00797    CDp =  0.05973
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.3945E-02   max: -.1438E-01   D at   79  1
+       a = 10.000      CL =  1.4211
+      Cm = -0.1012     CD =  0.06759   =>   CDf =  0.00842    CDp =  0.05917
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.3038E-04   max: 0.1606E-03   D at   20  1
+       a = 10.000      CL =  1.4211
+      Cm = -0.1012     CD =  0.06760   =>   CDf =  0.00847    CDp =  0.05913
+      9.000   16.2750   0.067596   0.002523   0.015214   0.012691    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.9126E-01   max: 0.2357E+00   D at   71  1   RLX: 0.815
+       a = 10.500      CL =  1.4151
+      Cm = -0.0956     CD =  0.07521   =>   CDf =  0.00847    CDp =  0.06674
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.1838E-01   max: 0.8377E-01   D at   88  1
+       a = 10.500      CL =  1.3978
+      Cm = -0.0934     CD =  0.07610   =>   CDf =  0.00751    CDp =  0.06859
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.1376E-02   max: 0.8747E-02   D at   87  1
+       a = 10.500      CL =  1.3972
+      Cm = -0.0932     CD =  0.07604   =>   CDf =  0.00759    CDp =  0.06845
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.1457E-04   max: 0.4304E-04   D at   28  1
+       a = 10.500      CL =  1.3972
+      Cm = -0.0932     CD =  0.07604   =>   CDf =  0.00760    CDp =  0.06844
+      9.000   17.9877   0.076040   0.002359   0.016926   0.014567    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.7776E-01   max: 0.2364E+00   D at   71  1   RLX: 0.695
+       a = 11.000      CL =  1.3741
+      Cm = -0.0878     CD =  0.08175   =>   CDf =  0.00760    CDp =  0.07415
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.2264E-01   max: 0.9311E-01   D at   84  1
+       a = 11.000      CL =  1.3588
+      Cm = -0.0866     CD =  0.08442   =>   CDf =  0.00709    CDp =  0.07733
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.1038E-02   max: 0.1199E-01   D at   82  1
+       a = 11.000      CL =  1.3585
+      Cm = -0.0867     CD =  0.08446   =>   CDf =  0.00696    CDp =  0.07750
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.6572E-05   max: 0.1103E-03   D at   81  1
+       a = 11.000      CL =  1.3585
+      Cm = -0.0867     CD =  0.08446   =>   CDf =  0.00696    CDp =  0.07749
+      9.000   18.9181   0.084456   0.059789   0.017817  -0.041972    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.7801E-01   max: 0.2472E+00   D at   68  1   RLX: 0.608
+       a = 11.500      CL =  1.3326
+      Cm = -0.0839     CD =  0.08994   =>   CDf =  0.00696    CDp =  0.08298
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.3214E-01   max: 0.1171E+00   D at   78  1
+       a = 11.500      CL =  1.3136
+      Cm = -0.0840     CD =  0.09409   =>   CDf =  0.00662    CDp =  0.08747
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.1875E-02   max: 0.2006E-01   D at   76  1
+       a = 11.500      CL =  1.3133
+      Cm = -0.0845     CD =  0.09423   =>   CDf =  0.00645    CDp =  0.08777
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.2155E-04   max: 0.4043E-03   D at   73  1
+       a = 11.500      CL =  1.3133
+      Cm = -0.0845     CD =  0.09423   =>   CDf =  0.00645    CDp =  0.08777
+      9.000   19.3583   0.094227   0.058433   0.018295  -0.040138    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.8291E-01   max: 0.2657E+00   D at   64  1   RLX: 0.539
+       a = 12.000      CL =  1.2879
+      Cm = -0.0847     CD =  0.10012   =>   CDf =  0.00646    CDp =  0.09366
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.4169E-01   max: 0.1453E+00   D at   70  1
+       a = 12.000      CL =  1.2657
+      Cm = -0.0871     CD =  0.10615   =>   CDf =  0.00623    CDp =  0.09992
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.3361E-02   max: 0.2881E-01   D at   67  1
+       a = 12.000      CL =  1.2656
+      Cm = -0.0879     CD =  0.10644   =>   CDf =  0.00608    CDp =  0.10036
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.5834E-04   max: 0.9407E-03   D at   64  1
+       a = 12.000      CL =  1.2656
+      Cm = -0.0879     CD =  0.10644   =>   CDf =  0.00607    CDp =  0.10036
+      9.000   19.4274   0.106438   0.054787   0.018513  -0.036274    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.9229E-01   max: 0.2963E+00   D at   55  1   RLX: 0.484
+       a = 12.500      CL =  1.2420
+      Cm = -0.0911     CD =  0.11326   =>   CDf =  0.00607    CDp =  0.10718
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.5342E-01   max: 0.1823E+00   D at   56  1
+       a = 12.500      CL =  1.2180
+      Cm = -0.0969     CD =  0.12191   =>   CDf =  0.00595    CDp =  0.11596
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.6689E-02   max: 0.3999E-01   D at   54  1
+       a = 12.500      CL =  1.2184
+      Cm = -0.0979     CD =  0.12244   =>   CDf =  0.00587    CDp =  0.11658
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.1862E-03   max: 0.2089E-02   D at   52  1
+       a = 12.500      CL =  1.2185
+      Cm = -0.0979     CD =  0.12246   =>   CDf =  0.00585    CDp =  0.11661
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   5   rms: 0.3212E-06   max: 0.5652E-05   D at   51  1
+       a = 12.500      CL =  1.2185
+      Cm = -0.0979     CD =  0.12246   =>   CDf =  0.00585    CDp =  0.11661
+      9.000   19.2904   0.122455   0.048410   0.018704  -0.029707    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.1070E+00   max: 0.3417E+00   D at   44  1   RLX: 0.442
+       a = 13.000      CL =  1.1982
+      Cm = -0.1037     CD =  0.13076   =>   CDf =  0.00585    CDp =  0.12490
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.6532E-01   max: 0.2212E+00   D at   43  1
+       a = 13.000      CL =  1.1773
+      Cm = -0.1123     CD =  0.14254   =>   CDf =  0.00584    CDp =  0.13671
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.8765E-02   max: 0.3832E-01   D at   39  1
+       a = 13.000      CL =  1.1802
+      Cm = -0.1123     CD =  0.14253   =>   CDf =  0.00586    CDp =  0.13667
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.2426E-03   max: 0.1734E-02   D at   37  1
+       a = 13.000      CL =  1.1803
+      Cm = -0.1123     CD =  0.14253   =>   CDf =  0.00584    CDp =  0.13669
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   5   rms: 0.4477E-06   max: 0.3618E-05   D at   36  1
+       a = 13.000      CL =  1.1803
+      Cm = -0.1123     CD =  0.14253   =>   CDf =  0.00584    CDp =  0.13669
+      9.000   19.6834   0.142527   0.037942   0.021426  -0.016516    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.1046E+00   max: 0.3296E+00   D at   36  1   RLX: 0.413
+       a = 13.500      CL =  1.1678
+      Cm = -0.1181     CD =  0.15120   =>   CDf =  0.00584    CDp =  0.14536
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.5381E-01   max: 0.1828E+00   D at   33  1
+       a = 13.500      CL =  1.1591
+      Cm = -0.1249     CD =  0.16241   =>   CDf =  0.00589    CDp =  0.15651
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.7169E-02   max: -.2153E-01   D at   34  1
+       a = 13.500      CL =  1.1619
+      Cm = -0.1240     CD =  0.16102   =>   CDf =  0.00598    CDp =  0.15505
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.2484E-04   max: 0.1862E-03   D at   12  1
+       a = 13.500      CL =  1.1619
+      Cm = -0.1240     CD =  0.16102   =>   CDf =  0.00595    CDp =  0.15506
+      9.000   21.4050   0.161016   0.002023   0.000000  -0.002023    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.6889E-01   max: 0.2087E+00   D at   31  1   RLX: 0.395
+       a = 14.000      CL =  1.1569
+      Cm = -0.1278     CD =  0.16743   =>   CDf =  0.00595    CDp =  0.16148
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.3513E-01   max: 0.1041E+00   D at   31  1
+       a = 14.000      CL =  1.1546
+      Cm = -0.1329     CD =  0.17613   =>   CDf =  0.00600    CDp =  0.17013
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.2163E-02   max: 0.2719E-02   D at   93  2
+       a = 14.000      CL =  1.1556
+      Cm = -0.1327     CD =  0.17564   =>   CDf =  0.00606    CDp =  0.16958
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.7146E-05   max: 0.5517E-04   D at    4  1
+       a = 14.000      CL =  1.1556
+      Cm = -0.1327     CD =  0.17564   =>   CDf =  0.00605    CDp =  0.16959
+      9.000   23.7423   0.175644   0.001867   0.000000  -0.001867    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.5250E-01   max: 0.1541E+00   D at   31  1   RLX: 0.379
+       a = 14.500      CL =  1.1536
+      Cm = -0.1357     CD =  0.18085   =>   CDf =  0.00605    CDp =  0.17480
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.2963E-01   max: 0.8598E-01   D at   29  1
+       a = 14.500      CL =  1.1547
+      Cm = -0.1404     CD =  0.18885   =>   CDf =  0.00608    CDp =  0.18276
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.1986E-02   max: -.1644E-02   D at   93  2
+       a = 14.500      CL =  1.1557
+      Cm = -0.1402     CD =  0.18848   =>   CDf =  0.00613    CDp =  0.18235
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.1426E-04   max: 0.1659E-03   D at    4  1
+       a = 14.500      CL =  1.1557
+      Cm = -0.1402     CD =  0.18848   =>   CDf =  0.00612    CDp =  0.18236
+      9.000   26.4934   0.188480   0.001729   0.000000  -0.001729    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.4320E-01   max: 0.1242E+00   D at   28  1   RLX: 0.365
+       a = 15.000      CL =  1.1556
+      Cm = -0.1428     CD =  0.19297   =>   CDf =  0.00612    CDp =  0.18685
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.2607E-01   max: 0.7407E-01   D at   28  1
+       a = 15.000      CL =  1.1593
+      Cm = -0.1472     CD =  0.20049   =>   CDf =  0.00614    CDp =  0.19435
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.1536E-02   max: -.1270E-02   D at   93  2
+       a = 15.000      CL =  1.1601
+      Cm = -0.1471     CD =  0.20021   =>   CDf =  0.00617    CDp =  0.19404
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.4848E-05   max: 0.2568E-05   D at   31  2
+       a = 15.000      CL =  1.1601
+      Cm = -0.1471     CD =  0.20021   =>   CDf =  0.00617    CDp =  0.19405
+      9.000   29.5910   0.200213   0.001570   0.000000  -0.001570    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.3781E-01   max: 0.1060E+00   D at   28  1   RLX: 0.353
+       a = 15.500      CL =  1.1610
+      Cm = -0.1494     CD =  0.20422   =>   CDf =  0.00616    CDp =  0.19806
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.2340E-01   max: 0.6493E-01   D at   25  1
+       a = 15.500      CL =  1.1669
+      Cm = -0.1536     CD =  0.21135   =>   CDf =  0.00618    CDp =  0.20518
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.9640E-03   max: 0.3548E-02   D at   11  1
+       a = 15.500      CL =  1.1674
+      Cm = -0.1536     CD =  0.21114   =>   CDf =  0.00620    CDp =  0.20494
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.2799E-05   max: 0.4496E-05   T at   50  2
+       a = 15.500      CL =  1.1674
+      Cm = -0.1536     CD =  0.21114   =>   CDf =  0.00620    CDp =  0.20494
+      9.000   32.9638   0.211141   0.001443   0.000000  -0.001443    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.3393E-01   max: 0.1069E+00   D at   12  1   RLX: 0.342
+       a = 16.000      CL =  1.1689
+      Cm = -0.1557     CD =  0.21477   =>   CDf =  0.00619    CDp =  0.20857
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.2169E-01   max: 0.7058E-01   D at   12  1
+       a = 16.000      CL =  1.1762
+      Cm = -0.1598     CD =  0.22155   =>   CDf =  0.00620    CDp =  0.21535
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.8781E-03   max: 0.6289E-03   D at   94  2
+       a = 16.000      CL =  1.1765
+      Cm = -0.1598     CD =  0.22136   =>   CDf =  0.00622    CDp =  0.21514
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.2296E-05   max: 0.4206E-05   T at   50  2
+       a = 16.000      CL =  1.1765
+      Cm = -0.1598     CD =  0.22136   =>   CDf =  0.00622    CDp =  0.21514
+      9.000   36.5318   0.221364   0.001345   0.000000  -0.001345    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.3112E-01   max: 0.1047E+00   D at   12  1   RLX: 0.332
+       a = 16.500      CL =  1.1784
+      Cm = -0.1618     CD =  0.22465   =>   CDf =  0.00621    CDp =  0.21844
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.2032E-01   max: 0.6896E-01   D at   12  1
+       a = 16.500      CL =  1.1866
+      Cm = -0.1659     CD =  0.23106   =>   CDf =  0.00622    CDp =  0.22483
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.8210E-03   max: -.4751E-03   C at   16  2
+       a = 16.500      CL =  1.1869
+      Cm = -0.1658     CD =  0.23090   =>   CDf =  0.00624    CDp =  0.22466
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.1574E-05   max: 0.3870E-05   T at   50  2
+       a = 16.500      CL =  1.1869
+      Cm = -0.1658     CD =  0.23090   =>   CDf =  0.00624    CDp =  0.22466
+      9.000   40.2201   0.230897   0.001249   0.000000  -0.001249    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.2886E-01   max: 0.1002E+00   D at   12  1   RLX: 0.323
+       a = 17.000      CL =  1.1889
+      Cm = -0.1677     CD =  0.23389   =>   CDf =  0.00623    CDp =  0.22766
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.1909E-01   max: 0.6742E-01   D at   12  1
+       a = 17.000      CL =  1.1983
+      Cm = -0.1717     CD =  0.24006   =>   CDf =  0.00623    CDp =  0.23383
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.7849E-03   max: -.7276E-03   D at   94  2
+       a = 17.000      CL =  1.1986
+      Cm = -0.1717     CD =  0.23997   =>   CDf =  0.00625    CDp =  0.23372
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.1413E-05   max: 0.4140E-05   T at   50  2
+       a = 17.000      CL =  1.1986
+      Cm = -0.1717     CD =  0.23997   =>   CDf =  0.00624    CDp =  0.23372
+      9.000   44.0287   0.239965   0.001168   0.000000  -0.001168    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.2698E-01   max: 0.9605E-01   D at   12  1   RLX: 0.314
+       a = 17.500      CL =  1.2008
+      Cm = -0.1735     CD =  0.24275   =>   CDf =  0.00623    CDp =  0.23652
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.1817E-01   max: 0.6488E-01   D at   12  1
+       a = 17.500      CL =  1.2113
+      Cm = -0.1774     CD =  0.24875   =>   CDf =  0.00624    CDp =  0.24251
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.6712E-03   max: -.5912E-03   D at   94  2
+       a = 17.500      CL =  1.2115
+      Cm = -0.1773     CD =  0.24868   =>   CDf =  0.00625    CDp =  0.24243
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.1276E-05   max: 0.3387E-05   T at   54  2
+       a = 17.500      CL =  1.2115
+      Cm = -0.1773     CD =  0.24868   =>   CDf =  0.00625    CDp =  0.24243
+      9.000   47.9232   0.248677   0.001105   0.000000  -0.001105    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.2558E-01   max: 0.9083E-01   D at   12  1   RLX: 0.306
+       a = 18.000      CL =  1.2138
+      Cm = -0.1791     CD =  0.25129   =>   CDf =  0.00624    CDp =  0.24506
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.1750E-01   max: 0.6234E-01   D at   11  1
+       a = 18.000      CL =  1.2251
+      Cm = -0.1829     CD =  0.25714   =>   CDf =  0.00624    CDp =  0.25090
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.5829E-03   max: -.4807E-03   D at   94  2
+       a = 18.000      CL =  1.2253
+      Cm = -0.1829     CD =  0.25708   =>   CDf =  0.00624    CDp =  0.25084
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.1169E-05   max: 0.2845E-05   T at   54  2
+       a = 18.000      CL =  1.2253
+      Cm = -0.1829     CD =  0.25708   =>   CDf =  0.00624    CDp =  0.25084
+      9.000   51.8661   0.257084   0.001057   0.000000  -0.001057    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.2451E-01   max: 0.8685E-01   D at   11  1   RLX: 0.299
+       a = 18.500      CL =  1.2275
+      Cm = -0.1846     CD =  0.25955   =>   CDf =  0.00623    CDp =  0.25332
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.1700E-01   max: 0.6009E-01   D at   11  1
+       a = 18.500      CL =  1.2395
+      Cm = -0.1884     CD =  0.26527   =>   CDf =  0.00623    CDp =  0.25904
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.5505E-03   max: -.3874E-03   D at   94  2
+       a = 18.500      CL =  1.2397
+      Cm = -0.1884     CD =  0.26523   =>   CDf =  0.00624    CDp =  0.25899
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.1013E-05   max: 0.2353E-05   T at   54  2
+       a = 18.500      CL =  1.2397
+      Cm = -0.1884     CD =  0.26523   =>   CDf =  0.00623    CDp =  0.25899
+      9.000   55.8282   0.265227   0.001018   0.000000  -0.001018    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.2366E-01   max: 0.8257E-01   D at   11  1   RLX: 0.292
+       a = 19.000      CL =  1.2419
+      Cm = -0.1900     CD =  0.26756   =>   CDf =  0.00622    CDp =  0.26134
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.1662E-01   max: 0.5767E-01   D at   11  1
+       a = 19.000      CL =  1.2544
+      Cm = -0.1938     CD =  0.27317   =>   CDf =  0.00622    CDp =  0.26695
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.5022E-03   max: -.3164E-03   C at   17  2
+       a = 19.000      CL =  1.2546
+      Cm = -0.1938     CD =  0.27314   =>   CDf =  0.00622    CDp =  0.26692
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.7177E-06   max: 0.1965E-05   T at   54  2
+       a = 19.000      CL =  1.2546
+      Cm = -0.1938     CD =  0.27314   =>   CDf =  0.00622    CDp =  0.26692
+      9.000   59.7966   0.273139   0.000970   0.000000  -0.000970    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.2306E-01   max: 0.7837E-01   D at   11  1   RLX: 0.286
+       a = 19.500      CL =  1.2566
+      Cm = -0.1953     CD =  0.27536   =>   CDf =  0.00621    CDp =  0.26915
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.1638E-01   max: 0.5513E-01   D at   11  1
+       a = 19.500      CL =  1.2697
+      Cm = -0.1992     CD =  0.28087   =>   CDf =  0.00621    CDp =  0.27466
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.4865E-03   max: 0.8515E-03   D at   95  2
+       a = 19.500      CL =  1.2698
+      Cm = -0.1992     CD =  0.28084   =>   CDf =  0.00620    CDp =  0.27463
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.4998E-06   max: 0.2768E-05   D at   95  2
+       a = 19.500      CL =  1.2698
+      Cm = -0.1992     CD =  0.28084   =>   CDf =  0.00620    CDp =  0.27463
+      9.000   63.7582   0.280838   0.000932   0.000000  -0.000932    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.2170E-01   max: 0.7470E-01   D at   10  1   RLX: 0.279
+       a = 20.000      CL =  1.2717
+      Cm = -0.2007     CD =  0.28295   =>   CDf =  0.00619    CDp =  0.27676
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.1553E-01   max: 0.5329E-01   D at   10  1
+       a = 20.000      CL =  1.2852
+      Cm = -0.2045     CD =  0.28836   =>   CDf =  0.00619    CDp =  0.28217
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.4495E-03   max: 0.2743E-03   D at   95  2
+       a = 20.000      CL =  1.2853
+      Cm = -0.2045     CD =  0.28834   =>   CDf =  0.00618    CDp =  0.28215
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.4240E-06   max: 0.1433E-05   T at   54  2
+       a = 20.000      CL =  1.2853
+      Cm = -0.2045     CD =  0.28834   =>   CDf =  0.00618    CDp =  0.28216
+      9.000   67.7031   0.288339   0.000903   0.000000  -0.000903    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.2114E-01   max: 0.7159E-01   D at   10  1   RLX: 0.273
+       a = 20.500      CL =  1.2870
+      Cm = -0.2059     CD =  0.29036   =>   CDf =  0.00617    CDp =  0.28419
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.1528E-01   max: 0.5141E-01   D at   10  1
+       a = 20.500      CL =  1.3008
+      Cm = -0.2098     CD =  0.29568   =>   CDf =  0.00617    CDp =  0.28952
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.4189E-03   max: 0.2155E-03   C at    7  2
+       a = 20.500      CL =  1.3009
+      Cm = -0.2098     CD =  0.29567   =>   CDf =  0.00616    CDp =  0.28951
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.3491E-06   max: 0.1183E-05   T at   58  2
+       a = 20.500      CL =  1.3009
+      Cm = -0.2098     CD =  0.29567   =>   CDf =  0.00616    CDp =  0.28951
+      9.000   71.6252   0.295669   0.000882   0.000000  -0.000882    0.0500     #
+
+.OPERv   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.2069E-01   max: 0.1704E-01   U at   97  2   RLX: 0.268
+       a = 21.000      CL =  1.3025
+      Cm = -0.2112     CD =  0.29760   =>   CDf =  0.00614    CDp =  0.29146
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.1508E-01   max: 0.1244E-01   U at   97  2
+       a = 21.000      CL =  1.3166
+      Cm = -0.2151     CD =  0.30285   =>   CDf =  0.00614    CDp =  0.29671
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.3701E-03   max: -.4717E-03   D at    6  2
+       a = 21.000      CL =  1.3167
+      Cm = -0.2151     CD =  0.30284   =>   CDf =  0.00613    CDp =  0.29671
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   4   rms: 0.3117E-06   max: 0.9874E-06   T at   54  2
+       a = 21.000      CL =  1.3167
+      Cm = -0.2151     CD =  0.30284   =>   CDf =  0.00613    CDp =  0.29671
+      9.000   75.5197   0.302843   0.000867   0.000000  -0.000867    0.0500     #
+
+.OPERv   c>  
+ Polar  1 newly created for accumulation
+ Airfoil archived with polar: APC10x7E_section15                              
+
+Enter  polar save filename  OR  <return> for no file   s>  
+ New polar save file available
+
+Enter  polar dump filename  OR  <return> for no file   s>  
+ Polar dump file will NOT be written
+
+ Polar accumulation enabled
+
+.OPERva   c>   Calculating wake trajectory ...
+ Calculating source influence matrix ...
+
+ Solving BL system ...
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   1   rms: 0.8864E-02   max: 0.7354E-02   U at   97  2   RLX: 0.265
+       a = 21.218      CL =  1.3173
+      Cm = -0.2157     CD =  0.30366   =>   CDf =  0.00613    CDp =  0.29754
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   2   rms: 0.6500E-02   max: 0.5397E-02   U at   97  2
+       a = 21.218      CL =  1.3236
+      Cm = -0.2174     CD =  0.30593   =>   CDf =  0.00612    CDp =  0.29981
+
+ Side 1 forced transition at x/c =  0.0500   18
+ Side 2 forced transition at x/c =  0.0500    5
+
+   3   rms: 0.7180E-04   max: -.2664E-03   D at    6  2
+       a = 21.218      CL =  1.3236
+      Cm = -0.2174     CD =  0.30593   =>   CDf =  0.00612    CDp =  0.29981
+      9.000   77.2111   0.305931   0.000861   0.000000  -0.000861    0.0500     #
+
+ Point added to stored polar  1
+ Point written to save file  polar.txt                                       
+ Dump file unspecified or not available
+
+.OPERva   c>  
+.OPERva   c>  
+.OPERva   c>  
+ XFOIL   c>  Note: The following floating-point exceptions are signalling: IEEE_DIVIDE_BY_ZERO

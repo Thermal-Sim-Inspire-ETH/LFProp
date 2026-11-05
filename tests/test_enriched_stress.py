@@ -75,6 +75,41 @@ class EnrichedStressTests(unittest.TestCase):
             )
             self.assertLess(max(model.rigid_energy_errors), 1e-12)
 
+    def test_rigid_modes_reproduce_rotations_at_section_points(self):
+        profiles = ellipse_profiles(angle=0.37)
+        profiles[:, :, 0] += np.array([0.2, 0.3, 0.5])[:, None]
+        profiles[:, :, 2] += np.array([-0.1, 0.1, 0.2])[:, None]
+        model = EnrichedBladeModel(
+            profiles,
+            [10, 20, 30],
+            [0, 1],
+            1e9,
+            0.3,
+            order=2,
+            span_subdivisions=1,
+            recovery_device="cpu",
+        )
+        ix = np.flatnonzero(np.all(model.powers == [1, 0], axis=1))[0]
+        iz = np.flatnonzero(np.all(model.powers == [0, 1], axis=1))[0]
+        for seg in range(len(model.r) - 1):
+            modes = model._rigid_modes(seg).reshape(3, model.m, 3, 6)
+            for node, t in enumerate((0.0, 0.5, 1.0)):
+                center = (1 - t) * model.centers[seg] + t * model.centers[seg + 1]
+                frame = (1 - t) * model.frames[seg] + t * model.frames[seg + 1]
+                radius = (1 - t) * model.r[seg] + t * model.r[seg + 1]
+                local = np.array([0.3, -0.4])
+                xz = center + frame @ local
+                point = np.array([xz[0], radius, xz[1]])
+                for axis in range(3):
+                    displacement = (
+                        modes[node, 0, :, axis + 3]
+                        + local[0] * modes[node, ix, :, axis + 3]
+                        + local[1] * modes[node, iz, :, axis + 3]
+                    )
+                    np.testing.assert_allclose(
+                        displacement, np.cross(np.eye(3)[axis], point), atol=1e-14
+                    )
+
     def test_body_load_has_correct_rotating_rod_force_and_moment(self):
         model = self.model()
         rho = 2.0
