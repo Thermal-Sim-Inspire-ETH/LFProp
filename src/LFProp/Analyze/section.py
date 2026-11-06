@@ -33,7 +33,6 @@ INFLOW_ROOT_SCAN_POINTS: Final[int] = 361
 INFLOW_STABILITY_STEP_RAD: Final[float] = np.radians(0.01)
 """Finite-difference step used by the fixed-point stability test."""
 
-INFLOW_CONFIDENCE_TOLERANCE: Final[float] = 0.02
 """Confidence difference below which radial continuity breaks a tie."""
 
 _CF_DERIVATIVE_WEIGHTS: Final[npt.NDArray[np.float64]] = np.asarray(
@@ -703,35 +702,46 @@ class SectionForces:
         )
 
     def _select_inflow_root(self, prev_phi: float | None) -> float:
-        """Select the most credible stable root of the BEMT residual."""
+        """Select the physical residual root with the smallest absolute inflow."""
         if self.fast_root:
             fast_root = self._fixed_point_inflow_root(prev_phi)
-            if fast_root is not None:
-                return fast_root
+            if fast_root is not None and self._valid_inflow_root(fast_root):
+                return self._closest_inflow_root(fast_root)
 
         roots = self._candidate_inflow_roots()
         if not roots:
-            return self._fallback_inflow_root(prev_phi)
+            roots = [self._fallback_inflow_root(prev_phi)]
+        return self._closest_inflow_root(min(roots, key=abs))
 
-        stable_roots = [
-            root for root in roots if abs(self._fixed_point_slope(root)) < 1.0
-        ]
-        candidates = stable_roots or roots
-        confidence = np.asarray(
-            [self._inflow_root_confidence(root) for root in candidates]
+    def _closest_inflow_root(self, candidate: float) -> float:
+        """Check both sides of zero for roots closer than a valid seed.
+
+        A fixed-point solution bounds the search but does not select its branch.
+        Include polar knots and resolve the near-zero region separately, without
+        ever bracketing across the zero-flow pole. No new polar queries are needed
+        when the operating-state table is already cached.
+        """
+        limit = abs(candidate)
+        if limit <= 1e-8:
+            return candidate
+        near_zero = min(limit, np.radians(0.1))
+        positive = np.unique(
+            np.r_[
+                np.geomspace(1e-8, near_zero, 48),
+                np.linspace(
+                    near_zero,
+                    limit,
+                    max(2, int(np.ceil((limit - near_zero) / np.radians(0.25))) + 1),
+                ),
+            ]
         )
-        finite_confidence = np.isfinite(confidence)
-        if not np.any(finite_confidence):
-            return self._nearest_inflow_root(candidates, prev_phi)
-
-        best_confidence = float(np.max(confidence[finite_confidence]))
-        credible = [
-            root
-            for root, score in zip(candidates, confidence, strict=True)
-            if np.isfinite(score)
-            and score >= best_confidence - INFLOW_CONFIDENCE_TOLERANCE
-        ]
-        return self._nearest_inflow_root(credible, prev_phi)
+        table = self._coefficient_table(self.re, self.ma)
+        polar_knots = wrap_radians(self.theta - np.radians(table.alpha))
+        roots = [candidate]
+        for grid in (-positive[::-1], positive):
+            knots = polar_knots[(polar_knots > grid[0]) & (polar_knots < grid[-1])]
+            roots.extend(self._scan_inflow_grid(np.unique(np.r_[grid, knots])))
+        return min(roots, key=lambda root: (abs(root), root))
 
     def _fixed_point_inflow_root(self, prev_phi: float | None) -> float | None:
         """Use a warm-started relaxed fixed point, with robust fallback."""

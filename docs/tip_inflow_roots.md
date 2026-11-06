@@ -11,7 +11,9 @@ Using `Va = W*sin(phi)` and `Vt = W*cos(phi)` requires `4*F*abs(sin(phi))*cos(ph
 
 The absolute transport-speed convention is described in [ECN/TNO, chapter 5.2, equations 5.1–5.2](https://publications.tno.nl/publication/34628279/4XkI02/c03025.pdf). Robust treatment of hover and angle brackets is also discussed in [Ning, Using Blade Element Momentum Methods with Gradient-Based Design Optimization](https://flowlab.groups.et.byu.net/preprints/Ning2020.pdf).
 
-The root search now tries its original signed interval first, then both half-intervals with logarithmic resolution near zero and samples at polar interpolation knots. It never brackets across zero, validates the final residual and velocity triangle, rejects poles, and uses tighter convergence tolerances. Failed sections still remain NaN rather than fabricated values. Mach rounding remains two decimal places.
+The root search now tries its original signed interval first, then both half-intervals with logarithmic resolution near zero and samples at polar interpolation knots. It never brackets across zero, validates the final residual and velocity triangle, rejects poles, and uses tighter convergence tolerances. Failed sections still remain NaN rather than fabricated values. The same change set also changed Mach rounding for polar tables from whole numbers to two decimal places; it was not unchanged from the previous GitHub revision.
+
+For the bundled 10x7E at 7000 RPM in hover, the previous revision (`4966f5b`) gives 7.9863773 N on CPU, while the updated CPU solver gives 8.2018273 N. Running the updated solver with the previous whole-number Mach rounding gives 7.9863776 N. Thus the Mach-bin change explains essentially all of this particular thrust difference; this comparison does not establish experimental accuracy.
 
 Validation on the SDSC archive:
 
@@ -22,6 +24,19 @@ Validation on the SDSC archive:
 This fixes the internal equation and root-search errors. It does not experimentally validate three-dimensional tip recirculation, and it changes predictions where the old negative-flow branch was inconsistent. The archive has not been regenerated.
 
 ## Integration with evaluation performance changes
+
+Root selection now chooses the valid residual root with the smallest absolute
+inflow angle. NeuralFoil confidence, fixed-point iteration slope, and the previous
+radial section no longer rank roots. Both scalar and vectorized paths check for
+closer roots on either side of zero, with polar knots and logarithmic sampling
+near zero; a converged accelerated iteration only provides a search bound.
+Physical angle, residual, and velocity-triangle checks still reject poles.
+This numerical selection convention does not establish physical stability.
+
+For the APC 10×7E at 7000 RPM in hover, thrust becomes 8.105055 N instead of
+8.201827 N. The hover-adapted pyBEMT comparison gives 8.104999 N (a difference
+of 0.00068%). Results under this policy are saved separately in
+`validation/apc_10x7e_hover/closest_zero/`; the earlier comparison remains intact.
 
 The scalar section solver, radial vector iteration, and vectorized residual scan
 share the induction equations in `src/LFProp/Analyze/_bemt_physics.py`. Scan and

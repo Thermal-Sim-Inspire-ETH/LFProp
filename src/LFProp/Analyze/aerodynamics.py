@@ -777,17 +777,11 @@ class BEMT:
             if np.all(converged | invalid):
                 break
 
-        stability_step = np.radians(0.01)
-        target_plus = evaluate(phi + stability_step)[0]
-        target_minus = evaluate(phi - stability_step)[0]
-        fixed_point_slope = (target_plus - target_minus) / (2.0 * stability_step)
-        converged &= np.isfinite(fixed_point_slope) & (np.abs(fixed_point_slope) < 1.0)
-
         roots: dict[int, float | None] = {}
         radial_continuation = previous_phi
         for row, (section_index, section) in enumerate(sections):
-            if converged[row] and np.isfinite(phi[row]):
-                selected_phi = float(phi[row])
+            if converged[row] and section._valid_inflow_root(float(phi[row])):
+                selected_phi = section._closest_inflow_root(float(phi[row]))
             else:
                 try:
                     selected_phi = section._select_inflow_root(radial_continuation)

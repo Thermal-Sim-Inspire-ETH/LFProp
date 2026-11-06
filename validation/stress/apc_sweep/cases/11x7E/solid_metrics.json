@@ -1,0 +1,24 @@
+{
+  "cells": 72577,
+  "displacement_dofs": 400575,
+  "peak_surface_MPa": 25.279329039157176,
+  "peak_surface_r_m": 0.02676973527027262,
+  "peak_surface_normal_MPa": 28.857033727509805,
+  "max_sample_displacement_mm": 0.643534739752257,
+  "relative_residual": 3.8372150707884755e-09,
+  "solver_reason": 4,
+  "pressure_force_N": [
+    0.20905786707233864,
+    0.04434545806271365,
+    0.7839008369704862
+  ],
+  "body_force_N": [
+    -0.6606330922216738,
+    39.68627973756362,
+    0.0
+  ],
+  "solver_seconds": 42.6797571182251,
+  "peak_converged": false,
+  "minimum_pressure_confidence": 2.2220488221801103e-31,
+  "geometry_source": "ruled CAD loft"
+}

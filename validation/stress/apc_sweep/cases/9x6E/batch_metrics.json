@@ -1,0 +1,129 @@
+{
+  "cells": 59631,
+  "displacement_dofs": 330396,
+  "setup_seconds": 32.105934055987746,
+  "total_seconds": 42.626837911084294,
+  "mesh_count": 1,
+  "stiffness_factorizations": 1,
+  "rhs_relative_error_vs_production": 0.0,
+  "tensor_load_linearity_error": 0.0,
+  "production_source": "src/LFProp/Analyze/_solid_worker.py",
+  "cases": [
+    {
+      "rpm": 3000.0,
+      "peak_surface_MPa": 30.968180904842193,
+      "peak_point_m": [
+        -0.005125064337069874,
+        0.02554017635161062,
+        0.005968083437438681
+      ],
+      "relative_residual": 5.909386859117981e-08,
+      "pressure_force_N": [
+        0.11153475332093268,
+        0.03956025135007012,
+        0.36545498596806625
+      ],
+      "body_force_N": [
+        -0.476061567852307,
+        24.89540922841571,
+        0.0
+      ],
+      "max_sample_displacement_mm": 3.1027513339512787,
+      "case_seconds": 1.6970714121125638,
+      "peak_converged": false
+    },
+    {
+      "rpm": 4000.0,
+      "peak_surface_MPa": 57.8590384851004,
+      "peak_point_m": [
+        -0.005125064337069874,
+        0.02554017635161062,
+        0.005968083437438681
+      ],
+      "relative_residual": 5.727825306320985e-08,
+      "pressure_force_N": [
+        0.20620346238319326,
+        0.08470353025759822,
+        0.763708077220379
+      ],
+      "body_force_N": [
+        -0.8463316761818805,
+        44.25850529496204,
+        0.0
+      ],
+      "max_sample_displacement_mm": 5.777589138523672,
+      "case_seconds": 1.3147525880485773,
+      "peak_converged": false
+    },
+    {
+      "rpm": 5000.0,
+      "peak_surface_MPa": 93.6997124192195,
+      "peak_point_m": [
+        -0.005125064337069874,
+        0.02554017635161062,
+        0.005968083437438681
+      ],
+      "relative_residual": 5.6719197212798684e-08,
+      "pressure_force_N": [
+        0.32395964109928616,
+        0.14615809249487768,
+        1.3028399225258442
+      ],
+      "body_force_N": [
+        -1.3223932440341932,
+        69.15391452337802,
+        0.0
+      ],
+      "max_sample_displacement_mm": 9.346486198723413,
+      "case_seconds": 1.4494555110577494,
+      "peak_converged": false
+    },
+    {
+      "rpm": 6000.0,
+      "peak_surface_MPa": 138.81742939092956,
+      "peak_point_m": [
+        -0.005125064337069874,
+        0.02554017635161062,
+        0.005968083437438681
+      ],
+      "relative_residual": 6.784586369890052e-08,
+      "pressure_force_N": [
+        0.47234527632641565,
+        0.2285045594591158,
+        2.0134703420052573
+      ],
+      "body_force_N": [
+        -1.904246271409228,
+        99.58163691366283,
+        0.0
+      ],
+      "max_sample_displacement_mm": 13.834632823887622,
+      "case_seconds": 1.1972786919213831,
+      "peak_converged": false
+    },
+    {
+      "rpm": 7000.0,
+      "peak_surface_MPa": 191.72297071871097,
+      "peak_point_m": [
+        -0.005125064337069874,
+        0.02554017635161062,
+        0.005968083437438681
+      ],
+      "relative_residual": 5.915185638303212e-08,
+      "pressure_force_N": [
+        0.6430963882736211,
+        0.32276873111320276,
+        2.8252032168393053
+      ],
+      "body_force_N": [
+        -2.5918907583070014,
+        135.5416724658207,
+        0.0
+      ],
+      "max_sample_displacement_mm": 19.105328402931086,
+      "case_seconds": 0.9809403880499303,
+      "peak_converged": false
+    }
+  ],
+  "wall_seconds_including_container": 44.80433746287599
+}

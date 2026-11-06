@@ -9,6 +9,7 @@ in `src/LFProp/Analyze/`; geometry-specific cases, results and figures live here
 | `plot_results.py` | Reproducible figure generator using frozen loads |
 | `enriched/` | Analytical model refinement, field comparison and timing |
 | `analytical_refinement/` | Latest section/span/order sweep with recorded preparation and repeated-call times |
+| `apc_sweep/` | 55 APC blade/RPM cases: FEM/enriched peak-stress scatter, 3D peak-location distance histogram, data and batch timings |
 | `solid_fem/` | Independent DOLFINx quadratic solid FEM; four mesh levels |
 | `openfoam/` | Existing OpenFOAM cases and stopped, incomplete work; see its README |
 | `batch/` | Structural batching benchmark and historical baselines |

@@ -327,3 +327,21 @@ def test_fallback_rejects_inconsistent_velocity_triangle(axial, tangential):
     ):
         with pytest.raises(RuntimeError, match="physical root"):
             s._fallback_inflow_root(None)
+
+
+@pytest.mark.parametrize("fast", [False, True])
+@pytest.mark.parametrize("nearest", [0.08, -0.04, 1e-5])
+def test_root_selection_checks_closer_roots_on_both_sides(fast, nearest):
+    s = section()
+    s.fast_root = fast
+    s.section_parameters = lambda phi: (*([0.0] * 9), np.tan(phi), 1.0)
+    s.residual_function = lambda phi: (phi - nearest) * (phi - 0.15) * (phi - 0.2)
+    s._coefficient_table = Mock(
+        return_value=SimpleNamespace(alpha=np.array([-20.0, 40.0]))
+    )
+    s._candidate_inflow_roots = Mock(return_value=[0.15, 0.2])
+    s._fixed_point_inflow_root = Mock(return_value=0.2)
+    # Neither confidence nor fixed-point attractiveness ranks physical roots.
+    s._inflow_root_confidence = Mock(side_effect=AssertionError("confidence ranking"))
+    s._fixed_point_slope = Mock(side_effect=AssertionError("stability ranking"))
+    assert s._select_inflow_root(0.2) == pytest.approx(nearest, abs=1e-10)

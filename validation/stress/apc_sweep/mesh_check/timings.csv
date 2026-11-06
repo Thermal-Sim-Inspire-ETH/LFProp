@@ -1,0 +1,2 @@
+blade,cells,dofs,fem_setup_seconds,fem_wall_seconds,fem_median_case_seconds,enriched_preparation_seconds,bemt_seconds,pressure_seconds,rhs_relative_error_vs_production,tensor_load_linearity_error
+10x7E,130829,689055,88.11571105197072,108.56674782093614,2.223977393936366,1.3006759458221495,12.354198620887473,0.6451414600014687,0.0,0.0

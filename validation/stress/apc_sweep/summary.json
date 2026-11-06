@@ -1,0 +1,20 @@
+{
+  "case_count": 55,
+  "blade_count": 11,
+  "rpms": [
+    3000.0,
+    4000.0,
+    5000.0,
+    6000.0,
+    7000.0
+  ],
+  "mean_absolute_stress_error_percent": 10.519262502815463,
+  "mean_signed_stress_error_percent": 10.47940670909472,
+  "stress_RMSE_MPa": 15.698059898314169,
+  "maximum_absolute_stress_error_percent": 38.440555533536426,
+  "median_peak_location_distance_mm": 1.7205500570640018,
+  "p95_peak_location_distance_mm": 17.393788596752717,
+  "maximum_peak_location_distance_mm": 17.393788596752717,
+  "peak_distance_definition": "3D Euclidean distance on the undeformed blade between independently sampled surface von Mises maxima",
+  "peak_converged": false
+}
