@@ -12,6 +12,7 @@ def test_bundled_checkpoint_round_trip_without_propgen(tmp_path):
 import importlib.abc
 import pickle
 import sys
+import tomllib
 from pathlib import Path
 
 class BlockExternal(importlib.abc.MetaPathFinder):
@@ -25,15 +26,26 @@ sys.path.insert(0, str(root))
 sys.path.insert(0, str(root / 'src'))
 sys.path.insert(0, str(root / 'GAN-FFD'))
 import numpy as np
+import torch
 from adapters import BladeGAN
 from LFProp.geometry import normalize_propeller_geometry
 from LFProp.Optimize.deformative.ffd import FFDBox
 
 with (root / 'Data/10x7E.pkl').open('rb') as stream:
     reference = pickle.load(stream)
-gan = BladeGAN(root / 'GAN-FFD/models/v9b_apc_checkpoint.pth', reference)
+with (root / 'GAN-FFD/config.toml').open('rb') as stream:
+    config = tomllib.load(stream)
+gan = BladeGAN(root / 'GAN-FFD' / config['model']['checkpoint'], reference)
+assert gan.model.model_type == 'ctb_v9d' and gan.step == 100000
 latent = gan.encode(reference)
 assert latent.shape == (32,) and np.isfinite(latent).all()
+with torch.inference_mode():
+    controls = gan.model.decoder_ema(torch.as_tensor(latent[None]))
+    decoded = gan.model.codec.decode_controls(controls.numpy())
+    fields = gan.model.geometry(controls)
+for name in ('camber', 'half_thickness', 'leading_edge', 'trailing_edge'):
+    np.testing.assert_allclose(fields[name].numpy(), decoded[name], atol=3e-5, rtol=3e-5)
+assert np.all((decoded['camber'][:, :, -1] - decoded['camber'][:, :, 0])[..., 2] < 0)
 blade = gan.decode(latent)
 normalize_propeller_geometry(blade)
 assert np.all(blade['chord'] > 0)
@@ -42,6 +54,11 @@ np.testing.assert_allclose(blade['r'][[0, -1]],
                            [reference['hub_radius'], reference['tip_radius']])
 box = FFDBox(blade, control_points=[3, 3, 3], max_displacement=0.001)
 normalize_propeller_geometry(box.deform(np.zeros(box.dim)))
+deformed = box.deform(np.random.default_rng(42).uniform(-1e-5, 1e-5, box.dim))
+normalize_propeller_geometry(deformed)
+inherited = gan.encode(deformed)
+assert inherited.shape == latent.shape and np.isfinite(inherited).all()
+normalize_propeller_geometry(gan.decode(inherited))
 gan.close()
 """
     result = subprocess.run(

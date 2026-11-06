@@ -1,6 +1,6 @@
 # GAN–FFD population optimization
 
-The required PropGen model code, mesh converter, and corrected V9B checkpoint
+The required PropGen model code, mesh converter, and APC-trained V9D checkpoint
 are committed in LFProp. No sibling checkout, CAD installation, or external
 program is required. From the LFProp root, install and run:
 
@@ -19,7 +19,8 @@ uv run --frozen pytest GAN-FFD/tests -q
 Use `--config PATH` or `--output PATH` to override defaults. Existing nonempty
 result directories are rejected. Outputs default to `GAN-FFD/results/MODE/`.
 The model checkpoint is resolved relative to the configuration file; the default
-is `models/v9b_apc_checkpoint.pth`. Pickles and checkpoints must be trusted.
+is `models/v9d_apc_checkpoint.pth` (APC-only training, step 100000).
+Pickles and checkpoints must be trusted.
 
 ## Configuration and data flow
 
@@ -33,7 +34,7 @@ Acceptance is feasibility first, then strict Pareto dominance, using LFProp's ex
 
 The physical refined blade and its F/G values enter NSGA-II survival. Its encoded latent coordinate becomes the inherited coordinate for the next generation's crossover/mutation. This is a memetic update: the parent fitness belongs to the stored physical blade, while its latent coordinate is an approximate inherited representation. Projection geometry never substitutes for that evaluated physical blade. Per-individual physical identifiers preserve the distinction. All 20 offspring receive independent local searches; there is no single transition blade.
 
-Encoding uses PropGen's dictionary-to-camber/thickness conversion, V9B codec normalization, and encoder. Generation uses the checkpoint's EMA decoder and V9B codec. V9B removes rigid root translation and rotation during fitting. The adapter restores the reference blade’s mounting angle and half-chord anchor before constructing the physical mesh, then snaps the dictionary’s radial endpoints to the exact hub and tip planes. This is essential for meaningful physical twist and for radial FFD’s fixed root. The generated structured mesh is converted in process by the bundled `LFProp._vendor.propgen.geometry_converter.mesh_to_blade_dict`. It fits/resamples 30 uniformly spaced radial sections, with endpoint contours sampled just inside the mesh; it is not an exact analytical surface conversion. This mesh-only subset needs no CAD installation or subprocess. The checkpoint path is configurable; corrected-coordinate checkpoints are required.
+Encoding uses PropGen's dictionary-to-camber/thickness conversion, V9D codec normalization, and encoder. Generation uses the checkpoint's EMA decoder and V9D codec. V9D removes root translation while retaining absolute chord orientation, and constrains each chord's forward component to `-(softplus(b) + 1e-7)` in the right-handed LFProp frame. The adapter restores the reference blade's half-chord anchor and scales the decoded blade to the reference span while preserving learned twist. It then snaps the dictionary's radial endpoints to the exact hub and tip planes for radial FFD's fixed root. The generated structured mesh is converted in process by the bundled `LFProp._vendor.propgen.geometry_converter.mesh_to_blade_dict`. It fits/resamples 30 uniformly spaced radial sections, with endpoint contours sampled just inside the mesh; it is not an exact analytical surface conversion. This mesh-only subset needs no CAD installation or subprocess. The checkpoint path is configurable; a compatible corrected-coordinate V9D checkpoint is required.
 
 After refinement, diagnostics store the physical identifier, encoded vector, projection dictionary and corresponding upper/lower-surface RMS error in metres. Projection evaluation is off by default. Enable `search.evaluate_projection` to evaluate projections through the same recorder; those results enter the archive but do not replace local incumbents.
 
@@ -56,12 +57,12 @@ These generation-limited modes do **not** have equal physical evaluation budgets
 
 ## Validation
 
-Lightweight tests cover all modes, local baseline use, physical re-encoding versus projection, dominance/feasibility, maximum deformation counts, SDSC geometry/result persistence, original LFProp normalization, solver failure penalties, invalid geometry, and no repeated physical solve during replay. Real-checkpoint encode/decode and an APC physical reference smoke test were also run. Regression tests verify restoration of two known mounting angles and exact radial endpoints. After the frame correction, the real encoded-reference blade had twist values around 13–28 degrees; ten sampled radial FFD deformations passed geometry validation. The generated blade and a deformed candidate both completed the physical solver; they missed the fixed-RPM reference thrust and received the unchanged infeasibility penalty. A full 400-blade optimization was not launched automatically.
+Lightweight tests cover all modes, local baseline use, physical re-encoding versus projection, dominance/feasibility, maximum deformation counts, SDSC geometry/result persistence, original LFProp normalization, solver failure penalties, invalid geometry, and no repeated physical solve during replay. The bundled APC V9D checkpoint test loads the configured model without external PropGen or CAD imports, checks NumPy/Torch geometry parity and forward chords, and encodes/decodes the reference and an FFD-deformed blade. Frame regressions verify that two generated pitch angles remain unchanged even when the reference has a different mounting angle, while restoring the root anchor and exact radial endpoints. A full 400-blade optimization is separate from these checks.
 
-Results produced before the mounting-frame correction contain incorrectly oriented blades and should not be mixed with corrected runs. Restart with a fresh output directory, for example:
+Keep results from earlier V9B runs separate from V9D runs. Use a fresh output directory, for example:
 
 ```bash
-uv run --frozen GAN-FFD/run.py --mode alternating --output GAN-FFD/results/alternating-fixed
+uv run --frozen GAN-FFD/run.py --mode alternating --output GAN-FFD/results/alternating-v9d
 ```
 
 ## Progress and constraint logging

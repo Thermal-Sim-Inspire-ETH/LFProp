@@ -46,4 +46,4 @@ validation/stress/openfoam/solver/bin/
 *.dep
 
 # Required GAN–FFD inference checkpoint
-!GAN-FFD/models/v9b_apc_checkpoint.pth
+!GAN-FFD/models/v9d_apc_checkpoint.pth

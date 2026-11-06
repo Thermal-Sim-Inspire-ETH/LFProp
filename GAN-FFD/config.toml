@@ -1,5 +1,5 @@
 [model]
-checkpoint = "models/v9b_apc_checkpoint.pth"
+checkpoint = "models/v9d_apc_checkpoint.pth"
 
 [search]
 population = 20

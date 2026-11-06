@@ -1,12 +1,14 @@
 # GAN–FFD inference checkpoint
 
-`v9b_apc_checkpoint.pth` is the corrected-coordinate V9B APC checkpoint,
-trained to step 50000. It is committed directly so cloning LFProp is sufficient.
+`v9d_apc_checkpoint.pth` is the corrected-coordinate V9D APC-only checkpoint,
+trained to step 100000 on 428 APC blades. It is bundled directly so cloning
+LFProp is sufficient. V9D learns absolute root twist and enforces forward
+chords in the right-handed LFProp frame.
 
 Original source:
-`PropGen/Models/PropellerCamberThicknessGANV9B_APC_only/checkpoint_50000.pth`.
+`PropGen/Models/PropellerCamberThicknessGANV9D_APC_only/checkpoint_100000.pth`.
 
-SHA-256: `0285f7c0020576dc551593f48df8ac3dc9dd931f82f57b8b25e3c813f922f298`.
+SHA-256: `5315fcfddfc9f3c611fc2aa0639931424a75f3709b67e39945ed555588130423`.
 
 The loader uses the bundled compatibility implementation under
 `src/LFProp/_vendor/propgen/`. No sibling checkout is required.

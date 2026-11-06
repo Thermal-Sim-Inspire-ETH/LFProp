@@ -341,18 +341,18 @@ class PhysicalEvaluator:
 
 class BladeGAN:
     def __init__(self, checkpoint, reference, device="cpu"):
-        from LFProp._vendor.propgen.GAN.PropellerCamberThicknessGANV9B import (
-            PropellerCamberThicknessGANV9B,
+        from LFProp._vendor.propgen.GAN.PropellerCamberThicknessGANV9D import (
+            PropellerCamberThicknessGANV9D,
         )
 
-        self.model, self.step = PropellerCamberThicknessGANV9B.load_checkpoint(
+        self.model, self.step = PropellerCamberThicknessGANV9D.load_checkpoint(
             checkpoint, device=device
         )
         self.reference = reference
         for name in ("encoder", "decoder", "decoder_ema", "geometry", "critic"):
             getattr(self.model, name).eval().requires_grad_(False)
         if getattr(self.model, "_legacy_mirrored_coordinates", False):
-            raise ValueError("Use the corrected-coordinate V9B checkpoint.")
+            raise ValueError("Use the corrected-coordinate V9D checkpoint.")
 
     def fields(self, blade):
         from LFProp._vendor.propgen.GAN.PropellerCamberThicknessData import (
@@ -390,13 +390,10 @@ class BladeGAN:
             structured_offset_mesh,
         )
 
-        # V9B removes root translation and rotation during codec fitting. Restore
-        # the reference mounting frame before interpreting it as a physical blade.
+        # V9D removes root translation and learns absolute chord orientation.
+        # Restore the reference half-chord anchor while preserving learned twist.
         reference = self.fields(self.reference)
         root_section = reference.camber[0] * self.reference["tip_radius"]
-        chord = root_section[-1] - root_section[0]
-        angle = np.arctan2(chord[2], chord[0])
-        cosine, sine = np.cos(angle), np.sin(angle)
         anchor = np.array(
             [
                 np.interp(0.5, reference.chordwise_grid, root_section[:, axis])
@@ -406,9 +403,6 @@ class BladeGAN:
         root, tip = self.reference["hub_radius"], self.reference["tip_radius"]
         anchor[1] = root
         camber = decoded["camber"][0].copy() * (tip - root)
-        x, z = camber[..., 0].copy(), camber[..., 2].copy()
-        camber[..., 0] = cosine * x - sine * z
-        camber[..., 2] = sine * x + cosine * z
         camber += anchor
         thickness = decoded["half_thickness"][0] * (tip - root)
         vertices, faces = structured_offset_mesh(camber, thickness)

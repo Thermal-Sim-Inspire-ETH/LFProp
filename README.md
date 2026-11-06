@@ -16,7 +16,7 @@ The repository includes:
 - a compact APC 10x7E reference geometry in `Data/10x7E.pkl`.
 
 The core package and `GAN-FFD/` need no sibling checkout. GAN–FFD includes its
-PropGen compatibility code and V9B checkpoint; install with
+PropGen compatibility code and APC-trained V9D checkpoint; install with
 `uv sync --frozen --extra gan-ffd` and run
 `uv run --frozen GAN-FFD/run.py --mode alternating`. The separate generative
 `optimization_config.toml` still points to an external airfoil checkpoint.

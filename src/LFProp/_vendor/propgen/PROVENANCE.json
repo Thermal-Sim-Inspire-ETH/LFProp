@@ -71,5 +71,22 @@
     "source": "PropGen/GeometryConverter.py",
     "sha256": "71b3b3d81f748ec626c8bcb783a15365a5a5f179f8be9f994c2e3ebc6f1def5d",
     "subset": "_loop_at_coordinate through mesh_to_blade_dict"
+  },
+  {
+    "source": "PropGen/GAN/PropellerCamberThicknessGANV9C.py",
+    "sha256": "66339612789ba01722733beaf642cbbcc9f0e275e8f438a68782267d7a3e3c01",
+    "snapshot_date": "2026-11-06"
+  },
+  {
+    "source": "PropGen/GAN/PropellerCamberThicknessGANV9D.py",
+    "sha256": "da865ac9fcf058b183dbe3337d56889def87a8cb3198051657410ca2a07a21ff",
+    "snapshot_date": "2026-11-06"
+  },
+  {
+    "source": "PropGen/GAN/PropellerCamberThicknessGANV10.py",
+    "sha256": "4b70894c43c32adad13fc032b8635a744ccb6762e92015c557fb05df2c7ec49f",
+    "snapshot_date": "2026-11-06",
+    "bundled_path": "GAN/curve_fitting.py",
+    "subset": "_fit_root_constrained_curve"
   }
 ]
