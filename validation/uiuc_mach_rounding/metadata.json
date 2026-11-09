@@ -1,0 +1,37 @@
+{
+  "commit": "d18ec88225c1896064c13afe44da1e04edff1e16",
+  "date": "2026-11-06",
+  "source": "https://m-selig.ae.illinois.edu/props/volume-1/propDB-volume-1.html",
+  "solver": "Current production BEMT defaults, vectorized roots, wake swirl and confidence enabled; boundary layer disabled because only integrated aerodynamic loads are requested; geometry-scoped aerodynamic caching enabled",
+  "geometry": "Matching per-propeller PropGen current-schema blade files; these are blade reconstructions, not exact metrology of UIUC test specimens",
+  "environment": {
+    "rho": 1.225,
+    "mu": 1.81e-05,
+    "a_inf": 343
+  },
+  "percentage_filter": "CT_UIUC > 0.01 and CQ_UIUC > 0.001",
+  "conversion": "CQ = CP / (2*pi)",
+  "matching": "apce -> E; apcsf -> SF; apcsp -> unsuffixed Sport; decimal points removed in geometry filenames",
+  "missing_geometry": [
+    "apc29ff_9x4",
+    "apc29ff_9x5",
+    "apccf_7.4x8.25",
+    "apccf_7.8x6",
+    "apccf_7.8x7"
+  ],
+  "package_versions": {
+    "numpy": "2.4.2",
+    "scipy": "1.17.0",
+    "torch": "2.14.0",
+    "aerosandbox": "4.2.9",
+    "neuralfoil": "0.3.2"
+  },
+  "baseline_directory": "../uiuc_latest",
+  "baseline_mach_decimals": 2,
+  "ablation_mach_decimals": 0,
+  "history_change_commit": "f709e79c6271bcad4406873dce593b8943eba354",
+  "only_change": "Patch SectionForces._coefficient_table_key in worker processes, preserving Reynolds bins and model size",
+  "production_source_modified": false,
+  "baseline_hashes_verified": true,
+  "nominal_Mach_max": 0.2793224833123255
+}

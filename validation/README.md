@@ -64,6 +64,16 @@ convention.
 
 ## Multiple UIUC geometries
 
+For the current production BEMT comparison across all locally matched APC
+propellers and all available Volume 1 RPM series, including static sweeps,
+see [the CT/CQ report](uiuc_latest/README.md). Its cached source measurements,
+geometry mappings, per-point results, and per-series error metrics are kept
+in `uiuc_latest/`. Reproduce with `bemt_uiuc_latest.py` followed by
+`summarize_uiuc_latest.py`.
+The [Mach-rounding ablation](uiuc_mach_rounding/README.md) compares the same
+points with the historical integer Mach polar bins, using
+`bemt_uiuc_mach_rounding.py`.
+
 `bemt_multi_geometry_comparison.py` produces a six-panel `CT`/`CQ` comparison
 for the UIUC APC Thin Electric 9x4.5, 10x5, and 10x7 geometries:
 

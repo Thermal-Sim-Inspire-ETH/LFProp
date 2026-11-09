@@ -1,0 +1,13 @@
+{
+  "root_0_to_1p1": {
+    "pe0_station_volume_in3": 0.2994090000000001,
+    "decoded_volume_in3": 0.24001217929767216,
+    "difference_in3": -0.059396820702327935
+  },
+  "outer_1p1_to_tip": {
+    "pe0_station_volume_in3": 0.42193567,
+    "decoded_volume_in3": 0.4219360750757579,
+    "difference_in3": 4.0507575793657935e-07
+  },
+  "scaled_total_vs_pe0_total_pct": -10.637740770677429
+}

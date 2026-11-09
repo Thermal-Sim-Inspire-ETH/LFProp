@@ -1,0 +1,2876 @@
+{
+  "checked": 410,
+  "bad": [],
+  "records": [
+    {
+      "name": "APC105x45.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.8420659599224388e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC105x6.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.9688304239087077e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC10x10.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.9244339123114695e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC10x10E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.2078093961968321e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC10x10M-JK.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.2786262829095985e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC10x12WE.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.3496266537899493e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC10x14EP.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.483335285153363e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC10x3.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.6650167855034954e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC10x38SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.7254639092677e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC10x4.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.8413441124545764e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC10x45MR.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 9.338594777228883e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC10x46SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.838773211921291e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC10x47SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.44237985186011e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC10x5.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.7297082909907642e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC10x55MR.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 9.32720277425418e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC10x58EP(F2B).stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.1456009426528887e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC10x5E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.2265188613617031e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC10x6.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.7830273424686996e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC10x6E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.2085764083193393e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC10x7.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.726470522148948e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC10x7E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.2036830410464892e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC10x7SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.730318296004805e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC10x8.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.7329998580396137e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC10x8E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.1992920145794948e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC10x9.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.7670439362556003e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC115x4.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.3095652753167133e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC115x6.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.4667663867951615e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x10.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.2118222553079336e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x10E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.391070258093493e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x11.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.2434907299735473e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x12.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.227438911403473e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x12E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.530973190039605e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x12W.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.2596439929222837e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x13.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.108682627268614e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x13EP.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.51164758197444e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x14.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.978880737349005e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x3.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.3326926578599437e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x38SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.5041431983725635e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x4.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.321845399942643e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x45EP.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.569084776013423e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x45MR.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.1559277041932474e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x46SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 7.241252398358332e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x47SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.251756804272592e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x5.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.139915639413767e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x55E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.415421977526503e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x55MR.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.1546391775153891e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x55R-RH.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.2687254358022658e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x6.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.2367505332485842e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x7.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.261370345872964e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x7E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.3962711563344442e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x7SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.514210819164106e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x8.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.2512897238571913e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x85E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.3924247987740554e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x8E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.3922046934019959e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC11x9.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.1759221002941445e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC1225x375.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.51358225019939e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC125x10.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.7471609837312537e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC125x6.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.06484434049412e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x10.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.4171629111337863e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x10E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.603342723511367e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x10W.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.6625326974928632e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x11.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.4063569279317723e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x12.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.7383026348577036e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x12E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.6186671094385995e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x12N.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.4341205017569642e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x13.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.383336825656794e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x13N.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.4023037752603588e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x14.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.3727971551709663e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x38SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 8.020426537459156e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x4.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.4727306020747356e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x45MR.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.4418423177907268e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x47SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 8.030394428401832e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x5.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.4741179493595957e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x55MR.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.4405419131881635e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x58SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 9.057139065044924e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x6.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.78417722644131e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x6E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.6334868899434123e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x6EP(F2B).stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.3891126529902656e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x6SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 9.066439011094773e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x7.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.5072715453596374e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x8.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.6183455345407653e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x8E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.5997889596420104e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x8SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 9.05544836190878e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x9.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.4102927505514833e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC12x9W.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.2119237953734166e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC135x10.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.071133349614672e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC135x135.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.525160324131043e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC135x14.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.4981910239412154e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC135x9.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.6091404541928457e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC13x10.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.0612288842429823e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC13x10E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.8686722486735745e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC13x11.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.12647014899949e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC13x135N.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.641862264137072e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC13x13N.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.8613628778286913e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC13x14.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.2918029155819075e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC13x4.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.9584451939051866e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC13x45EP(F2B).stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.5305027830453694e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC13x45EP.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.9836943032836053e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC13x45MR.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.6030148087762204e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC13x47SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.1302947376508618e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC13x4E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.8616276572159705e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC13x4W.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.7794621038389797e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC13x55E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.0028390996572656e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC13x55MR.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.6019492684191215e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC13x6.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.8018372299700764e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC13x65E(F2B).stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.539508794829807e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC13x65E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.8994363312088616e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC13x7.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.7914494202490665e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC13x8.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.7792855027542916e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC13x8E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.9122005779927773e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC13x9.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.4063677982030484e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC14x10.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.0153141670114286e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC14x10E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.1059234032471448e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC14x11.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.981148644622681e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC14x12.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.9901990348307555e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC14x12E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.1308597624436432e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC14x12N.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.447700443349796e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC14x13.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.4473699236708946e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC14x135.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.4509912303172065e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC14x13M.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.251224455863659e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC14x13N.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.520182538338927e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC14x14.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.4550431430773966e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC14x14E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.1236990708800558e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC14x14N.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.5280391822448254e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC14x17M.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.5221753669330164e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC14x47SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.3905353500826259e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC14x4W.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.296420537096719e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC14x55MR.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.9697060073854607e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC14x5N.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.8267709759074913e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC14x6.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.03680008910609e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC14x6E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.106065793404913e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC14x7.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.141264664275396e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC14x7E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.09781963482046e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC14x8.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.733027522918488e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC14x85E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.122609639104897e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC15x10.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.4133745774449505e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC15x10E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.6599886696630668e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC15x11.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.395847483585534e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC15x12.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.378845509226531e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC15x4E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.7228593262352338e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC15x4W.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.110558489529092e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC15x55MR.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.5190137996786396e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC15x6.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.0375579247966553e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC15x6E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.6973816975569306e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC15x7.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.0457243292206045e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC15x7E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.6805480469419284e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC15x8.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.4484314495058396e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC15x8E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.6727717640855385e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC16x10.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.014040764579956e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC16x10E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.0419302723921747e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC16x12.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.9768958129350024e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC16x12E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.0485912214601945e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC16x13.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.959827676767242e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC16x14.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.9858016700707985e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC16x16.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.995350863908044e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC16x4E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.456375132556255e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC16x4W.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.2014184696369554e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC16x55MR.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.9806111512535915e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC16x6.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.156238157283993e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC16x6E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.0673836580226984e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC16x7.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.1468997151903565e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC16x7E(3D).stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.662867872306975e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC16x8.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.051189793893088e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC16x8E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.0512987525470196e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC17x10.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.554774593693461e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC17x10E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.7206563488757095e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC17x10N.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.902896804239258e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC17x10WE.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.6631988038977506e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC17x12E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.717240154623691e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC17x12W.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.39488022231074e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC17x13.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.7584722100678503e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC17x4W.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.7252737812410946e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC17x6.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.619264728280751e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC17x6E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.771410661263021e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC17x7E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.757865424492552e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC17x8.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.588592168296635e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC17x8E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.7456543875934423e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC17x8N.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.730354382019296e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC181x10.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.673966652182254e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC181x12.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.378363378659506e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC18x10.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 7.306040965490513e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC18x10E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.26392010483329e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC18x12.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 7.372848138912226e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC18x12E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.245484731613714e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC18x12WE.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.688698238395538e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC18x14.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 7.311011172845931e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC18x55MR.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.2662226617775685e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC18x6W.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 7.445255352995481e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC18x7WP.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 7.431287721544718e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC18x8.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 7.359354382057008e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC18x8E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.293460156844932e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC18x8W.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 7.19205202296851e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC19x10E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.846455687520634e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC19x11.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.704007304488374e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC19x12E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.8152248904964825e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC19x12WE.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.675154899293676e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC19x8E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.919699346059357e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC19x8W.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 8.091685722167396e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC205x105PN.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 9.054734387972197e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC205x105WPN.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 8.363264760027969e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC205x10PN.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 9.054767161506934e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC205x12WE.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 7.77201662263455e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC205x135EPN.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.7110857287170595e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC205x14E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 7.314564871684151e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC205x14EPN.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.4406908304286196e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC205x205E(CD).stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.085502911712513e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC20x10.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 9.609809885131975e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC20x105PN.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 8.272912811514261e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC20x10E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.6169290274303445e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC20x10PN.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 8.865117766124534e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC20x10W.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 9.756102332495014e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC20x11E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.6461940644521225e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC20x12.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 9.541226225098173e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC20x12WE.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.402303685298916e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC20x13E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.608324181847153e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC20x14.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 8.913554083854495e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC20x15C.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 9.568535065267057e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC20x15E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.620909842923771e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC20x225EP(CD).stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.601942280484085e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC20x8.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 9.658225659013734e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC20x8E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.657155084850523e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC20x8W.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 9.783538706537464e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC215x105PN.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 8.181778255092417e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC215x10WPN.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 8.525089651072107e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC215x13EPN.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.368137087247921e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC21x105PN.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 8.069331779832883e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC21x10PN.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 8.140949813384021e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC21x10W.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 0.00010802800698768206,
+      "degenerate": 0
+    },
+    {
+      "name": "APC21x12WE.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 7.560417905016294e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC21x135EPN.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.060958994345865e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC21x13E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.249848696195273e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC21x13WE.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 7.591238411435376e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC22x10.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 0.00012648907808871648,
+      "degenerate": 0
+    },
+    {
+      "name": "APC22x10E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 7.505809177670861e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC22x12E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 7.464839933298392e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC22x12WE.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 9.17992938241832e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC22x13EPN.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.379201736328141e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC22x8.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 0.000126594078816188,
+      "degenerate": 0
+    },
+    {
+      "name": "APC24x12E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 9.238200512224732e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC25x125E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 0.00012899894421215084,
+      "degenerate": 0
+    },
+    {
+      "name": "APC26x13E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 0.000120122406076776,
+      "degenerate": 0
+    },
+    {
+      "name": "APC26x15E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 0.00012088277156976114,
+      "degenerate": 0
+    },
+    {
+      "name": "APC27x13E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 0.00013380270615349414,
+      "degenerate": 0
+    },
+    {
+      "name": "APC41x41E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.2016007118898182e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC42x2.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.4956745756999786e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC42x4.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.6431645867435577e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC44x4.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.988150140204437e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC45x35.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.033852784923188e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC45x4.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.023102841638393e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC45x41E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.4753628916893914e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC46x3.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.0091355573571e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC475x4.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.052770265972915e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC475x45E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.3322444157624365e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC475x475E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.3295099747490785e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC475x55E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.45991902183013e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC47x42E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.2068154119220084e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC4x33E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.2090745699950754e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC4x45E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.33632493533538e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC51x45E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.110938046918244e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC51x50E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.7123249004350767e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC525x475E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.5008261001059508e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC525x55E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.504414189417184e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC525x625E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.5035026925512417e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC525x8E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.7055793314462602e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC52x60E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.718754282762862e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC53x59E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.949081771088112e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC55x2.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.812235009375244e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC55x25.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.79919023430006e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC55x45E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.58975274226752e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC55x47E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.5874993581290563e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC55x65E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.674826341356906e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC55x70.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.325134704783664e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC57x3.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.6648844947222317e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC5x11E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.5056424281691846e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC5x3.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.401374982043832e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC5x3E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.477682279919689e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC5x41SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.6602560321596276e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC5x43E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.1369638957744628e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC5x45E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.0891512767793146e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC5x46E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.3875835939893803e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC5x4R-RH.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.0857836724139884e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC5x5E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.4536988108666456e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC5x75E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.546849444874584e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC63x4.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.5276546742760666e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC65x29.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.353759110483763e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC65x37.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.868369880357388e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC65x50.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.406825262172337e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC65x55.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.4161889512368236e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC65x60.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.430209344347352e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC65x65.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.4432140285624435e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC65x70.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.416123318597471e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC65x75.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.378823364470034e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC6x2.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.020524021096183e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC6x3.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.280551894059214e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC6x31SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.041882936872871e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC6x3R-RH.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.2462177089365967e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC6x4.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.1799862261942395e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC6x41SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.0381096722003775e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC6x45E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.7461259684798056e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC6x4E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.9592293093964765e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC6x5.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.469864548132317e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC6x55E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.9383249072404686e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC6x6E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.931482659833051e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC74x75C.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.1243174657725483e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC74x76C.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.1237332189387362e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC74x77C.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.123107758421654e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC78x4.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.2134554443066079e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC78x6.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.2255340200449624e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC78x7.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.2200155735367704e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC7x10.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.5447302797904906e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC7x11E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.818736862529417e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC7x15E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.096863968465262e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC7x3.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 7.217204545266685e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC7x38WSF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.11598316117507e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC7x4.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 7.075885086390909e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC7x41SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.6534280354020014e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC7x4E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.212396047110011e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC7x4SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.1627111397219583e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC7x5.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.5393441612216895e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC7x5E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.1757512855294065e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC7x5SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.3047605004250143e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC7x6.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.871928254380763e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC7x6E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.1743236514003485e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC7x6SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 2.1649535502478176e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC7x6W.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.908598212756992e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC7x7.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.57835455912312e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC7x7E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.149887802920946e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC7x8.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 7.152278320950561e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC7x9.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.5126032947588056e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC7x9E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.851226193210095e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC8625x375.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.0653220327002661e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC875x50.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.5157484255699406e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC875x70N.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.4320619591925973e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC875x75N.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.4283080120758681e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC875x75NN.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.2423951961222353e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC875x75W.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.2465895148436004e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC875x775NN.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.242748920788228e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC875x80NN.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.2425341387097098e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC875x825NN.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.2436013680367151e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC875x85N.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.4233864402553664e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC875x875NN.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.2412392410341352e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC875x875W.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.2467678091691734e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC875x90NN.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.2417313815445453e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC875x90W.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.2400471881306587e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC875x925NN.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.2403428468540538e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC875x925W.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.2404940999374476e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC88x85.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.253061551828777e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC88x875.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.3067155961255724e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC88x89.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.34753435134433e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC88x90.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.4061025834884753e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC88x925.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.3070686399581842e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC88x95.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.2536595395170285e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC88x975.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.2535159956236173e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC8x10.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.083042766356676e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC8x10E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 9.067889207430457e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC8x375.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 9.767405073766318e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC8x37SFR-PC.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.767680351850585e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC8x38SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.3092992742152814e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC8x4.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.0233882049644035e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC8x41SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.086074640099997e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC8x42SFR.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.0566369102378248e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC8x45MR.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 5.702596952125075e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC8x47SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.31616148086238e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC8x4E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 8.886037866490448e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC8x5.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.1540364450939028e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC8x6.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.129763777464971e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC8x6E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 8.74353183617436e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC8x6SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.184527447474403e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC8x7.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.1285221249956686e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC8x73.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.3615369332656022e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC8x8.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.1213689568801275e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC8x8E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 9.055411772899143e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC8x9.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.0430072506662958e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC925x60.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.0382705663304256e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC93x3.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.5296834266569267e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC95x45.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.5368211267829456e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC95x5MR.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 8.312378248508225e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC95x6.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.5082589431100348e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC95x75N.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.4752413046172225e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC95x7N.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.4735251200272082e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9625x375N.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.276002629362552e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x10.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.1598568619978998e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x3.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.5201583361679235e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x37SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.414913684367589e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x38SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.27614995767403e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x39SFR-PC.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 6.219631470545794e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x3N.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 9.936573346896284e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x4.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.383013478293817e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x41SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.4354743347977876e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x44SFR.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.933313342040657e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x45E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.1083590031729987e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x45MR.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 7.321679217848059e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x45R-RH.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 7.883325002847535e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x46SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 3.4336043242488846e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x47SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.284549977446107e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x5.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.262146869220829e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x5M-JK.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.9705410713532308e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x6.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.25500092484392e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x65.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.7237785528404552e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x6E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.0798999814732498e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x6N.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 9.701503611504877e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x6SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.070692406153677e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x7.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.2383606847985052e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x75.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.7135710476412817e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x75E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.0762895466776045e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x75SF.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 4.071984899376853e-06,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x8.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.3906094736388609e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x85.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.7039707608599855e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x9.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.3715302885411052e-05,
+      "degenerate": 0
+    },
+    {
+      "name": "APC9x9E.stl",
+      "bodies": 1,
+      "watertight": true,
+      "volume": 1.0802512212479892e-05,
+      "degenerate": 0
+    }
+  ]
+}
