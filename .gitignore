@@ -14,7 +14,6 @@ wheels/
 
 # Virtual environments
 .venv/
-.LFProp
 
 # Editors
 .vscode/
@@ -23,7 +22,9 @@ wheels/
 Datasets/
 Figures/
 Results/
+tests/
 *.pth
+AGENTS.md
 
 # Local research utilities retained outside the maintained package
 analyze_apc_planforms.py
