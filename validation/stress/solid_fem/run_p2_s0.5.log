@@ -1,2 +1,0 @@
-p2_s0.5_combined cells 237607 dofs 1167228 assembling
-{"name": "p2_s0.5_combined", "cells": 237607, "dofs": 1167228, "peak_surface_MPa": 98.99102882724115, "peak_r_R": 0.22055738211314602, "max_sample_displacement_mm": 11.60324527733872, "pressure_force_N": [0.9308548796638275, 0.25890430270447257, 3.962255675464374], "body_force_N": [-4.108076678463609, 171.42264017784353, 0.0], "relative_residual": 3.5442793964445033e-08, "solver_reason": 4, "seconds": 349.3419542312622, "probe_valid_fraction": 0.6777875329236172}

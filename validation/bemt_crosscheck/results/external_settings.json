@@ -1,9 +1,0 @@
-{
-  "pybemt": "/tmp/lfprop-pybemt-reference",
-  "zbemt": "/home/dpusino/zBEMT",
-  "pybemt_selection": "stable roots then nearest previous radius; no NeuralFoil confidence filter",
-  "pybemt_hover": "dimensional residual with native coefficients/losses; ap algebraic limit; Va=Vt*tan(phi)",
-  "zbemt_settings": "native solve_bemt with bisection; 120 radial nodes; 4 azimuthal nodes; no induced swirl",
-  "polars": "frozen uninduced Re rounded to 1000, Mach=0, Ncrit=9; matches LFProp",
-  "xfoil_max_interpolation_gap_deg": 1.01
-}

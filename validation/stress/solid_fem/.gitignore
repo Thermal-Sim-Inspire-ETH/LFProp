@@ -1,5 +1,0 @@
-# Reproducible solid-mesh field payloads remain available locally.
-**/solution.npz
-**/stress.h5
-**/stress.xdmf
-__pycache__/
