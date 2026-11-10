@@ -23,6 +23,7 @@ Datasets/
 Figures/
 Results/
 tests/
+validation/
 *.pth
 AGENTS.md
 
