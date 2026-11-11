@@ -1,10 +1,11 @@
 import pickle
+import multiprocessing as mp
 import sys
 import time
 import warnings
 from collections.abc import Callable, Mapping, Sequence
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
+from dataclasses import asdict, dataclass
 from math import comb
 from pathlib import Path
 from typing import Any
@@ -119,6 +120,395 @@ class _StressConditionBatch:
     propeller: Propeller
     bemts: tuple[BEMT, ...]
     results: list[BladeStressResult] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class _BemtWorkerConfig:
+    """Picklable configuration bundle for ProcessPoolExecutor BEMT workers.
+
+    Contains all scalar/array state required to reconstruct a ``Propeller``
+    and run the RPM search in a subprocess without sending ``self``.
+    """
+
+    geometry: dict[str, Any]
+    environment_state: dict[str, Any]
+    sim_device: str
+    sim_revolutions: int
+    sim_timesteps: int
+    rpm: float
+    rpm_bounds: tuple[float, float] | None
+    rpm_search_mode: str
+    rpm_search_tolerance: float
+    rpm_search_max_iterations: int
+    advance_ratios: np.ndarray | None
+    v_inf: float
+    min_thrust: np.ndarray
+    bemt_polar_workers: int
+    neuralfoil_device: str
+
+
+def _refine_rpm_bracket_fn(
+    lower: float,
+    upper: float,
+    lower_margin: float,
+    upper_margin: float,
+    evaluate: "Callable[[float], float]",
+    *,
+    tolerance: float,
+    max_iterations: int,
+) -> float:
+    """Refine an infeasible/feasible RPM bracket, returning its feasible endpoint.
+
+    Thrust is approximately quadratic in RPM at fixed advance ratio.  Uses
+    interpolation in RPM squared with periodic bisection for irregular polars
+    and near-endpoint probes to close the bracket to the configured tolerance.
+    """
+    for iteration in range(max_iterations):
+        if upper - lower <= tolerance:
+            break
+        candidate = 0.5 * (lower + upper)
+        if (
+            iteration % 4 != 3
+            and np.isfinite(lower_margin)
+            and np.isfinite(upper_margin)
+            and upper_margin > lower_margin
+        ):
+            fraction = -lower_margin / (upper_margin - lower_margin)
+            estimate = np.sqrt(lower**2 + fraction * (upper**2 - lower**2))
+            if np.isfinite(estimate) and lower <= estimate <= upper:
+                if upper - estimate < tolerance:
+                    candidate = upper - 0.99 * tolerance
+                elif estimate - lower < tolerance:
+                    candidate = lower + 0.99 * tolerance
+                else:
+                    candidate = float(estimate)
+        margin = evaluate(candidate)
+        if np.isfinite(margin) and margin >= 0.0:
+            upper, upper_margin = candidate, margin
+        else:
+            lower, lower_margin = candidate, margin
+    return float(upper)
+
+
+def _select_shared_rpm_fn(
+    cfg: "_BemtWorkerConfig",
+    propeller: "Propeller",
+    aerodynamic_cache: "BEMTAerodynamicCache",
+) -> "tuple[float, list[BEMT], list[Any]]":
+    """Module-level implementation of shared-RPM search (all conditions at once).
+
+    Factored out of ``ProblemOutputs._select_shared_rpm_for_thrust`` so it can
+    be called both by the instance method and by the subprocess worker.
+    """
+    feasible_solution = None
+    last_solution = None
+
+    def evaluate_thrust(rpm: float) -> list[Any]:
+        nonlocal feasible_solution, last_solution
+        condition = (
+            {"v_inf": cfg.v_inf}
+            if cfg.advance_ratios is None
+            else {"J": cfg.advance_ratios}
+        )
+        bemt = BEMT(
+            propeller=propeller,
+            rpm=float(rpm),
+            **condition,
+            calculate_boundary_layer=False,
+            polar_workers=cfg.bemt_polar_workers,
+            aerodynamic_cache=aerodynamic_cache,
+        )
+        performances = [
+            bemt.performance_for(float(point_rpm), float(speed))
+            for point_rpm, speed in bemt.operating_points
+        ]
+        last_solution = bemt
+        if np.all(np.asarray([p.thrust for p in performances]) >= cfg.min_thrust):
+            feasible_solution = bemt
+        return performances
+
+    def margin(rpm: float) -> float:
+        thrusts = np.asarray([float(p.thrust) for p in evaluate_thrust(rpm)])
+        return float(np.min(thrusts / cfg.min_thrust - 1.0))
+
+    full = True
+    rpm = cfg.rpm
+    if cfg.rpm_bounds is not None:
+        lower, upper = float(cfg.rpm_bounds[0]), float(cfg.rpm_bounds[1])
+        geom = getattr(propeller, "geometry", None)
+        nominal = float(cfg.rpm if geom is None else geom.get("design_rpm", cfg.rpm))
+        if lower < nominal < upper:
+            nom_margin = margin(nominal)
+            if nom_margin >= 0.0:
+                upper, upper_margin = nominal, nom_margin
+                pred_lower = max(lower, nominal / np.sqrt(max(1.0 + nom_margin, 1e-4)))
+                pred_m = margin(pred_lower) if pred_lower > lower else margin(lower)
+                if pred_m >= 0.0:
+                    upper, upper_margin = (
+                        (pred_lower, pred_m) if pred_lower > lower else (lower, pred_m)
+                    )
+                    lower_m = margin(lower) if upper > lower else pred_m
+                    if lower_m >= 0.0:
+                        rpm = lower
+                    else:
+                        rpm = _refine_rpm_bracket_fn(
+                            lower, upper, lower_m, upper_margin, margin,
+                            tolerance=cfg.rpm_search_tolerance,
+                            max_iterations=cfg.rpm_search_max_iterations,
+                        )
+                else:
+                    lower, lower_margin = pred_lower, pred_m
+                    rpm = _refine_rpm_bracket_fn(
+                        lower, upper, lower_margin, upper_margin, margin,
+                        tolerance=cfg.rpm_search_tolerance,
+                        max_iterations=cfg.rpm_search_max_iterations,
+                    )
+            else:
+                lower, lower_margin = nominal, nom_margin
+                pred_upper = min(upper, nominal / np.sqrt(max(1.0 + nom_margin, 1e-4)))
+                pred_m = margin(pred_upper) if pred_upper < upper else margin(upper)
+                if pred_m >= 0.0:
+                    upper, upper_margin = (
+                        (pred_upper, pred_m) if pred_upper < upper else (upper, pred_m)
+                    )
+                    rpm = _refine_rpm_bracket_fn(
+                        lower, upper, lower_margin, upper_margin, margin,
+                        tolerance=cfg.rpm_search_tolerance,
+                        max_iterations=cfg.rpm_search_max_iterations,
+                    )
+                else:
+                    lower, lower_margin = pred_upper, pred_m
+                    upper_m = margin(upper) if upper > lower else pred_m
+                    if not upper_m >= 0.0:
+                        rpm = upper
+                        full = False
+                    else:
+                        rpm = _refine_rpm_bracket_fn(
+                            lower, upper, lower_margin, upper_m, margin,
+                            tolerance=cfg.rpm_search_tolerance,
+                            max_iterations=cfg.rpm_search_max_iterations,
+                        )
+        else:
+            lower_margin = margin(lower)
+            if lower_margin >= 0.0:
+                rpm = lower
+            else:
+                upper_margin = margin(upper)
+                if not upper_margin >= 0.0:
+                    rpm = upper
+                    full = False
+                else:
+                    rpm = _refine_rpm_bracket_fn(
+                        lower, upper, lower_margin, upper_margin, margin,
+                        tolerance=cfg.rpm_search_tolerance,
+                        max_iterations=cfg.rpm_search_max_iterations,
+                    )
+
+    ratios = [None] if cfg.advance_ratios is None else cfg.advance_ratios
+    bemts = []
+    for ratio in ratios:
+        condition = {"v_inf": cfg.v_inf} if ratio is None else {"J": float(ratio)}
+        bemts.append(
+            BEMT(
+                propeller=propeller,
+                rpm=float(rpm),
+                **condition,
+                calculate_boundary_layer=full,
+                polar_workers=cfg.bemt_polar_workers,
+                aerodynamic_cache=aerodynamic_cache,
+                _load_solution=feasible_solution if full else last_solution,
+            )
+        )
+    return rpm, bemts, [bemt.performance_for() for bemt in bemts]
+
+
+def _select_per_condition_rpm_fn(
+    cfg: "_BemtWorkerConfig",
+    propeller: "Propeller",
+    aerodynamic_cache: "BEMTAerodynamicCache",
+) -> "tuple[float, list[BEMT], list[Any]]":
+    """Module-level implementation of per-condition RPM search.
+
+    Factored out of ``ProblemOutputs._select_rpm_for_thrust_cached`` so it can
+    be called both by the instance method and by the subprocess worker.
+    """
+    ratios = [None] if cfg.advance_ratios is None else cfg.advance_ratios
+    selected = []
+    for index, ratio in enumerate(ratios):
+        feasible_solution = None
+
+        def evaluate(rpm: float, *, full: bool = False, _ratio=ratio, _index=index) -> "tuple[BEMT, Any]":
+            nonlocal feasible_solution
+            condition = (
+                {"v_inf": cfg.v_inf} if _ratio is None else {"J": float(_ratio)}
+            )
+            bemt = BEMT(
+                propeller=propeller,
+                rpm=float(rpm),
+                **condition,
+                calculate_boundary_layer=full,
+                polar_workers=cfg.bemt_polar_workers,
+                aerodynamic_cache=aerodynamic_cache,
+                _load_solution=feasible_solution if full else None,
+            )
+            performance = bemt.performance_for()
+            if not full and float(performance.thrust) >= cfg.min_thrust[_index]:
+                feasible_solution = bemt
+            return bemt, performance
+
+        if cfg.rpm_bounds is None:
+            selected.append((cfg.rpm, *evaluate(cfg.rpm, full=True)))
+            continue
+
+        target = cfg.min_thrust[index]
+        lower, upper = float(cfg.rpm_bounds[0]), float(cfg.rpm_bounds[1])
+        geom = getattr(propeller, "geometry", None)
+        nominal = float(cfg.rpm if geom is None else geom.get("design_rpm", cfg.rpm))
+
+        def margin(rpm: float, _target=target) -> float:
+            _, performance = evaluate(rpm)
+            return float(performance.thrust) / _target - 1.0
+
+        if lower < nominal < upper:
+            nom_m = margin(nominal)
+            if nom_m >= 0.0:
+                upper, upper_m = nominal, nom_m
+                pred_lower = max(lower, nominal / np.sqrt(max(1.0 + nom_m, 1e-4)))
+                pred_m = margin(pred_lower) if pred_lower > lower else margin(lower)
+                if pred_m >= 0.0:
+                    upper, upper_m = (
+                        (pred_lower, pred_m) if pred_lower > lower else (lower, pred_m)
+                    )
+                    lower_m = margin(lower) if upper > lower else pred_m
+                    if lower_m >= 0.0:
+                        selected.append((lower, *evaluate(lower, full=True)))
+                        continue
+                    upper = _refine_rpm_bracket_fn(
+                        lower, upper, lower_m, upper_m, margin,
+                        tolerance=cfg.rpm_search_tolerance,
+                        max_iterations=cfg.rpm_search_max_iterations,
+                    )
+                else:
+                    lower, lower_m = pred_lower, pred_m
+                    upper = _refine_rpm_bracket_fn(
+                        lower, upper, lower_m, upper_m, margin,
+                        tolerance=cfg.rpm_search_tolerance,
+                        max_iterations=cfg.rpm_search_max_iterations,
+                    )
+                selected.append((upper, *evaluate(upper, full=True)))
+                continue
+            else:
+                lower, lower_m = nominal, nom_m
+                pred_upper = min(upper, nominal / np.sqrt(max(1.0 + nom_m, 1e-4)))
+                pred_m = margin(pred_upper) if pred_upper < upper else margin(upper)
+                if pred_m >= 0.0:
+                    upper, upper_m = (
+                        (pred_upper, pred_m) if pred_upper < upper else (upper, pred_m)
+                    )
+                    upper = _refine_rpm_bracket_fn(
+                        lower, upper, lower_m, upper_m, margin,
+                        tolerance=cfg.rpm_search_tolerance,
+                        max_iterations=cfg.rpm_search_max_iterations,
+                    )
+                    selected.append((upper, *evaluate(upper, full=True)))
+                    continue
+                else:
+                    lower, lower_m = pred_upper, pred_m
+                    upper_m = margin(upper) if upper > lower else pred_m
+                    if not upper_m >= 0.0:
+                        bemt_up, perf_up = evaluate(upper)
+                        selected.append((upper, bemt_up, perf_up))
+                        continue
+                    upper = _refine_rpm_bracket_fn(
+                        lower, upper, lower_m, upper_m, margin,
+                        tolerance=cfg.rpm_search_tolerance,
+                        max_iterations=cfg.rpm_search_max_iterations,
+                    )
+                    selected.append((upper, *evaluate(upper, full=True)))
+                    continue
+
+        _, performance = evaluate(lower)
+        lower_margin = float(performance.thrust) / target - 1.0
+        if float(performance.thrust) >= target:
+            selected.append((lower, *evaluate(lower, full=True)))
+            continue
+
+        bemt, performance = evaluate(upper)
+        if not float(performance.thrust) >= target:
+            selected.append((upper, bemt, performance))
+            continue
+
+        upper = _refine_rpm_bracket_fn(
+            lower,
+            upper,
+            lower_margin,
+            float(performance.thrust) / target - 1.0,
+            margin,
+            tolerance=cfg.rpm_search_tolerance,
+            max_iterations=cfg.rpm_search_max_iterations,
+        )
+        selected.append((upper, *evaluate(upper, full=True)))
+
+    return (
+        max(item[0] for item in selected),
+        [item[1] for item in selected],
+        [item[2] for item in selected],
+    )
+
+
+def _bemt_worker(task: "tuple[int, _BemtWorkerConfig]") -> dict[str, Any]:
+    """Module-level worker for ``ProcessPoolExecutor`` candidate BEMT solving.
+
+    Receives a picklable ``(candidate_idx, _BemtWorkerConfig)`` task, rebuilds
+    the ``Propeller`` in the subprocess, runs the RPM search, and returns only
+    scalar outputs — no BEMT objects cross the process boundary, avoiding the
+    ~11 MB/BEMT serialisation overhead on the return path.
+    """
+    candidate_idx, cfg = task
+    # Lazy imports so the spawn worker only loads what it needs.
+    from LFProp.Analyze._aerodynamic_cache import BEMTAerodynamicCache  # noqa: PLC0415
+    from LFProp.Analyze.environment import Environment  # noqa: PLC0415
+    from LFProp.Analyze.simulation import Simulation  # noqa: PLC0415
+    from LFProp.propeller import Propeller  # noqa: PLC0415
+
+    env = Environment(**cfg.environment_state)
+    sim = Simulation(
+        revolutions=cfg.sim_revolutions,
+        timesteps_per_revolution=cfg.sim_timesteps,
+        device=cfg.sim_device,
+    )
+    propeller = Propeller(geometry=cfg.geometry, environment=env, simulation=sim)
+    cache = BEMTAerodynamicCache(cfg.neuralfoil_device)
+    try:
+        if cfg.rpm_search_mode == "shared":
+            rpm, bemts, performances = _select_shared_rpm_fn(cfg, propeller, cache)
+        else:
+            rpm, bemts, performances = _select_per_condition_rpm_fn(cfg, propeller, cache)
+        thrusts = np.asarray([float(p.thrust) for p in performances])
+        thrust_margins = (cfg.min_thrust - thrusts) / cfg.min_thrust
+        critical = int(np.argmax(thrust_margins))
+        condition_rpms = np.asarray(
+            [bemt.operating_points[0][0] for bemt in bemts], dtype=float
+        )
+        return {
+            "candidate_idx": candidate_idx,
+            "rpm": rpm,
+            "condition_rpms": condition_rpms,
+            "thrust_margins": thrust_margins,
+            "thrust": float(thrusts[critical]),
+            "error": None,
+        }
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "candidate_idx": candidate_idx,
+            "rpm": None,
+            "condition_rpms": None,
+            "thrust_margins": None,
+            "thrust": None,
+            "error": str(exc),
+        }
+    finally:
+        cache.clear_tables()
 
 
 def _report_bemt_progress(
@@ -1073,13 +1463,30 @@ class ProblemOutputs:
             elapsed=0.0,
         )
 
-        def solve_bemt(candidate: _CandidateWork) -> None:
+        def solve_bemt(candidate: _CandidateWork, selected=None) -> None:
             if candidate.propeller is None:
                 return
             try:
-                rpm, bemts, performances = self._select_rpm_for_thrust(
-                    candidate.propeller
-                )
+                if selected is None:
+                    rpm, bemts, performances = self._select_rpm_for_thrust(candidate.propeller)
+                else:
+                    rpm = selected["rpm"]
+                    ratios = [None] if self.advance_ratios is None else self.advance_ratios
+                    cache = BEMTAerodynamicCache(self.neuralfoil_device)
+                    try:
+                        bemts = [
+                            BEMT(
+                                propeller=candidate.propeller,
+                                rpm=float(point_rpm),
+                                **({"v_inf": self.v_inf} if ratio is None else {"J": float(ratio)}),
+                                polar_workers=self.bemt_polar_workers,
+                                aerodynamic_cache=cache,
+                            )
+                            for ratio, point_rpm in zip(ratios, selected["condition_rpms"])
+                        ]
+                        performances = [bemt.performance_for() for bemt in bemts]
+                    finally:
+                        cache.clear_tables()
                 candidate.rpm = rpm
                 candidate.bemts = bemts
                 candidate.performances = performances
@@ -1114,16 +1521,24 @@ class ProblemOutputs:
                     elapsed=time.perf_counter() - bemt_stage_start,
                 )
         else:
-            with ThreadPoolExecutor(max_workers=self.bemt_workers) as executor:
-                futures = [
-                    executor.submit(solve_bemt, candidate) for candidate in ready
-                ]
+            with ProcessPoolExecutor(
+                max_workers=self.bemt_workers, mp_context=mp.get_context("spawn")
+            ) as executor:
+                futures = {
+                    executor.submit(_bemt_worker, (index, self._make_worker_config(candidate.geometry))): candidate
+                    for index, candidate in enumerate(ready)
+                }
                 for completed, future in enumerate(as_completed(futures), start=1):
-                    future.result()
+                    candidate = futures[future]
+                    result = future.result()
+                    if result["error"] is not None:
+                        candidate.error = result["error"]
+                    elif np.any(result["thrust_margins"] > 0.0):
+                        candidate.error = "Maximum evaluated RPM misses the thrust baseline; skipping acoustics and stress."
+                    else:
+                        solve_bemt(candidate, result)
                     _report_bemt_progress(
-                        label=stage_label,
-                        completed=completed,
-                        total=len(ready),
+                        label=stage_label, completed=completed, total=len(ready),
                         rejected=sum(item.error is not None for item in ready),
                         elapsed=time.perf_counter() - bemt_stage_start,
                     )
@@ -1619,6 +2034,21 @@ class ProblemOutputs:
             )
         return Amiet(**common)
 
+    def _make_worker_config(self, geometry):
+        return _BemtWorkerConfig(
+            geometry=geometry, environment_state=asdict(self.environment),
+            sim_device=str(self.simulation.device),
+            sim_revolutions=self.simulation.revolutions,
+            sim_timesteps=self.simulation.timesteps_per_revolution,
+            rpm=self.rpm, rpm_bounds=self.rpm_bounds,
+            rpm_search_mode=self.rpm_search_mode,
+            rpm_search_tolerance=self.rpm_search_tolerance,
+            rpm_search_max_iterations=self.rpm_search_max_iterations,
+            advance_ratios=self.advance_ratios, v_inf=self.v_inf,
+            min_thrust=self.min_thrust, bemt_polar_workers=self.bemt_polar_workers,
+            neuralfoil_device=self.neuralfoil_device,
+        )
+
     def _select_rpm_for_thrust(
         self,
         propeller: Propeller,
@@ -1673,7 +2103,64 @@ class ProblemOutputs:
                 continue
 
             target = self.min_thrust[index]
-            lower, upper = self.rpm_bounds
+            lower, upper = float(self.rpm_bounds[0]), float(self.rpm_bounds[1])
+            geom = getattr(propeller, "geometry", None)
+            nominal = float(self.rpm if geom is None else geom.get("design_rpm", self.rpm))
+
+            def margin(rpm):
+                _, performance = evaluate(rpm)
+                return float(performance.thrust) / target - 1.0
+
+            if lower < nominal < upper:
+                nom_m = margin(nominal)
+                if nom_m >= 0.0:
+                    upper, upper_m = nominal, nom_m
+                    pred_lower = max(lower, nominal / np.sqrt(max(1.0 + nom_m, 1e-4)))
+                    pred_m = margin(pred_lower) if pred_lower > lower else margin(lower)
+                    if pred_m >= 0.0:
+                        upper, upper_m = (
+                            (pred_lower, pred_m) if pred_lower > lower else (lower, pred_m)
+                        )
+                        lower_m = margin(lower) if upper > lower else pred_m
+                        if lower_m >= 0.0:
+                            selected.append((lower, *evaluate(lower, full=True)))
+                            continue
+                        upper = self._refine_rpm_bracket(
+                            lower, upper, lower_m, upper_m, margin
+                        )
+                    else:
+                        lower, lower_m = pred_lower, pred_m
+                        upper = self._refine_rpm_bracket(
+                            lower, upper, lower_m, upper_m, margin
+                        )
+                    selected.append((upper, *evaluate(upper, full=True)))
+                    continue
+                else:
+                    lower, lower_m = nominal, nom_m
+                    pred_upper = min(upper, nominal / np.sqrt(max(1.0 + nom_m, 1e-4)))
+                    pred_m = margin(pred_upper) if pred_upper < upper else margin(upper)
+                    if pred_m >= 0.0:
+                        upper, upper_m = (
+                            (pred_upper, pred_m) if pred_upper < upper else (upper, pred_m)
+                        )
+                        upper = self._refine_rpm_bracket(
+                            lower, upper, lower_m, upper_m, margin
+                        )
+                        selected.append((upper, *evaluate(upper, full=True)))
+                        continue
+                    else:
+                        lower, lower_m = pred_upper, pred_m
+                        upper_m = margin(upper) if upper > lower else pred_m
+                        if not upper_m >= 0.0:
+                            bemt_up, perf_up = evaluate(upper)
+                            selected.append((upper, bemt_up, perf_up))
+                            continue
+                        upper = self._refine_rpm_bracket(
+                            lower, upper, lower_m, upper_m, margin
+                        )
+                        selected.append((upper, *evaluate(upper, full=True)))
+                        continue
+
             _, performance = evaluate(lower)
             lower_margin = float(performance.thrust) / target - 1.0
             if float(performance.thrust) >= target:
@@ -1684,10 +2171,6 @@ class ProblemOutputs:
             if not float(performance.thrust) >= target:
                 selected.append((upper, bemt, performance))
                 continue
-
-            def margin(rpm):
-                _, performance = evaluate(rpm)
-                return float(performance.thrust) / target - 1.0
 
             upper = self._refine_rpm_bracket(
                 lower,
@@ -1779,23 +2262,69 @@ class ProblemOutputs:
         full = True
         rpm = self.rpm
         if self.rpm_bounds is not None:
-            lower, upper = self.rpm_bounds
-            lower_margin = margin(lower)
-            if lower_margin >= 0.0:
-                rpm = lower
-            else:
-                upper_margin = margin(upper)
-                if not upper_margin >= 0.0:
-                    rpm = upper
-                    full = False
+            lower, upper = float(self.rpm_bounds[0]), float(self.rpm_bounds[1])
+            geom = getattr(propeller, "geometry", None)
+            nominal = float(self.rpm if geom is None else geom.get("design_rpm", self.rpm))
+            if lower < nominal < upper:
+                nom_margin = margin(nominal)
+                if nom_margin >= 0.0:
+                    upper, upper_margin = nominal, nom_margin
+                    pred_lower = max(lower, nominal / np.sqrt(max(1.0 + nom_margin, 1e-4)))
+                    pred_m = margin(pred_lower) if pred_lower > lower else margin(lower)
+                    if pred_m >= 0.0:
+                        upper, upper_margin = (
+                            (pred_lower, pred_m) if pred_lower > lower else (lower, pred_m)
+                        )
+                        lower_m = margin(lower) if upper > lower else pred_m
+                        if lower_m >= 0.0:
+                            rpm = lower
+                        else:
+                            rpm = self._refine_rpm_bracket(
+                                lower, upper, lower_m, upper_margin, margin
+                            )
+                    else:
+                        lower, lower_margin = pred_lower, pred_m
+                        rpm = self._refine_rpm_bracket(
+                            lower, upper, lower_margin, upper_margin, margin
+                        )
                 else:
-                    rpm = self._refine_rpm_bracket(
-                        lower,
-                        upper,
-                        lower_margin,
-                        upper_margin,
-                        margin,
-                    )
+                    lower, lower_margin = nominal, nom_margin
+                    pred_upper = min(upper, nominal / np.sqrt(max(1.0 + nom_margin, 1e-4)))
+                    pred_m = margin(pred_upper) if pred_upper < upper else margin(upper)
+                    if pred_m >= 0.0:
+                        upper, upper_margin = (
+                            (pred_upper, pred_m) if pred_upper < upper else (upper, pred_m)
+                        )
+                        rpm = self._refine_rpm_bracket(
+                            lower, upper, lower_margin, upper_margin, margin
+                        )
+                    else:
+                        lower, lower_margin = pred_upper, pred_m
+                        upper_m = margin(upper) if upper > lower else pred_m
+                        if not upper_m >= 0.0:
+                            rpm = upper
+                            full = False
+                        else:
+                            rpm = self._refine_rpm_bracket(
+                                lower, upper, lower_margin, upper_m, margin
+                            )
+            else:
+                lower_margin = margin(lower)
+                if lower_margin >= 0.0:
+                    rpm = lower
+                else:
+                    upper_margin = margin(upper)
+                    if not upper_margin >= 0.0:
+                        rpm = upper
+                        full = False
+                    else:
+                        rpm = self._refine_rpm_bracket(
+                            lower,
+                            upper,
+                            lower_margin,
+                            upper_margin,
+                            margin,
+                        )
 
         ratios = [None] if self.advance_ratios is None else self.advance_ratios
         bemts = []

@@ -339,8 +339,8 @@ class SectionForces:
     def _preload_coefficient_tables(self, operating_states):
         """Batch missing polars for this airfoil without changing cache bins.
 
-        Three polars amortize NeuralFoil dispatch without the memory/BLAS cost
-        observed with larger batches. Boundary-layer queries remain exact.
+        Query missing operating-state polars in a single tensor forward pass.
+        Boundary-layer queries remain exact.
         """
         keys = list(
             dict.fromkeys(
@@ -349,32 +349,32 @@ class SectionForces:
             )
         )
         missing = [key for key in keys if key not in self._tables]
+        if not missing:
+            return
+        if len(missing) == 1:
+            self._coefficient_table(*missing[0][:2], model_size=missing[0][2])
+            return
         alpha = np.linspace(-20.0, 40.0, 121)
-        for start in range(0, len(missing), 3):
-            batch = missing[start : start + 3]
-            if len(batch) == 1:
-                self._coefficient_table(*batch[0][:2], model_size=batch[0][2])
-                continue
-            output = self._query_neuralfoil(
-                alpha=np.tile(alpha, len(batch)),
-                Re=np.repeat([key[0] for key in batch], len(alpha)),
-                mach=np.repeat([key[1] for key in batch], len(alpha)),
-                model_size=batch[0][2],
+        output = self._query_neuralfoil(
+            alpha=np.tile(alpha, len(missing)),
+            Re=np.repeat([key[0] for key in missing], len(alpha)),
+            mach=np.repeat([key[1] for key in missing], len(alpha)),
+            model_size=missing[0][2],
+        )
+        fields = {
+            name: np.asarray(output[name], dtype=np.float64).reshape(
+                len(missing), len(alpha)
             )
-            fields = {
-                name: np.asarray(output[name], dtype=np.float64).reshape(
-                    len(batch), len(alpha)
-                )
-                for name in ("CL", "CD", "CM", "analysis_confidence")
-            }
-            for index, key in enumerate(batch):
-                self._tables[key] = _CoefficientTable(
-                    alpha=alpha.copy(),
-                    lift_coefficient=fields["CL"][index].copy(),
-                    drag_coefficient=fields["CD"][index].copy(),
-                    pitching_moment_coefficient=fields["CM"][index].copy(),
-                    analysis_confidence=fields["analysis_confidence"][index].copy(),
-                )
+            for name in ("CL", "CD", "CM", "analysis_confidence")
+        }
+        for index, key in enumerate(missing):
+            self._tables[key] = _CoefficientTable(
+                alpha=alpha.copy(),
+                lift_coefficient=fields["CL"][index].copy(),
+                drag_coefficient=fields["CD"][index].copy(),
+                pitching_moment_coefficient=fields["CM"][index].copy(),
+                analysis_confidence=fields["analysis_confidence"][index].copy(),
+            )
 
     def boundary_layer_characteristics(
         self,

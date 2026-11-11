@@ -60,7 +60,7 @@ class CpuStressRecovery:
 
 
 class CudaStressRecovery:
-    """Own CUDA buffers/graph; each call returns independent NumPy arrays."""
+    """Own CUDA buffers; each call returns independent NumPy arrays."""
 
     def __init__(self, derivative, phi, mu, lam, device):
         import torch
@@ -84,12 +84,6 @@ class CudaStressRecovery:
                     device=device,
                 )
                 self.modal_d = torch.zeros_like(self.modal)
-                for _ in range(3):
-                    self._compute()
-                self.stream.synchronize()
-                self.graph = torch.cuda.CUDAGraph()
-                with torch.cuda.graph(self.graph, stream=self.stream):
-                    self.stress, self.vm = self._compute()
 
     def _compute(self):
         torch = self._torch
@@ -118,10 +112,10 @@ class CudaStressRecovery:
             with torch.cuda.stream(self.stream):
                 self.modal.copy_(torch.from_numpy(modal))
                 self.modal_d.copy_(torch.from_numpy(modal_d))
-                self.graph.replay()
+                stress, vm = self._compute()
                 # Blocking copies finish before buffers are reused. Each .cpu()
                 # allocation stays owned by its returned NumPy array.
-                return self.stress.cpu().numpy(), self.vm.cpu().numpy()
+                return stress.cpu().numpy(), vm.cpu().numpy()
 
 
 def make_stress_recovery(derivative, phi, mu, lam, device):

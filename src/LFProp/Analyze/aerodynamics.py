@@ -781,7 +781,11 @@ class BEMT:
         radial_continuation = previous_phi
         for row, (section_index, section) in enumerate(sections):
             if converged[row] and section._valid_inflow_root(float(phi[row])):
-                selected_phi = section._closest_inflow_root(float(phi[row]))
+                phi_val = float(phi[row])
+                if abs(phi_val) < 0.1:
+                    selected_phi = phi_val
+                else:
+                    selected_phi = section._closest_inflow_root(phi_val)
             else:
                 try:
                     selected_phi = section._select_inflow_root(radial_continuation)
