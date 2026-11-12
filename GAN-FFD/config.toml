@@ -11,7 +11,7 @@ ffd_max_evaluations = 10
 # Stop after this many consecutive trials without an accepted improvement.
 ffd_stall_evaluations = 3
 # Trial motion as a fraction of max_displacement; halves after each stalled trial.
-ffd_step_fraction = 1.0
+ffd_step_fraction = 0.15
 evaluate_projection = false
 
 [ffd]
@@ -30,7 +30,11 @@ p_ref = 2e-5
 [simulation]
 revolutions = 1
 timesteps_per_revolution = 72
-bemt_polar_workers = 4
+torch_threads = 8
+blas_threads = 1
+neuralfoil_device = "auto" # Use "cpu" to force CPU NeuralFoil inference.
+bemt_workers = 8
+bemt_polar_workers = 1
 acoustic_batch_size = 1
 
 [geometry]
@@ -58,4 +62,5 @@ tbl_noise_model = "bpm"
 enabled = true
 filename = "optimization_progress.png"
 airfoil_points = 50
-ref_point = [0.0, 1.0]
+# This reference measures gains over zero efficiency and acoustic intensity 10.
+ref_point = [0.0, 10.0]

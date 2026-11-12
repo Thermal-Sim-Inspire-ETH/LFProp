@@ -1,0 +1,96 @@
+{
+  "created_at": "2026-09-22T07:51:35",
+  "target_profile_count": 25057,
+  "augment_to_paper_scale": true,
+  "augmented_target_count": 200000,
+  "requested_count": 200000,
+  "random_seed": 5165132,
+  "n_profile_points": 500,
+  "dense_surface_points": 2048,
+  "closed_trailing_edge": true,
+  "naca4_camber_digits": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "naca4_position_digits": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "naca4_thickness_digits": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24
+  ],
+  "naca5_thickness_digits": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24
+  ],
+  "random_naca4_m_range": [
+    0.0,
+    0.095
+  ],
+  "random_naca4_p_range": [
+    0.0,
+    0.9
+  ],
+  "random_thickness_range": [
+    0.01,
+    0.4
+  ],
+  "random_naca5_l_range": [
+    0.05,
+    3.0
+  ],
+  "filter_extreme_naca4_camber": false,
+  "max_naca4_edge_camber_slope": 0.6,
+  "max_allowed_profile_turn_angle_deg": 75.0,
+  "sampling": "uniform_arc_length",
+  "families": [
+    "naca4",
+    "naca5_non_reflexed"
+  ],
+  "performance_labels": false,
+  "profile_dataset_hash": "72d1d117306b80453e0e6487942f7c4b9afacc98e221ecc32342b71aaaf8e0a7"
+}

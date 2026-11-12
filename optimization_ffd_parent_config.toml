@@ -12,7 +12,8 @@ torch_threads = 8
 blas_threads = 1
 neuralfoil_device = "auto" # Use "cpu" to force CPU NeuralFoil inference.
 # Measured CPU throughput settings.
-bemt_polar_workers = 4
+bemt_workers = 8
+bemt_polar_workers = 1
 acoustic_batch_size = 2
 
 [geometry]
@@ -58,8 +59,8 @@ perc_eps_until = 0.5
 n_gen = 100
 n_runs = 5
 # Pymoo minimization coordinates: [-eta/eta_APC, I_A,down/I_A,down,APC].
-# This reference measures gains over zero efficiency and the APC noise level.
-ref_point = [0.0, 1.0]
+# This reference measures gains over zero efficiency and acoustic intensity 10.
+ref_point = [0.0, 10.0]
 output_dir = "Datasets/Optimization Results/NSGAII/FFD_parent"
 
 [plotting]

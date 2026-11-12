@@ -42,6 +42,7 @@ from neuralfoil import main as native
 from ._stress_recovery import _CUDA_LOCK
 
 _NETWORK_LOCK = Lock()
+_MIN_EDGE_VELOCITY_RATIO = 1e-7
 
 
 def resolve_inference_device(device):
@@ -177,11 +178,13 @@ def get_aero_from_kulfan_parameters(
     fused[:, 4:6] = np.clip(fused[:, 4:6], 0, 1)
     upper_ue = fused[:, 6 + n * 2 : 6 + n * 3]
     lower_ue = fused[:, 6 + n * 5 : 6 + n * 6]
+    upper_ue_magnitude = np.maximum(np.abs(upper_ue), _MIN_EDGE_VELOCITY_RATIO)
+    lower_ue_magnitude = np.maximum(np.abs(lower_ue), _MIN_EDGE_VELOCITY_RATIO)
     upper_theta = (10 ** fused[:, 6 : 6 + n] - 0.1) / (
-        np.abs(upper_ue) * np.reshape(Re, (-1, 1))
+        upper_ue_magnitude * np.reshape(Re, (-1, 1))
     )
     lower_theta = (10 ** fused[:, 6 + n * 3 : 6 + n * 4] - 0.1) / (
-        np.abs(lower_ue) * np.reshape(Re, (-1, 1))
+        lower_ue_magnitude * np.reshape(Re, (-1, 1))
     )
     upper_h = 2.6 * np.exp(fused[:, 6 + n : 6 + n * 2])
     lower_h = 2.6 * np.exp(fused[:, 6 + n * 4 : 6 + n * 5])

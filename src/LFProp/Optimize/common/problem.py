@@ -111,6 +111,7 @@ class _CandidateWork:
     ) = None
     output: list[float] | None = None
     error: str | None = None
+    thrust_failure: bool = False
 
 
 @dataclass(slots=True)
@@ -516,19 +517,25 @@ def _report_bemt_progress(
     label: str,
     completed: int,
     total: int,
-    rejected: int,
+    errors: int,
+    thrust_failures: int,
+    rejected: int | None = None,
     elapsed: float,
     stage: str = "BEMT",
 ) -> None:
-    """Render stage progress; only Evaluation includes all constraint checks."""
+    """Render BEMT error categories or final evaluation rejections."""
     fraction = 1.0 if total == 0 else completed / total
     bar_width = 30
     filled = min(bar_width, int(fraction * bar_width))
     bar = "#" * filled + "-" * (bar_width - filled)
+    status = (
+        f"Error: {errors} | Failed: {thrust_failures}"
+        if stage == "BEMT"
+        else f"rejected {rejected}"
+    )
     message = (
         f"{stage} {label} [{bar}] {completed}/{total} "
-        f"({100.0 * fraction:5.1f}%) | "
-        f"{'failed' if stage == 'BEMT' else 'rejected'} {rejected} | {elapsed:.1f} s"
+        f"({100.0 * fraction:5.1f}%) | {status} | {elapsed:.1f} s"
     )
     if sys.stdout.isatty():
         print(f"\r{message}", end="\n" if completed >= total else "", flush=True)
@@ -1459,7 +1466,8 @@ class ProblemOutputs:
             label=stage_label,
             completed=0,
             total=len(ready),
-            rejected=0,
+            errors=0,
+            thrust_failures=0,
             elapsed=0.0,
         )
 
@@ -1499,6 +1507,7 @@ class ProblemOutputs:
                 critical = int(np.argmax(candidate.thrust_margins))
                 candidate.thrust = float(thrusts[critical])
                 if candidate.thrust_margins[critical] > 0.0:
+                    candidate.thrust_failure = True
                     raise ValueError(
                         f"Maximum evaluated RPM ({rpm:.0f}) misses the thrust "
                         f"baseline at condition {critical + 1}: "
@@ -1517,7 +1526,13 @@ class ProblemOutputs:
                     label=stage_label,
                     completed=completed,
                     total=len(ready),
-                    rejected=sum(item.error is not None for item in ready[:completed]),
+                    errors=sum(
+                        item.error is not None and not item.thrust_failure
+                        for item in ready[:completed]
+                    ),
+                    thrust_failures=sum(
+                        item.thrust_failure for item in ready[:completed]
+                    ),
                     elapsed=time.perf_counter() - bemt_stage_start,
                 )
         else:
@@ -1534,12 +1549,17 @@ class ProblemOutputs:
                     if result["error"] is not None:
                         candidate.error = result["error"]
                     elif np.any(result["thrust_margins"] > 0.0):
+                        candidate.thrust_failure = True
                         candidate.error = "Maximum evaluated RPM misses the thrust baseline; skipping acoustics and stress."
                     else:
                         solve_bemt(candidate, result)
                     _report_bemt_progress(
                         label=stage_label, completed=completed, total=len(ready),
-                        rejected=sum(item.error is not None for item in ready),
+                        errors=sum(
+                            item.error is not None and not item.thrust_failure
+                            for item in ready
+                        ),
+                        thrust_failures=sum(item.thrust_failure for item in ready),
                         elapsed=time.perf_counter() - bemt_stage_start,
                     )
 
@@ -1569,7 +1589,17 @@ class ProblemOutputs:
                     advance_ratio=float(advance_ratio),
                 )
 
-        for candidate in work:
+        _report_bemt_progress(
+            label=stage_label,
+            completed=0,
+            total=len(work),
+            errors=0,
+            thrust_failures=0,
+            rejected=0,
+            elapsed=time.perf_counter() - evaluation_stage_start,
+            stage="Evaluation",
+        )
+        for completed, candidate in enumerate(work, start=1):
             if candidate.error is None:
                 try:
                     self._finalize_population_candidate(candidate)
@@ -1577,20 +1607,21 @@ class ProblemOutputs:
                     candidate.error = str(error)
             if candidate.error is not None:
                 candidate.output = [0.0, -1e6, 1.0, 10.0]
-
-        _report_bemt_progress(
-            label=stage_label,
-            completed=len(work),
-            total=len(work),
-            rejected=sum(
-                candidate.error is not None
-                or candidate.output[2] > 0.0
-                or candidate.output[3] > 0.0
-                for candidate in work
-            ),
-            elapsed=time.perf_counter() - evaluation_stage_start,
-            stage="Evaluation",
-        )
+            _report_bemt_progress(
+                label=stage_label,
+                completed=completed,
+                total=len(work),
+                errors=0,
+                thrust_failures=0,
+                rejected=sum(
+                    item.error is not None
+                    or item.output[2] > 0.0
+                    or item.output[3] > 0.0
+                    for item in work[:completed]
+                ),
+                elapsed=time.perf_counter() - evaluation_stage_start,
+                stage="Evaluation",
+            )
 
         for candidate in work:
             if candidate.propeller is not None:

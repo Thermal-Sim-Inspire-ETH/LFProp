@@ -49,3 +49,8 @@ validation/stress/openfoam/solver/bin/
 
 # Required GAN–FFD inference checkpoint
 !GAN-FFD/models/v9d_apc_checkpoint.pth
+
+# Large generated airfoil datasets kept locally
+/Data/Base Airfoils/AirfoilGen_NACA_large_500_profiles.npy
+/Data/Base Airfoils/AirfoilGen_NACA_large_500_profiles.npz
+/Data/Base Airfoils/AirfoilGen_NACA_large_500_camber_thickness.npz
