@@ -3,6 +3,7 @@ import multiprocessing as mp
 import sys
 import time
 import warnings
+from contextlib import nullcontext
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass
@@ -475,10 +476,12 @@ def _bemt_worker(task: "tuple[int, _BemtWorkerConfig]") -> dict[str, Any]:
     from LFProp.propeller import Propeller  # noqa: PLC0415
 
     env = Environment(**cfg.environment_state)
+    # BEMT uses CPU arrays; GPU simulation tensors would create a CUDA
+    # context in every worker even when NeuralFoil inference is shared.
     sim = Simulation(
         revolutions=cfg.sim_revolutions,
         timesteps_per_revolution=cfg.sim_timesteps,
-        device=cfg.sim_device,
+        device="cpu",
     )
     propeller = Propeller(geometry=cfg.geometry, environment=env, simulation=sim)
     cache = BEMTAerodynamicCache(cfg.neuralfoil_device)
@@ -1538,8 +1541,12 @@ class ProblemOutputs:
                     elapsed=time.perf_counter() - bemt_stage_start,
                 )
         else:
-            with ProcessPoolExecutor(
-                max_workers=self.bemt_workers, mp_context=mp.get_context("spawn")
+            from ...Analyze._neuralfoil_service import NeuralFoilService, connect_worker
+            shared_cuda = self.neuralfoil_device.startswith("cuda")
+            with (NeuralFoilService() if shared_cuda else nullcontext()) as service, ProcessPoolExecutor(
+                max_workers=self.bemt_workers, mp_context=mp.get_context("spawn"),
+                initializer=connect_worker if shared_cuda else None,
+                initargs=(service.address, service.authkey) if shared_cuda else (),
             ) as executor:
                 futures = {
                     executor.submit(_bemt_worker, (index, self._make_worker_config(candidate.geometry))): candidate

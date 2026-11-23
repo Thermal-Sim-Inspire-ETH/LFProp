@@ -46,7 +46,12 @@ _MIN_EDGE_VELOCITY_RATIO = 1e-7
 
 
 def resolve_inference_device(device):
+    from ._neuralfoil_service import _client
     name = str(device).lower()
+    # The parent has already validated the device. Do not touch CUDA here:
+    # even querying the current device would initialize a worker context.
+    if _client is not None and (name in {"auto", "cuda"} or name.startswith("cuda:")):
+        return "cuda:0" if name in {"auto", "cuda"} else name
     if name == "cpu":
         return name
     if name == "auto":
@@ -156,9 +161,13 @@ def get_aero_from_kulfan_parameters(
     flipped[:, 23] = x[:, 24]
     flipped[:, 24] = x[:, 23]
     # One transfer/network dispatch for both symmetry passes.
-    with _NETWORK_LOCK:
-        network = _network(model_size, str(device))
-    outputs = network(np.concatenate((x, flipped)))
+    from ._neuralfoil_service import remote_inference
+    inputs = np.concatenate((x, flipped))
+    outputs = remote_inference(model_size, str(device), inputs)
+    if outputs is None:
+        with _NETWORK_LOCK:
+            network = _network(model_size, str(device))
+        outputs = network(inputs)
     y, yf = outputs[:count], outputs[count:]
     denominator = 2 * native._scaled_input_distribution["N_inputs"]
     y[:, 0] -= native._squared_mahalanobis_distance(x) / denominator
