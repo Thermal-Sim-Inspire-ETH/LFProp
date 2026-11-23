@@ -134,6 +134,46 @@ Optimization is configured with TOML. The checked-in
 the selectable TBL noise model (`bpm` or `amiet`),
 constraints, algorithms, observers, and output settings.
 
+GAN latent coordinates default to `[-3, 3]` for all generative parametrizations
+and SDSC generation. Set `[gan].bounds` to override this range. The current
+CST GAN was trained with standard-normal latent codes. Dataset generation uses
+uniform Latin-hypercube sampling over the configured bounds.
+
+The current configuration also optimizes five thickness-to-chord controls under
+`[problem.parametrization_kwargs]`: `thickness_parametrization =
+"bounded_bernstein_exponential"`. Their order is root t/c, tip t/c, decay rate,
+shape exponent, and shoulder t/c. They follow the existing chord/twist
+variables and precede tip radius. At normalized hub-to-tip coordinate `s`,
+the target is `tau_root*W^2 + 2*tau_shoulder*W*(1-W) + tau_tip*(1-W)^2`, where
+`W=(exp(-k*g)-exp(-k))/(1-exp(-k))` and
+`g=((s+0.01)^p-0.01^p)/(1.01^p-0.01^p)`. Positive root, shoulder, and tip ratios,
+and `k,p > 0` ensure positive, smooth thickness. The five `_bounds` options
+(`thickness_root_bounds`, `thickness_tip_bounds`, `thickness_rate_bounds`,
+`thickness_power_bounds`, `thickness_shoulder_bounds`) set the search domain.
+The Bernstein weights are nonnegative and sum to one, so the curve stays between
+the minimum and maximum of the root, shoulder, and tip controls. Current bounds
+therefore guarantee `0.03 <= t/c <= 0.55` everywhere for every LHS combination,
+without clipping. The shoulder is a control value, not the attained peak value.
+
+Airfoils are interpolated first, resampled at shared cosine-spaced chordwise
+stations, and scaled about the resampled camber line to match target t/c exactly.
+This uses 193 vertices for the current 192-vertex GAN output, with a single
+leading-edge vertex. The APC inboard hub transition is rebuilt afterward.
+Blade metadata stores the thickness law and all five parameters. Removing
+`thickness_parametrization` restores the original layout without thickness
+variables. Replay older five-parameter vectors with their original family,
+`smooth_stretched_exponential`, and `thickness_q_bounds`; its fifth value is a
+slope, not a shoulder thickness. Both families retain 28-variable layouts in
+the current chord/twist configuration, so the saved family must be preserved.
+
+With the current settings the 28-variable optimization vector contains eight
+GAN latent coordinates, ten chord coordinates (eight shape, one turning point,
+one progression root ratio), four twist coordinates, five thickness controls,
+and tip radius. Root chord remains fixed at 0.02032 m. RPM is solved to match
+reference thrust for each configured advance ratio; it is not a design variable.
+SDSC generation also samples the five thickness controls through LHS; its own
+chord law retains nine Bernstein offsets and an optimized root chord.
+
 Set `reference_blade_path` and `reference_rpm` under `[problem]` to evaluate a
 reference propeller with the active solver and observer settings before the
 optimization begins. Its thrust, aerodynamic efficiency, acoustic intensity,

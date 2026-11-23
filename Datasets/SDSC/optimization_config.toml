@@ -1,4 +1,5 @@
 [gan]
+bounds = [-3.0, 3.0]
 checkpoint = "CST-GAN_50000.pth"
 
 [airfoils]
@@ -15,6 +16,12 @@ n_sections = 30
 n_blades = 2
 
 [problem.parametrization_kwargs]
+thickness_parametrization = "bounded_bernstein_exponential"
+thickness_root_bounds = [0.04, 0.55]
+thickness_tip_bounds = [0.03, 0.18]
+thickness_rate_bounds = [0.1, 40.0]
+thickness_power_bounds = [0.2, 5.0]
+thickness_shoulder_bounds = [0.03, 0.55]
 # APC-inspired continuous chord law and zero-hub peak-and-tail twist law.
 n_bezier_control_points = 10
 # All nine log-Q Bernstein offsets have identical optimization bounds.

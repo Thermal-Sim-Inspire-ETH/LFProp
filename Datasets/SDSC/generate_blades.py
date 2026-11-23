@@ -13,6 +13,7 @@ import numpy as np
 from scipy.stats import qmc
 
 from airfoil_generator import AirfoilGenerator
+from thickness import enabled as thickness_enabled, parameter_bounds, thickness_ratio, scale_airfoils, distribution_metadata
 
 
 HUB_RADIUS = 0.01016
@@ -39,7 +40,11 @@ def _bounds(config: dict, latent_dim: int) -> np.ndarray:
     if n_airfoils != 2:
         raise ValueError("The SDSC generator requires exactly two airfoil anchors.")
 
-    bounds = [(0.0, 1.0)] * (n_airfoils * latent_dim)
+    latent_bounds = tuple(config.get("gan", {}).get("bounds", (-3.0, 3.0)))
+    if (len(latent_bounds) != 2 or not np.all(np.isfinite(latent_bounds))
+            or latent_bounds[0] >= latent_bounds[1]):
+        raise ValueError("[gan].bounds must contain two finite, increasing values.")
+    bounds = [latent_bounds] * (n_airfoils * latent_dim)
     bounds.extend(
         [tuple(parameters.get("chord_log_q_offset_bounds", (-2.0, 2.0)))] * 9
     )
@@ -62,6 +67,8 @@ def _bounds(config: dict, latent_dim: int) -> np.ndarray:
                 tuple(parameters.get("twist_offset_bounds", (0.13449954, 2.0))),
             )
         )
+    if thickness_enabled(parameters):
+        bounds.extend(parameter_bounds(parameters).tolist())
     bounds.append(tuple(geometry.get("r_tip_bounds", (0.075, 0.127))))
     return np.asarray(bounds, dtype=float)
 
@@ -146,6 +153,9 @@ def _blade(
         raise ValueError("The SDSC dataset requires coordinates interpolation.")
 
     n_codes = n_airfoils * generator.latent_dim
+    expected = n_codes + 15 + (5 if thickness_enabled(parameters) else 0)
+    if np.asarray(design).shape != (expected,):
+        raise ValueError(f"Expected {expected} design values, got {np.asarray(design).shape}.")
     codes = design[:n_codes].reshape(n_airfoils, generator.latent_dim)
     geometry = design[n_codes:-1]
     coefficients = CHORD_LOG_Q_BASELINE + geometry[:9]
@@ -163,6 +173,11 @@ def _blade(
     upper = np.minimum(lower + 1, n_airfoils - 1)
     fraction = (anchor_position - lower)[:, None, None]
     airfoils = anchors[lower] * (1.0 - fraction) + anchors[upper] * fraction
+    thickness_parameters = None
+    if thickness_enabled(parameters):
+        thickness_parameters = geometry[14:19]
+        airfoils = scale_airfoils(airfoils, thickness_ratio(
+            span, thickness_parameters, family=parameters["thickness_parametrization"]))
 
     chord = _chord_distribution(span, coefficients, root_chord)
     twist = _twist_distribution(
@@ -172,7 +187,7 @@ def _blade(
         parameters.get("twist_parametrization", "inverse_power"),
     )
     theta = np.radians(twist)
-    return {
+    blade = {
         "r": radii,
         "chord": chord,
         "twist": twist,
@@ -193,6 +208,9 @@ def _blade(
         ),
         "design_rpm": float(problem.get("rpm", 7000.0)),
     }
+    if thickness_parameters is not None:
+        blade["thickness_distribution"] = distribution_metadata(thickness_parameters, parameters)
+    return blade
 
 
 def main() -> None:
@@ -218,7 +236,9 @@ def main() -> None:
     with config_path.open("rb") as handle:
         config = tomllib.load(handle)
     checkpoint = config_path.parent / _section(config, "gan")["checkpoint"]
-    generator = AirfoilGenerator.from_checkpoint(checkpoint, device="cpu")
+    generator = AirfoilGenerator.from_checkpoint(
+        checkpoint, device="cpu", bounds=tuple(config["gan"].get("bounds", (-3.0, 3.0)))
+    )
     bounds = _bounds(config, generator.latent_dim)
     sampler = qmc.LatinHypercube(d=len(bounds), seed=args.seed)
     designs = qmc.scale(sampler.random(args.count), bounds[:, 0], bounds[:, 1])
@@ -234,6 +254,8 @@ def main() -> None:
                 "design_vector": design.tolist(),
             }
         }
+        if "thickness_distribution" in blade:
+            blade["metadata"]["thickness"] = blade.pop("thickness_distribution")
         blades.append(blade)
 
     output_dir = args.output_dir.resolve()
@@ -252,6 +274,8 @@ def main() -> None:
         "sampling": "latin_hypercube",
         "config": config_path.name,
         "checkpoint": checkpoint.name,
+        "bounds": bounds.tolist(),
+        "thickness_parametrization": config.get("problem", {}).get("parametrization_kwargs", {}).get("thickness_parametrization"),
         "validated_with_propeller_constructor": False,
         "file": "blades.pkl",
     }

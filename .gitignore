@@ -54,3 +54,15 @@ validation/stress/openfoam/solver/bin/
 /Data/Base Airfoils/AirfoilGen_NACA_large_500_profiles.npy
 /Data/Base Airfoils/AirfoilGen_NACA_large_500_profiles.npz
 /Data/Base Airfoils/AirfoilGen_NACA_large_500_camber_thickness.npz
+
+# Keep the standalone thickness implementation with the SDSC generator.
+!Datasets/
+Datasets/*
+!Datasets/SDSC/
+Datasets/SDSC/*
+!Datasets/SDSC/thickness.py
+
+# Retain the regression checks for the new parametrization.
+!tests/
+tests/*
+!tests/test_thickness_parametrization.py

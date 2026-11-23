@@ -1,0 +1,101 @@
+import numpy as np
+import pytest
+
+from LFProp.Optimize.generative.thickness import (
+    FAMILY, LEGACY_FAMILY, parameter_bounds, scale_airfoils, thickness_ratio,
+)
+from LFProp.Optimize.generative.design_space import generate_bounds
+
+
+def test_thickness_law_endpoints_positivity_and_inner_peak():
+    s = np.linspace(0, 1, 1001)
+    for shoulder in [.03, .2, .55]:
+        p = [.044, .13, 4., 1.5, shoulder]
+        y = thickness_ratio(s, p)
+        np.testing.assert_allclose(y[[0, -1]], p[:2], atol=1e-12)
+        assert np.all(y > 0)
+        assert y.min() >= min(p[0], p[1], p[4])-1e-14
+        assert y.max() <= max(p[0], p[1], p[4])+1e-14
+    assert y.max() > .2
+
+
+def test_scaling_reaches_target_and_preserves_resampled_camber():
+    x = .5*(1-np.cos(np.linspace(0, np.pi, 97)))
+    camber = .03*4*x*(1-x)
+    half = .06*np.sin(np.pi*x)
+    original = np.concatenate([np.column_stack([x, camber+half])[::-1],
+                               np.column_stack([x, camber-half])[1:]])
+    result = scale_airfoils(np.array([original, original]), [.3, .05])
+    for profile, target in zip(result, [.3, .05]):
+        upper = profile[:97, 1][::-1]
+        lower = np.r_[profile[96, 1], profile[97:, 1]]
+        np.testing.assert_allclose((upper+lower)/2, camber, atol=1e-14)
+        np.testing.assert_allclose((upper-lower).max(), target, atol=1e-14)
+        assert np.all(np.linalg.norm(np.diff(profile, axis=0), axis=1) > 0)
+
+
+@pytest.mark.parametrize('mode', ['parametric', 'nurbs', 'area_spline', 'apc_bezier', 'apc_continuous'])
+def test_five_parameters_append_without_changing_existing_bounds(mode):
+    base = generate_bounds(mode, 4)
+    options = {'thickness_parametrization': FAMILY}
+    bounds = generate_bounds(mode, 4, **options)
+    np.testing.assert_array_equal(bounds[:-5], base)
+    np.testing.assert_array_equal(bounds[-5:], parameter_bounds(options))
+
+
+def test_invalid_thickness_options_fail():
+    with pytest.raises(ValueError):
+        parameter_bounds({'thickness_q_bounds': [-2, 10]})
+    with pytest.raises(ValueError):
+        thickness_ratio([0., 1.], [.3, .1, 0., 1., 0.])
+
+
+def test_direct_generator_batch_scales_after_interpolation():
+    from LFProp.Optimize.generative.geometry_generation import generate_blade_dict
+    class GAN:
+        latent_dim = 4
+        noise_dim = 0
+        def get_airfoil(self, codes, noise=None):
+            x = np.linspace(0, 1, 97)
+            half = .05*np.sin(np.pi*x)
+            profile = np.concatenate([np.column_stack([x, half])[::-1],
+                                      np.column_stack([x, -half])[1:]])
+            return np.repeat(profile[None], len(codes), axis=0)
+    options = {'thickness_parametrization': FAMILY}
+    bounds = generate_bounds('parametric', 4, **options)
+    designs = np.repeat(bounds.mean(axis=1)[None], 2, axis=0)
+    designs[:, -5:] = [[.3, .1, 8, 1.2, .2], [.2, .05, 10, 1, .4]]
+    blades = generate_blade_dict(designs, parametrization='parametric', gan=GAN(),
+                                r_hub=.01, r_tip=.1, n_sections=8,
+                                parametrization_kwargs=options)
+    for blade, design in zip(blades, designs):
+        s = (blade['r']-.01)/.09
+        profiles = blade['airfoils']
+        actual = [(p[:97, 1][::-1]-np.r_[p[96, 1], p[97:, 1]]).max() for p in profiles]
+        np.testing.assert_allclose(actual, thickness_ratio(s, design[-5:]), atol=1e-12)
+
+
+def test_convex_hull_guarantee_at_all_domain_corners_and_random_samples():
+    from itertools import product
+    from scipy.stats import qmc
+    bounds = parameter_bounds({})
+    points = list(product(*bounds))
+    random = qmc.scale(qmc.LatinHypercube(d=5, seed=42).random(10_000), bounds[:, 0], bounds[:, 1])
+    points.extend(random)
+    s = np.linspace(0, 1, 257)
+    for parameters in points:
+        y = thickness_ratio(s, parameters)
+        controls = np.asarray(parameters)[[0, 1, 4]]
+        assert y.min() >= controls.min()-1e-14
+        assert y.max() <= controls.max()+1e-14
+        np.testing.assert_allclose(y[[0, -1]], parameters[:2], atol=1e-12)
+
+
+def test_legacy_vectors_require_explicit_family_and_keep_original_geometry():
+    s = np.linspace(0, 1, 101)
+    parameters = [.3, .1, 10., 1., 15.]
+    old = thickness_ratio(s, parameters, family=LEGACY_FAMILY)
+    w = (np.exp(-10*s)-np.exp(-10))/(1-np.exp(-10))
+    np.testing.assert_allclose(old, .1*(1-w)+.3*(1+15*s)*w, atol=1e-14)
+    bounds = parameter_bounds({'thickness_parametrization': LEGACY_FAMILY})
+    np.testing.assert_array_equal(bounds[-1], [-1., 60.])

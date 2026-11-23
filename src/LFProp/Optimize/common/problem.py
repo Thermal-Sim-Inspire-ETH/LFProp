@@ -40,6 +40,7 @@ from ..generative.design_space import (
     generate_bounds,
 )
 from ..generative.geometry_generation import (
+    _centroid_aligned_sweep_and_rake,
     apply_chord_tip_closure,
     assemble_blade_dict,
     bspline_function,
@@ -47,6 +48,7 @@ from ..generative.geometry_generation import (
     generate_blade_dict,
     radial_stations,
 )
+from ..generative.thickness import enabled as thickness_enabled, thickness_ratio, scale_airfoils, distribution_metadata
 
 APC_CONTINUOUS_LOG_Q_BASELINE = np.array(
     [
@@ -2400,6 +2402,10 @@ class ProblemOutputs:
             return blade
         hub_radius = self._hub_radius_for_tip(tip_radius)
         shape_parameters = np.asarray(shape_parameters, dtype=float)
+        thickness_parameters = None
+        if thickness_enabled(self.parametrization_kwargs):
+            thickness_parameters = shape_parameters[-5:].copy()
+            shape_parameters = shape_parameters[:-5]
         if self.parametrization == "area_spline":
             blade_dict = self._generate_area_spline_blade_dict(
                 shape_parameters,
@@ -2421,7 +2427,8 @@ class ProblemOutputs:
                 r_tip=tip_radius,
                 n_sections=self.n_sections,
                 n_blades=self.n_blades,
-                parametrization_kwargs=self.parametrization_kwargs,
+                parametrization_kwargs={key: value for key, value in self.parametrization_kwargs.items()
+                                        if key != "thickness_parametrization"},
                 n_airfoils=self.n_airfoils,
                 airfoil_interpolation=self.airfoil_interpolation,
             )
@@ -2432,6 +2439,16 @@ class ProblemOutputs:
                     )
                 generated = generated[0]
             blade_dict = dict(generated)
+        if thickness_parameters is not None:
+            span = (np.asarray(blade_dict["r"])-hub_radius)/(tip_radius-hub_radius)
+            targets = thickness_ratio(np.clip(span, 0., 1.), thickness_parameters,
+                                      family=self.parametrization_kwargs["thickness_parametrization"])
+            blade_dict["airfoils"] = scale_airfoils(blade_dict["airfoils"], targets)
+            # Centroid placement must use the final scaled profiles.
+            blade_dict["sweep"], blade_dict["rake"] = _centroid_aligned_sweep_and_rake(
+                airfoils=blade_dict["airfoils"], chords=blade_dict["chord"], twists=blade_dict["twist"])
+        if self.parametrization in {"apc_bezier", "apc_continuous"}:
+            blade_dict = extend_hub_section_with_ellipses(blade_dict)
         if self.parametrization == "area_spline":
             blade_dict = self._align_sections_midchord(blade_dict)
             blade_dict = self._normalize_planform_area(blade_dict)
@@ -2444,6 +2461,10 @@ class ProblemOutputs:
             tip_radius=tip_radius,
         )
         blade_dict["design_rpm"] = float(rpm)
+        if thickness_parameters is not None:
+            blade_dict["metadata"]["thickness"] = distribution_metadata(thickness_parameters, self.parametrization_kwargs)
+            blade_dict["metadata"]["airfoil"]["decoder_n_points"] = blade_dict["metadata"]["airfoil"]["n_points"]
+            blade_dict["metadata"]["airfoil"]["n_points"] = int(np.asarray(blade_dict["airfoils"]).shape[1])
         return blade_dict
 
     def _parametrization_metadata(
@@ -2889,7 +2910,7 @@ class ProblemOutputs:
         )
         if isinstance(assembled, list):
             raise RuntimeError("One APC candidate produced multiple blades.")
-        return extend_hub_section_with_ellipses(assembled)
+        return assembled
 
     def _annotate_apc_planform(
         self,
