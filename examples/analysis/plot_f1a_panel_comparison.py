@@ -12,13 +12,13 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-import scienceplots  # noqa: F401
 import torch
 
 from LFProp import Propeller
 from LFProp.Analyze import BEMT, F1A, F1APanel, Simulation, semicircular_observer_array
 from LFProp.Analyze.acoustic_metrics import time_domain_to_spl_spectrum
 from LFProp.geometry import load_propeller_geometry
+from LFProp.plot_style import apply_plot_style
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = Path(__file__).with_name("plots")
@@ -57,10 +57,8 @@ def main():
     )
     args = parser.parse_args()
     torch.set_num_threads(1)
-    plt.style.use(["science", "no-latex"])
-    plt.rcParams.update(
-        {"font.size": 12, "axes.prop_cycle": plt.cycler(color=plt.cm.Set1.colors)}
-    )
+
+    apply_plot_style()
     if args.plot_only:
         with np.load(OUTPUT / "f1a_panel_comparison.npz") as data:
             plot_comparison(data)

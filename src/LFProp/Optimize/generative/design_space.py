@@ -5,7 +5,6 @@ from numpy.typing import NDArray
 
 ArrayLike = NDArray[np.floating] | Sequence[float]
 DEFAULT_NURBS_CONTROL_POINTS = 5
-APC_10X7E_HUB_RADIUS = 0.01016
 APC_10X7E_ROOT_CHORD = 0.01677416
 APC_CONTINUOUS_SHAPE_PARAMETER_COUNT = 8
 APC_CONTINUOUS_CHORD_PARAMETER_COUNT = APC_CONTINUOUS_SHAPE_PARAMETER_COUNT + 2
@@ -97,11 +96,18 @@ def generate_bounds(
     """
     normalized_parametrization = parametrization.strip().lower()
     from .thickness import enabled, parameter_bounds
+
     if enabled(parametrization_kwargs):
         options = dict(parametrization_kwargs)
         options.pop("thickness_parametrization")
-        base = generate_bounds(parametrization, latent_dim, noise_dim,
-                               n_airfoils=n_airfoils, latent_bounds=latent_bounds, **options)
+        base = generate_bounds(
+            parametrization,
+            latent_dim,
+            noise_dim,
+            n_airfoils=n_airfoils,
+            latent_bounds=latent_bounds,
+            **options,
+        )
         return np.vstack([base, parameter_bounds(parametrization_kwargs)])
     latent_bounds_array = np.asarray(latent_bounds, dtype=float)
     if latent_bounds_array.shape != (2,):

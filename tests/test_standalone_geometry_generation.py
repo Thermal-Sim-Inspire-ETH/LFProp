@@ -4,8 +4,8 @@ from unittest.mock import patch
 
 import numpy as np
 
-from LFProp.Optimize.geometry_generation import assemble_blade_dict
-from LFProp.Optimize.problem import ProblemOutputs
+from LFProp.Optimize.generative.geometry_generation import assemble_blade_dict
+from LFProp.Optimize.common.problem import ProblemOutputs
 
 
 class _FakeGan:
@@ -71,7 +71,7 @@ def test_apc_continuous_does_not_use_another_parametrization() -> None:
     shape = np.concatenate(([0.25, 0.75], chord_parameters, twist_parameters))
 
     with patch(
-        "LFProp.Optimize.problem.generate_blade_dict",
+        "LFProp.Optimize.common.problem.generate_blade_dict",
         side_effect=AssertionError("generic parametrization dispatcher was used"),
     ):
         blade = problem._generate_blade_dict(shape, rpm=7000.0, tip_radius=0.1)

@@ -13,6 +13,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from mpl_toolkits.mplot3d.art3d import Line3DCollection
 
+from ...plot_style import apply_plot_style
 from .problem import (
     CandidateEvaluation,
     _apc_continuous_chord_distribution,
@@ -21,19 +22,7 @@ from .problem import (
     _apc_turning_chord_distribution,
 )
 
-try:
-    import scienceplots  # noqa: F401
-except ImportError:
-    pass
-else:
-    plt.style.use(["science", "no-latex"])
-
-matplotlib.rcParams.update(
-    {
-        "font.size": 12,
-        "axes.prop_cycle": matplotlib.cycler(color=plt.colormaps["Set1"].colors),
-    }
-)
+apply_plot_style()
 
 _OBJECTIVE_INTENSITY_MAX = 1.0e-4
 _OBJECTIVE_INTENSITY_MIN_SPAN = 1.0e-6
@@ -113,11 +102,19 @@ def build_optimized_blade_section_mesh_numpy(
         offset_metadata = blade_dict.get("metadata", {}).get("sweep_rake")
         if offset_metadata is not None:
             from .sweep_rake import offsets
-            controls = np.r_[offset_metadata["sweep_controls_over_radius"],
-                             offset_metadata["rake_controls_over_radius"]]
-            sweep, rake = offsets(query_radii, chord, twist, controls,
-                                  offset_metadata["hub_radius_m"],
-                                  offset_metadata["tip_radius_m"])
+
+            controls = np.r_[
+                offset_metadata["sweep_controls_over_radius"],
+                offset_metadata["rake_controls_over_radius"],
+            ]
+            sweep, rake = offsets(
+                query_radii,
+                chord,
+                twist,
+                controls,
+                offset_metadata["hub_radius_m"],
+                offset_metadata["tip_radius_m"],
+            )
         elif blade_dict.get("section_alignment") == "midchord":
             theta = np.radians(twist)
             sweep = 0.5 * chord * np.cos(theta)
@@ -276,7 +273,9 @@ def sample_parametrized_chord_twist(
         )
         if twist_family != "zero_hub_peak_tail":
             twist[inboard] = np.interp(
-                query[inboard], stored_radii, np.asarray(blade_dict["twist"], dtype=float)
+                query[inboard],
+                stored_radii,
+                np.asarray(blade_dict["twist"], dtype=float),
             )
 
     return np.asarray(chord, dtype=float), np.asarray(twist, dtype=float)
@@ -392,21 +391,25 @@ def section_thickness_ratios(profiles: np.ndarray) -> np.ndarray:
     for profile in profiles:
         le = int(np.argmin(profile[:, 0]))
         sides = []
-        for side in (profile[:le+1], profile[le:]):
+        for side in (profile[: le + 1], profile[le:]):
             order = np.argsort(side[:, 0], kind="stable")
             x, indices = np.unique(side[order, 0], return_index=True)
             if len(x) < 2:
-                raise ValueError("Each airfoil surface needs at least two chord stations.")
+                raise ValueError(
+                    "Each airfoil surface needs at least two chord stations."
+                )
             sides.append((x, side[order, 1][indices]))
         lo = max(sides[0][0][0], sides[1][0][0])
         hi = min(sides[0][0][-1], sides[1][0][-1])
         chord = np.ptp(profile[:, 0])
         if hi <= lo or chord <= 0:
-            raise ValueError("Airfoil surfaces need overlapping positive chord lengths.")
+            raise ValueError(
+                "Airfoil surfaces need overlapping positive chord lengths."
+            )
         grid = np.unique(np.concatenate([side[0] for side in sides]))
         grid = grid[(grid >= lo) & (grid <= hi)]
         upper, lower = [np.interp(grid, x, y) for x, y in sides]
-        ratios.append(float(np.max(np.abs(upper-lower))/chord))
+        ratios.append(float(np.max(np.abs(upper - lower)) / chord))
     return np.asarray(ratios)
 
 
@@ -828,7 +831,7 @@ class LiveOptimizationPlotter:
                 "Chord [mm]",
             ),
             (self.twist_axis, twist, "Twist [°]"),
-            (self.thickness_axis, 100.0*thickness, "Thickness-to-chord ratio [%]"),
+            (self.thickness_axis, 100.0 * thickness, "Thickness-to-chord ratio [%]"),
         )
         for axis, values, ylabel in distributions:
             axis.clear()

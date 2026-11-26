@@ -3,12 +3,13 @@
 from copy import deepcopy
 
 import numpy as np
-from adapters import save_pickle
 from pymoo.algorithms.moo.nsga2 import NSGA2
 from pymoo.core.problem import Problem
 from pymoo.operators.crossover.sbx import SBX
 from pymoo.operators.mutation.pm import PM
 from pymoo.util.nds.non_dominated_sorting import NonDominatedSorting
+
+from evaluate_blade_dataset import write_result
 
 
 def violation(candidate):
@@ -218,8 +219,7 @@ def run(gan, evaluate, initial, config, output, ffd_factory=None, mode="alternat
                 counts=evaluate.counts.copy(),
             )
         )
-        save_pickle(
-            output / "optimization.pkl",
+        write_result(
             dict(
                 config=config,
                 mode=mode,
@@ -230,6 +230,7 @@ def run(gan, evaluate, initial, config, output, ffd_factory=None, mode="alternat
                 candidates=archive,
                 random_state=rng.bit_generator.state,
             ),
+            output / "optimization.pkl",
         )
         print(f"Generation {generation}/{generations}: {evaluate.counts}", flush=True)
     return history, transitions

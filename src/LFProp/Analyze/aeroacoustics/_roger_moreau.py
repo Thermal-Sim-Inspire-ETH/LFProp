@@ -250,26 +250,6 @@ def _fresnel_cs_unchecked(
     )
 
 
-def fresnel_cs(
-    value: torch.Tensor,
-) -> tuple[torch.Tensor, torch.Tensor]:
-    """Return the real Fresnel integrals ``(S(value), C(value))``.
-
-    Args:
-        value: Arbitrarily shaped real ``float32`` or ``float64`` tensor.
-
-    Returns:
-        Two tensors with the same shape, dtype, and device as ``value``.
-
-    Raises:
-        TypeError: If ``value`` is not a supported real tensor.
-        ValueError: If ``value`` contains a non-finite value.
-    """
-    _validate_real_tensors(("value", value))
-    _require_finite("value", value)
-    return _fresnel_cs_unchecked(value)
-
-
 def _normalized_fresnel_integral(value: torch.Tensor) -> torch.Tensor:
     """Return ``integral_0^1 exp(-2j * value * t^2) dt`` stably."""
     magnitude = torch.abs(value)
@@ -686,30 +666,3 @@ def corrected_strip_pressure_psd(
         * sqq
         / (8.0 * math.pi)
     )
-
-
-def native_sbb_band_power(
-    sbb: torch.Tensor,
-    angular_bandwidth: torch.Tensor,
-) -> torch.Tensor:
-    """Convert native ``S_BB`` to mean-square pressure in an angular bin.
-
-    The conversion is ``p_rms^2 = 4 * S_BB * delta_omega``.
-    """
-    sbb, angular_bandwidth = _broadcast_real_tensors(
-        ("sbb", sbb),
-        ("angular_bandwidth", angular_bandwidth),
-    )
-    _require_finite("sbb", sbb)
-    _require_finite("angular_bandwidth", angular_bandwidth)
-    _require_nonnegative("sbb", sbb)
-    _require_positive("angular_bandwidth", angular_bandwidth)
-    return 4.0 * sbb * angular_bandwidth
-
-
-def native_sbb_to_one_sided_psd_hz(sbb: torch.Tensor) -> torch.Tensor:
-    """Convert native Eq. 4 ``S_BB`` to a one-sided per-Hz pressure PSD."""
-    _validate_real_tensors(("sbb", sbb))
-    _require_finite("sbb", sbb)
-    _require_nonnegative("sbb", sbb)
-    return 8.0 * math.pi * sbb

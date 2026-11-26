@@ -12,19 +12,17 @@ from pathlib import Path
 import numpy as np
 from scipy.stats import qmc
 
-from airfoil_generator import AirfoilGenerator
-from thickness import enabled as thickness_enabled, parameter_bounds, thickness_ratio, scale_airfoils, distribution_metadata
-
+from LFProp.Optimize.common.problem import APC_CONTINUOUS_LOG_Q_BASELINE
+from LFProp.Optimize.generative.airfoil_generator import AirfoilGenerator
+from LFProp.Optimize.generative.thickness import (
+    distribution_metadata,
+    parameter_bounds,
+    scale_airfoils,
+    thickness_ratio,
+)
+from LFProp.Optimize.generative.thickness import enabled as thickness_enabled
 
 HUB_RADIUS = 0.01016
-ROOT_CHORD = 0.01677416
-CHORD_LOG_Q_BASELINE = np.array(
-    [-6.16802596, 4.0, -9.84735015, 4.0, -6.42655721,
-     -5.85731660, 4.0, -10.38099330, -1.06330235],
-    dtype=float,
-)
-
-
 def _section(config: dict, name: str) -> dict:
     value = config.get(name)
     if not isinstance(value, dict):
@@ -41,13 +39,14 @@ def _bounds(config: dict, latent_dim: int) -> np.ndarray:
         raise ValueError("The SDSC generator requires exactly two airfoil anchors.")
 
     latent_bounds = tuple(config.get("gan", {}).get("bounds", (-3.0, 3.0)))
-    if (len(latent_bounds) != 2 or not np.all(np.isfinite(latent_bounds))
-            or latent_bounds[0] >= latent_bounds[1]):
+    if (
+        len(latent_bounds) != 2
+        or not np.all(np.isfinite(latent_bounds))
+        or latent_bounds[0] >= latent_bounds[1]
+    ):
         raise ValueError("[gan].bounds must contain two finite, increasing values.")
     bounds = [latent_bounds] * (n_airfoils * latent_dim)
-    bounds.extend(
-        [tuple(parameters.get("chord_log_q_offset_bounds", (-2.0, 2.0)))] * 9
-    )
+    bounds.extend([tuple(parameters.get("chord_log_q_offset_bounds", (-2.0, 2.0)))] * 9)
     bounds.append(tuple(parameters.get("chord_root_bounds", (0.005, 0.03))))
     if parameters.get("twist_parametrization", "inverse_power") == "peak_tail":
         bounds.extend(
@@ -82,10 +81,7 @@ def _chord_distribution(
 
     def q(points: np.ndarray) -> np.ndarray:
         basis = np.stack(
-            [
-                math.comb(8, i) * points**i * (1.0 - points) ** (8 - i)
-                for i in range(9)
-            ],
+            [math.comb(8, i) * points**i * (1.0 - points) ** (8 - i) for i in range(9)],
             axis=-1,
         )
         return np.exp(basis @ coefficients)
@@ -155,10 +151,12 @@ def _blade(
     n_codes = n_airfoils * generator.latent_dim
     expected = n_codes + 15 + (5 if thickness_enabled(parameters) else 0)
     if np.asarray(design).shape != (expected,):
-        raise ValueError(f"Expected {expected} design values, got {np.asarray(design).shape}.")
+        raise ValueError(
+            f"Expected {expected} design values, got {np.asarray(design).shape}."
+        )
     codes = design[:n_codes].reshape(n_airfoils, generator.latent_dim)
     geometry = design[n_codes:-1]
-    coefficients = CHORD_LOG_Q_BASELINE + geometry[:9]
+    coefficients = APC_CONTINUOUS_LOG_Q_BASELINE + geometry[:9]
     root_chord = float(geometry[9])
     twist_values = geometry[10:14]
     tip_radius = float(design[-1])
@@ -176,8 +174,14 @@ def _blade(
     thickness_parameters = None
     if thickness_enabled(parameters):
         thickness_parameters = geometry[14:19]
-        airfoils = scale_airfoils(airfoils, thickness_ratio(
-            span, thickness_parameters, family=parameters["thickness_parametrization"]))
+        airfoils = scale_airfoils(
+            airfoils,
+            thickness_ratio(
+                span,
+                thickness_parameters,
+                family=parameters["thickness_parametrization"],
+            ),
+        )
 
     chord = _chord_distribution(span, coefficients, root_chord)
     twist = _twist_distribution(
@@ -209,7 +213,9 @@ def _blade(
         "design_rpm": float(problem.get("rpm", 7000.0)),
     }
     if thickness_parameters is not None:
-        blade["thickness_distribution"] = distribution_metadata(thickness_parameters, parameters)
+        blade["thickness_distribution"] = distribution_metadata(
+            thickness_parameters, parameters
+        )
     return blade
 
 
@@ -268,14 +274,15 @@ def main() -> None:
         "schema_version": 1,
         "count": args.count,
         "seed": args.seed,
-        "n_sections": args.sections or int(
-            config.get("problem", {}).get("n_sections", 30)
-        ),
+        "n_sections": args.sections
+        or int(config.get("problem", {}).get("n_sections", 30)),
         "sampling": "latin_hypercube",
         "config": config_path.name,
         "checkpoint": checkpoint.name,
         "bounds": bounds.tolist(),
-        "thickness_parametrization": config.get("problem", {}).get("parametrization_kwargs", {}).get("thickness_parametrization"),
+        "thickness_parametrization": config.get("problem", {})
+        .get("parametrization_kwargs", {})
+        .get("thickness_parametrization"),
         "validated_with_propeller_constructor": False,
         "file": "blades.pkl",
     }

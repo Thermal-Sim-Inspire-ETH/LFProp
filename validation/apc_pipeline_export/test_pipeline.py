@@ -23,10 +23,13 @@ def map_heights(tmp_path, csv_text):
             sys.executable,
             str(HERE / "prepare_hub_heights.py"),
             str(csv_path),
-            "--data", str(data),
-            "--output", str(output),
+            "--data",
+            str(data),
+            "--output",
+            str(output),
         ],
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
     )
     return result, output
 

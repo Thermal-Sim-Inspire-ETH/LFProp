@@ -104,33 +104,6 @@ class BladeStressCalculator:
             stress[index] = np.sum(forces[index:, 1]) / sections.areas[index]
         return stress
 
-    def compute_bending_stress(
-        self,
-        section_thrust: Iterable[float],
-        section_torque: Iterable[float],
-        section_pitching_moment: Iterable[float] | None = None,
-    ) -> np.ndarray:
-        """Return aerodynamic bending stress over each airfoil polygon.
-
-        Inputs are per-blade strip loads. Thrust acts axially, torque is
-        converted to tangential force, and pitching moment acts about the
-        radial axis at quarter chord.
-        """
-        sections = self._section_geometry()
-        aerodynamic_forces, pitching_moments = self._aerodynamic_loads(
-            section_thrust,
-            section_torque,
-            section_pitching_moment,
-        )
-        _, moments = self._accumulate_resultants(
-            sections,
-            np.empty((0, 3)),
-            np.empty((0, 3)),
-            aerodynamic_forces,
-            pitching_moments,
-        )
-        return self._bending_normal_stress(sections, moments)
-
     def compute_full_stress(
         self,
         material_density: float,
@@ -248,22 +221,6 @@ class BladeStressCalculator:
             )
             for i in range(len(cases))
         ]
-
-    def compute_stress(
-        self,
-        material_density: float,
-        bemt: BEMT,
-        rpm: float | None = None,
-        v_inf: float | None = None,
-    ) -> tuple[np.ndarray, np.ndarray]:
-        """Return corrected centrifugal and full 3D bending stress.
-
-        This compatibility wrapper preserves the original two-array API.
-        Use :meth:`compute_full_stress` for torsional shear, von Mises stress,
-        and internal resultants.
-        """
-        result = self.compute_full_stress(material_density, bemt, rpm, v_inf)
-        return result.centrifugal_stress, result.bending_stress
 
     def prepare_enriched_stress(
         self,
@@ -804,13 +761,3 @@ class BladeStressCalculator:
             / 24.0
         )
         return area, centroid_x, centroid_z, i_xx, i_zz, i_xz
-
-    def compute_propeller_mass(self, material_density: float) -> float:
-        """Return total propeller mass in kg for a material density in kg/m^3."""
-        segment_width = np.diff(np.asarray(self.geometry["r"]))
-        segment_area = 0.5 * (
-            np.asarray(self.geometry["cross_section"][:-1])
-            + np.asarray(self.geometry["cross_section"][1:])
-        )
-        blade_volume = np.sum(segment_area * segment_width)
-        return float(blade_volume * material_density * self.geometry["n_blades"])

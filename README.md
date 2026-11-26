@@ -21,9 +21,6 @@ PropGen compatibility code and APC-trained V9D checkpoint; install with
 `uv run --frozen GAN-FFD/run.py --mode alternating`. The separate generative
 `optimization_config.toml` still points to an external airfoil checkpoint.
 
-For transfer to another computer, see [MIGRATION.md](MIGRATION.md), including
-the local datasets and external model checkpoints that Git does not contain.
-
 ## APC geometry export
 
 The [APC pipeline tools](validation/apc_pipeline_export/README.txt) run from
@@ -213,22 +210,25 @@ reference thrust for each configured advance ratio; it is not a design variable.
 SDSC generation also samples the five thickness controls through LHS; its own
 chord law retains nine Bernstein offsets and an optimized root chord.
 
-For parallel SDSC v7 evaluation, run from the repository root:
+For parallel SDSC evaluation, run from the repository root:
 
 ```bash
-MPLCONFIGDIR=/tmp/lfprop-mpl .venv/bin/python -u generate_sdsc_v7.py \
+MPLCONFIGDIR=/tmp/lfprop-mpl .venv/bin/python -u generate_sdsc.py single \
   --count 100000 --seed 0 --workers 48 --threads-per-worker 1
 ```
 
-This uses 48 independent CPU blade-evaluation processes, with one numerical
-thread per process, CPU NeuralFoil, and no nested solver workers. Each process
-loads its evaluator once and writes indexed results to local staging; the parent
-publishes verified copies to the configured NAS destination. All samples come
-from one deterministic joint LHS design, so changing worker count does not
-change sample indices or vectors. Completed files are skipped on resume and
-completed local files survive transfer failures. Keep total count, seed,
-sampling bounds, model, and generator/evaluator code unchanged to resume an
-existing manifest. The default remains `--workers 1` unless explicitly set.
+`single` samples geometry, RPM and advance ratio in one joint LHS design (v7
+records). `grid` samples geometry only and evaluates each blade on an RPM x J
+grid, archiving surface pressure as well (v8 records). Each of the independent
+CPU blade-evaluation processes uses its own numerical threads and no nested
+solver workers. When CUDA is available, NeuralFoil inference and surface stress
+recovery run in shared GPU services in the parent process; otherwise they run on
+the CPU. Each process loads its evaluator once and writes indexed results to
+local staging; the parent publishes verified copies to the configured NAS
+destination. Changing the worker count does not change sample indices or
+vectors. Completed files are skipped on resume and completed local files survive
+transfer failures. A manifest records the sampling settings and hashes of the
+configurations, checkpoint and source files, so keep them unchanged to resume.
 Use `--limit 10` for a short check without changing the full LHS design.
 
 Set `reference_blade_path` and `reference_rpm` under `[problem]` to evaluate a

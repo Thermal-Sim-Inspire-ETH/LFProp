@@ -1,11 +1,11 @@
-import pickle
 import multiprocessing as mp
+import pickle
 import sys
 import time
 import warnings
-from contextlib import nullcontext
 from collections.abc import Callable, Mapping, Sequence
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from contextlib import nullcontext
 from dataclasses import asdict, dataclass
 from math import comb
 from pathlib import Path
@@ -49,8 +49,13 @@ from ..generative.geometry_generation import (
     generate_blade_dict,
     radial_stations,
 )
+from ..generative.thickness import (
+    distribution_metadata,
+    scale_airfoils,
+    thickness_ratio,
+)
+from ..generative.thickness import enabled as thickness_enabled
 from . import sweep_rake
-from ..generative.thickness import enabled as thickness_enabled, thickness_ratio, scale_airfoils, distribution_metadata
 
 APC_CONTINUOUS_LOG_Q_BASELINE = np.array(
     [
@@ -137,7 +142,6 @@ class _BemtWorkerConfig:
 
     geometry: dict[str, Any]
     environment_state: dict[str, Any]
-    sim_device: str
     sim_revolutions: int
     sim_timesteps: int
     rpm: float
@@ -257,14 +261,22 @@ def _select_shared_rpm_fn(
                         rpm = lower
                     else:
                         rpm = _refine_rpm_bracket_fn(
-                            lower, upper, lower_m, upper_margin, margin,
+                            lower,
+                            upper,
+                            lower_m,
+                            upper_margin,
+                            margin,
                             tolerance=cfg.rpm_search_tolerance,
                             max_iterations=cfg.rpm_search_max_iterations,
                         )
                 else:
                     lower, lower_margin = pred_lower, pred_m
                     rpm = _refine_rpm_bracket_fn(
-                        lower, upper, lower_margin, upper_margin, margin,
+                        lower,
+                        upper,
+                        lower_margin,
+                        upper_margin,
+                        margin,
                         tolerance=cfg.rpm_search_tolerance,
                         max_iterations=cfg.rpm_search_max_iterations,
                     )
@@ -277,7 +289,11 @@ def _select_shared_rpm_fn(
                         (pred_upper, pred_m) if pred_upper < upper else (upper, pred_m)
                     )
                     rpm = _refine_rpm_bracket_fn(
-                        lower, upper, lower_margin, upper_margin, margin,
+                        lower,
+                        upper,
+                        lower_margin,
+                        upper_margin,
+                        margin,
                         tolerance=cfg.rpm_search_tolerance,
                         max_iterations=cfg.rpm_search_max_iterations,
                     )
@@ -289,7 +305,11 @@ def _select_shared_rpm_fn(
                         full = False
                     else:
                         rpm = _refine_rpm_bracket_fn(
-                            lower, upper, lower_margin, upper_m, margin,
+                            lower,
+                            upper,
+                            lower_margin,
+                            upper_m,
+                            margin,
                             tolerance=cfg.rpm_search_tolerance,
                             max_iterations=cfg.rpm_search_max_iterations,
                         )
@@ -304,7 +324,11 @@ def _select_shared_rpm_fn(
                     full = False
                 else:
                     rpm = _refine_rpm_bracket_fn(
-                        lower, upper, lower_margin, upper_margin, margin,
+                        lower,
+                        upper,
+                        lower_margin,
+                        upper_margin,
+                        margin,
                         tolerance=cfg.rpm_search_tolerance,
                         max_iterations=cfg.rpm_search_max_iterations,
                     )
@@ -342,11 +366,11 @@ def _select_per_condition_rpm_fn(
     for index, ratio in enumerate(ratios):
         feasible_solution = None
 
-        def evaluate(rpm: float, *, full: bool = False, _ratio=ratio, _index=index) -> "tuple[BEMT, Any]":
+        def evaluate(
+            rpm: float, *, full: bool = False, _ratio=ratio, _index=index
+        ) -> "tuple[BEMT, Any]":
             nonlocal feasible_solution
-            condition = (
-                {"v_inf": cfg.v_inf} if _ratio is None else {"J": float(_ratio)}
-            )
+            condition = {"v_inf": cfg.v_inf} if _ratio is None else {"J": float(_ratio)}
             bemt = BEMT(
                 propeller=propeller,
                 rpm=float(rpm),
@@ -389,14 +413,22 @@ def _select_per_condition_rpm_fn(
                         selected.append((lower, *evaluate(lower, full=True)))
                         continue
                     upper = _refine_rpm_bracket_fn(
-                        lower, upper, lower_m, upper_m, margin,
+                        lower,
+                        upper,
+                        lower_m,
+                        upper_m,
+                        margin,
                         tolerance=cfg.rpm_search_tolerance,
                         max_iterations=cfg.rpm_search_max_iterations,
                     )
                 else:
                     lower, lower_m = pred_lower, pred_m
                     upper = _refine_rpm_bracket_fn(
-                        lower, upper, lower_m, upper_m, margin,
+                        lower,
+                        upper,
+                        lower_m,
+                        upper_m,
+                        margin,
                         tolerance=cfg.rpm_search_tolerance,
                         max_iterations=cfg.rpm_search_max_iterations,
                     )
@@ -411,7 +443,11 @@ def _select_per_condition_rpm_fn(
                         (pred_upper, pred_m) if pred_upper < upper else (upper, pred_m)
                     )
                     upper = _refine_rpm_bracket_fn(
-                        lower, upper, lower_m, upper_m, margin,
+                        lower,
+                        upper,
+                        lower_m,
+                        upper_m,
+                        margin,
                         tolerance=cfg.rpm_search_tolerance,
                         max_iterations=cfg.rpm_search_max_iterations,
                     )
@@ -425,7 +461,11 @@ def _select_per_condition_rpm_fn(
                         selected.append((upper, bemt_up, perf_up))
                         continue
                     upper = _refine_rpm_bracket_fn(
-                        lower, upper, lower_m, upper_m, margin,
+                        lower,
+                        upper,
+                        lower_m,
+                        upper_m,
+                        margin,
                         tolerance=cfg.rpm_search_tolerance,
                         max_iterations=cfg.rpm_search_max_iterations,
                     )
@@ -490,7 +530,9 @@ def _bemt_worker(task: "tuple[int, _BemtWorkerConfig]") -> dict[str, Any]:
         if cfg.rpm_search_mode == "shared":
             rpm, bemts, performances = _select_shared_rpm_fn(cfg, propeller, cache)
         else:
-            rpm, bemts, performances = _select_per_condition_rpm_fn(cfg, propeller, cache)
+            rpm, bemts, performances = _select_per_condition_rpm_fn(
+                cfg, propeller, cache
+            )
         thrusts = np.asarray([float(p.thrust) for p in performances])
         thrust_margins = (cfg.min_thrust - thrusts) / cfg.min_thrust
         critical = int(np.argmax(thrust_margins))
@@ -1491,21 +1533,31 @@ class ProblemOutputs:
                 return
             try:
                 if selected is None:
-                    rpm, bemts, performances = self._select_rpm_for_thrust(candidate.propeller)
+                    rpm, bemts, performances = self._select_rpm_for_thrust(
+                        candidate.propeller
+                    )
                 else:
                     rpm = selected["rpm"]
-                    ratios = [None] if self.advance_ratios is None else self.advance_ratios
+                    ratios = (
+                        [None] if self.advance_ratios is None else self.advance_ratios
+                    )
                     cache = BEMTAerodynamicCache(self.neuralfoil_device)
                     try:
                         bemts = [
                             BEMT(
                                 propeller=candidate.propeller,
                                 rpm=float(point_rpm),
-                                **({"v_inf": self.v_inf} if ratio is None else {"J": float(ratio)}),
+                                **(
+                                    {"v_inf": self.v_inf}
+                                    if ratio is None
+                                    else {"J": float(ratio)}
+                                ),
                                 polar_workers=self.bemt_polar_workers,
                                 aerodynamic_cache=cache,
                             )
-                            for ratio, point_rpm in zip(ratios, selected["condition_rpms"])
+                            for ratio, point_rpm in zip(
+                                ratios, selected["condition_rpms"]
+                            )
                         ]
                         performances = [bemt.performance_for() for bemt in bemts]
                     finally:
@@ -1552,14 +1604,22 @@ class ProblemOutputs:
                 )
         else:
             from ...Analyze._neuralfoil_service import NeuralFoilService, connect_worker
+
             shared_cuda = self.neuralfoil_device.startswith("cuda")
-            with (NeuralFoilService() if shared_cuda else nullcontext()) as service, ProcessPoolExecutor(
-                max_workers=self.bemt_workers, mp_context=mp.get_context("spawn"),
-                initializer=connect_worker if shared_cuda else None,
-                initargs=(service.address, service.authkey) if shared_cuda else (),
-            ) as executor:
+            with (
+                NeuralFoilService() if shared_cuda else nullcontext() as service,
+                ProcessPoolExecutor(
+                    max_workers=self.bemt_workers,
+                    mp_context=mp.get_context("spawn"),
+                    initializer=connect_worker if shared_cuda else None,
+                    initargs=(service.address, service.authkey) if shared_cuda else (),
+                ) as executor,
+            ):
                 futures = {
-                    executor.submit(_bemt_worker, (index, self._make_worker_config(candidate.geometry))): candidate
+                    executor.submit(
+                        _bemt_worker,
+                        (index, self._make_worker_config(candidate.geometry)),
+                    ): candidate
                     for index, candidate in enumerate(ready)
                 }
                 for completed, future in enumerate(as_completed(futures), start=1):
@@ -1573,7 +1633,9 @@ class ProblemOutputs:
                     else:
                         solve_bemt(candidate, result)
                     _report_bemt_progress(
-                        label=stage_label, completed=completed, total=len(ready),
+                        label=stage_label,
+                        completed=completed,
+                        total=len(ready),
                         errors=sum(
                             item.error is not None and not item.thrust_failure
                             for item in ready
@@ -1946,6 +2008,7 @@ class ProblemOutputs:
         simulation = getattr(self, "simulation", None)
         options = {"recover_displacement": False}
         from ...Analyze._stress_service import shared_stress_device
+
         if shared_stress_device() is not None:
             options["recovery_device"] = shared_stress_device()
         elif simulation is not None and torch.device(simulation.device).type == "cpu":
@@ -2096,16 +2159,19 @@ class ProblemOutputs:
 
     def _make_worker_config(self, geometry):
         return _BemtWorkerConfig(
-            geometry=geometry, environment_state=asdict(self.environment),
-            sim_device=str(self.simulation.device),
+            geometry=geometry,
+            environment_state=asdict(self.environment),
             sim_revolutions=self.simulation.revolutions,
             sim_timesteps=self.simulation.timesteps_per_revolution,
-            rpm=self.rpm, rpm_bounds=self.rpm_bounds,
+            rpm=self.rpm,
+            rpm_bounds=self.rpm_bounds,
             rpm_search_mode=self.rpm_search_mode,
             rpm_search_tolerance=self.rpm_search_tolerance,
             rpm_search_max_iterations=self.rpm_search_max_iterations,
-            advance_ratios=self.advance_ratios, v_inf=self.v_inf,
-            min_thrust=self.min_thrust, bemt_polar_workers=self.bemt_polar_workers,
+            advance_ratios=self.advance_ratios,
+            v_inf=self.v_inf,
+            min_thrust=self.min_thrust,
+            bemt_polar_workers=self.bemt_polar_workers,
             neuralfoil_device=self.neuralfoil_device,
         )
 
@@ -2165,7 +2231,9 @@ class ProblemOutputs:
             target = self.min_thrust[index]
             lower, upper = float(self.rpm_bounds[0]), float(self.rpm_bounds[1])
             geom = getattr(propeller, "geometry", None)
-            nominal = float(self.rpm if geom is None else geom.get("design_rpm", self.rpm))
+            nominal = float(
+                self.rpm if geom is None else geom.get("design_rpm", self.rpm)
+            )
 
             def margin(rpm):
                 _, performance = evaluate(rpm)
@@ -2179,7 +2247,9 @@ class ProblemOutputs:
                     pred_m = margin(pred_lower) if pred_lower > lower else margin(lower)
                     if pred_m >= 0.0:
                         upper, upper_m = (
-                            (pred_lower, pred_m) if pred_lower > lower else (lower, pred_m)
+                            (pred_lower, pred_m)
+                            if pred_lower > lower
+                            else (lower, pred_m)
                         )
                         lower_m = margin(lower) if upper > lower else pred_m
                         if lower_m >= 0.0:
@@ -2201,7 +2271,9 @@ class ProblemOutputs:
                     pred_m = margin(pred_upper) if pred_upper < upper else margin(upper)
                     if pred_m >= 0.0:
                         upper, upper_m = (
-                            (pred_upper, pred_m) if pred_upper < upper else (upper, pred_m)
+                            (pred_upper, pred_m)
+                            if pred_upper < upper
+                            else (upper, pred_m)
                         )
                         upper = self._refine_rpm_bracket(
                             lower, upper, lower_m, upper_m, margin
@@ -2324,16 +2396,22 @@ class ProblemOutputs:
         if self.rpm_bounds is not None:
             lower, upper = float(self.rpm_bounds[0]), float(self.rpm_bounds[1])
             geom = getattr(propeller, "geometry", None)
-            nominal = float(self.rpm if geom is None else geom.get("design_rpm", self.rpm))
+            nominal = float(
+                self.rpm if geom is None else geom.get("design_rpm", self.rpm)
+            )
             if lower < nominal < upper:
                 nom_margin = margin(nominal)
                 if nom_margin >= 0.0:
                     upper, upper_margin = nominal, nom_margin
-                    pred_lower = max(lower, nominal / np.sqrt(max(1.0 + nom_margin, 1e-4)))
+                    pred_lower = max(
+                        lower, nominal / np.sqrt(max(1.0 + nom_margin, 1e-4))
+                    )
                     pred_m = margin(pred_lower) if pred_lower > lower else margin(lower)
                     if pred_m >= 0.0:
                         upper, upper_margin = (
-                            (pred_lower, pred_m) if pred_lower > lower else (lower, pred_m)
+                            (pred_lower, pred_m)
+                            if pred_lower > lower
+                            else (lower, pred_m)
                         )
                         lower_m = margin(lower) if upper > lower else pred_m
                         if lower_m >= 0.0:
@@ -2349,11 +2427,15 @@ class ProblemOutputs:
                         )
                 else:
                     lower, lower_margin = nominal, nom_margin
-                    pred_upper = min(upper, nominal / np.sqrt(max(1.0 + nom_margin, 1e-4)))
+                    pred_upper = min(
+                        upper, nominal / np.sqrt(max(1.0 + nom_margin, 1e-4))
+                    )
                     pred_m = margin(pred_upper) if pred_upper < upper else margin(upper)
                     if pred_m >= 0.0:
                         upper, upper_margin = (
-                            (pred_upper, pred_m) if pred_upper < upper else (upper, pred_m)
+                            (pred_upper, pred_m)
+                            if pred_upper < upper
+                            else (upper, pred_m)
                         )
                         rpm = self._refine_rpm_bracket(
                             lower, upper, lower_margin, upper_margin, margin
@@ -2469,8 +2551,11 @@ class ProblemOutputs:
                 r_tip=tip_radius,
                 n_sections=self.n_sections,
                 n_blades=self.n_blades,
-                parametrization_kwargs={key: value for key, value in self.parametrization_kwargs.items()
-                                        if key not in {"thickness_parametrization", "sweep_rake"}},
+                parametrization_kwargs={
+                    key: value
+                    for key, value in self.parametrization_kwargs.items()
+                    if key not in {"thickness_parametrization", "sweep_rake"}
+                },
                 n_airfoils=self.n_airfoils,
                 airfoil_interpolation=self.airfoil_interpolation,
             )
@@ -2482,19 +2567,29 @@ class ProblemOutputs:
                 generated = generated[0]
             blade_dict = dict(generated)
         if thickness_parameters is not None:
-            span = (np.asarray(blade_dict["r"])-hub_radius)/(tip_radius-hub_radius)
-            targets = thickness_ratio(np.clip(span, 0., 1.), thickness_parameters,
-                                      family=self.parametrization_kwargs["thickness_parametrization"])
+            span = (np.asarray(blade_dict["r"]) - hub_radius) / (
+                tip_radius - hub_radius
+            )
+            targets = thickness_ratio(
+                np.clip(span, 0.0, 1.0),
+                thickness_parameters,
+                family=self.parametrization_kwargs["thickness_parametrization"],
+            )
             blade_dict["airfoils"] = scale_airfoils(blade_dict["airfoils"], targets)
             # Centroid placement must use the final scaled profiles.
             blade_dict["sweep"], blade_dict["rake"] = _centroid_aligned_sweep_and_rake(
-                airfoils=blade_dict["airfoils"], chords=blade_dict["chord"], twists=blade_dict["twist"])
+                airfoils=blade_dict["airfoils"],
+                chords=blade_dict["chord"],
+                twists=blade_dict["twist"],
+            )
         if self.parametrization in {"apc_bezier", "apc_continuous"}:
             blade_dict = extend_hub_section_with_ellipses(blade_dict)
             if self.parametrization_kwargs.get("twist_parametrization") == "peak_tail":
                 blade_dict["twist"] = _apc_peak_tail_twist_distribution(
-                    blade_dict["r"], shape_parameters[-4:],
-                    r_hub=hub_radius, r_tip=tip_radius,
+                    blade_dict["r"],
+                    shape_parameters[-4:],
+                    r_hub=hub_radius,
+                    r_tip=tip_radius,
                 )
         if self.parametrization == "area_spline":
             blade_dict = self._align_sections_midchord(blade_dict)
@@ -2509,9 +2604,15 @@ class ProblemOutputs:
         )
         blade_dict["design_rpm"] = float(rpm)
         if thickness_parameters is not None:
-            blade_dict["metadata"]["thickness"] = distribution_metadata(thickness_parameters, self.parametrization_kwargs)
-            blade_dict["metadata"]["airfoil"]["decoder_n_points"] = blade_dict["metadata"]["airfoil"]["n_points"]
-            blade_dict["metadata"]["airfoil"]["n_points"] = int(np.asarray(blade_dict["airfoils"]).shape[1])
+            blade_dict["metadata"]["thickness"] = distribution_metadata(
+                thickness_parameters, self.parametrization_kwargs
+            )
+            blade_dict["metadata"]["airfoil"]["decoder_n_points"] = blade_dict[
+                "metadata"
+            ]["airfoil"]["n_points"]
+            blade_dict["metadata"]["airfoil"]["n_points"] = int(
+                np.asarray(blade_dict["airfoils"]).shape[1]
+            )
         return blade_dict
 
     def _parametrization_metadata(
@@ -3421,7 +3522,9 @@ def _apc_peak_tail_twist_distribution(
     tip = min(tip, peak)
     span = (np.asarray(radii, dtype=float) - r_hub) / (r_tip - r_hub)
     inner_span = peak_span + r_hub / (r_tip - r_hub)
-    u = np.clip(np.asarray(radii, dtype=float) / ((r_tip - r_hub) * inner_span), 0.0, 1.0)
+    u = np.clip(
+        np.asarray(radii, dtype=float) / ((r_tip - r_hub) * inner_span), 0.0, 1.0
+    )
     peak_slope = -exponent * (peak - tip) / (1.0 - peak_span)
     inner = (-2.0 * u**3 + 3.0 * u**2) * peak + (u**3 - u**2) * inner_span * peak_slope
     v = np.clip((span - peak_span) / (1.0 - peak_span), 0.0, 1.0)

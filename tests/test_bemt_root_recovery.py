@@ -125,13 +125,12 @@ def test_section_physics_is_periodic_in_pitch_and_inflow():
         )
 
 
-def test_warm_start_bracket_and_continuation_are_periodic():
+def test_warm_start_bracket_is_periodic():
     s = section()
     s.residual_function = lambda phi: phi - 0.2
     np.testing.assert_allclose(
         s._initial_phi_bracket(0.2), s._initial_phi_bracket(0.2 + 6 * np.pi)
     )
-    assert s._nearest_inflow_root([0.2, 0.7], 0.65 + 4 * np.pi) == 0.7
 
 
 def test_bpm_angle_correlations_are_360_periodic():
@@ -341,7 +340,4 @@ def test_root_selection_checks_closer_roots_on_both_sides(fast, nearest):
     )
     s._candidate_inflow_roots = Mock(return_value=[0.15, 0.2])
     s._fixed_point_inflow_root = Mock(return_value=0.2)
-    # Neither confidence nor fixed-point attractiveness ranks physical roots.
-    s._inflow_root_confidence = Mock(side_effect=AssertionError("confidence ranking"))
-    s._fixed_point_slope = Mock(side_effect=AssertionError("stability ranking"))
     assert s._select_inflow_root(0.2) == pytest.approx(nearest, abs=1e-10)

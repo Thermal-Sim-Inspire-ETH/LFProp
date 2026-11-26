@@ -23,7 +23,6 @@ def constant_section(cl):
         n_blades=2,
     )
     s.airfoil_coefficients = Mock(return_value=(cl, 0.01, 0.0))
-    s._inflow_root_confidence = Mock(return_value=1.0)
     return s
 
 

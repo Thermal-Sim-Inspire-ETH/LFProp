@@ -63,17 +63,9 @@ validation/apc_pipeline_export/*
 !validation/apc_pipeline_export/*.py
 !validation/apc_pipeline_export/README.txt
 
-# Keep the standalone thickness implementation with the SDSC generator.
-!Datasets/
-Datasets/*
-!Datasets/SDSC/
-Datasets/SDSC/*
-!Datasets/SDSC/thickness.py
-
 # Retain the regression checks for the new parametrization.
 !tests/
 tests/*
 !tests/test_thickness_parametrization.py
-!tests/test_sdsc_v7_parallel.py
-
+!tests/test_generate_sdsc.py
 !tests/test_sweep_rake_parametrization.py

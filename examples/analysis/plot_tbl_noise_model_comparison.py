@@ -3,10 +3,8 @@
 from pathlib import Path
 
 import numpy as np
-import scienceplots  # noqa: F401 - registers the Matplotlib styles
 import torch
-from cycler import cycler
-from matplotlib import colormaps, rcParams, style
+from matplotlib import colormaps
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
@@ -22,6 +20,7 @@ from LFProp.Analyze import (
     spl_spectrum_to_overall_level,
 )
 from LFProp.geometry import load_propeller_geometry
+from LFProp.plot_style import apply_plot_style
 
 GEOMETRY_PATH = Path("Data/10x7E.pkl")
 OUTPUT_DIRECTORY = Path("Figures")
@@ -52,15 +51,13 @@ THIRD_OCTAVE_BANDS_HZ = np.column_stack(
 
 
 def _configure_plotting() -> tuple[tuple[float, float, float], ...]:
-    style.use(["science", "no-latex"])
-    rcParams.update(
-        {
-            "font.size": 12,
+
+    apply_plot_style(
+        **{
             "axes.labelsize": 12,
             "xtick.labelsize": 12,
             "ytick.labelsize": 12,
             "legend.fontsize": 12,
-            "axes.prop_cycle": cycler(color=colormaps["Set1"].colors),
         }
     )
     return colormaps["Set1"].colors

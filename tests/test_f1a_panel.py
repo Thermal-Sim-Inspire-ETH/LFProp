@@ -79,7 +79,7 @@ def test_surface_thickness_matches_differentiated_monopole_potential(case):
 
     def potential(dt):
         angle = torch.tensor(omega * dt, dtype=torch.float64)
-        rot = Kinematics.rotating_to_global_frame_rotation_matrix(angle)
+        rot = Kinematics.global_to_rotating_frame_rotation_matrix(angle).transpose(-2, -1)
         pos = y @ rot.T
         vel = torch.linalg.cross(w.expand_as(pos), pos)
         distance = observer[0].double().cpu() - pos

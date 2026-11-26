@@ -7,7 +7,6 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-import scienceplots  # noqa: F401
 from matplotlib.patches import Polygon
 
 from LFProp import Propeller
@@ -18,6 +17,7 @@ from LFProp.Analyze.acoustic_metrics import (
 )
 from LFProp.Analyze.observers import fibonacci_downward_hemisphere
 from LFProp.geometry import load_propeller_geometry
+from LFProp.plot_style import apply_plot_style
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = Path(__file__).with_name("plots")
@@ -170,10 +170,8 @@ def render_blade(axis, geometry):
 
 
 def main():
-    plt.style.use(["science", "no-latex"])
-    plt.rcParams.update(
-        {"font.size": 12, "axes.prop_cycle": plt.cycler(color=plt.cm.Set1.colors)}
-    )
+
+    apply_plot_style()
     results = calculate()
     geometry = load_propeller_geometry(ROOT / "Data" / "10x7E.pkl")
     theta = np.deg2rad(ELEVATION)

@@ -1,6 +1,5 @@
 """Method-local adapters using LFProp solvers and bundled PropGen inference."""
 
-import pickle
 import tomllib
 import warnings
 from copy import deepcopy
@@ -14,15 +13,6 @@ import torch
 import evaluate_blade_dataset as sdsc
 from LFProp.Optimize.common import problem as problem_module
 from LFProp.Optimize.common.launcher import _build_configured_problem
-
-
-def save_pickle(path, value):
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    with temporary.open("wb") as stream:
-        pickle.dump(value, stream, protocol=pickle.HIGHEST_PROTOCOL)
-    temporary.replace(path)
 
 
 def build_problem(path):
@@ -290,7 +280,7 @@ class PhysicalEvaluator:
             G=values[2:],
             global_evaluation=self.counts["total_evaluations"],
         )
-        save_pickle(self.output / f"blade_{identifier:06d}.pkl", record)
+        sdsc.write_result(record, self.output / f"blade_{identifier:06d}.pkl")
         candidate = dict(
             id=identifier,
             geometry=geometry,

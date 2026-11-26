@@ -8,16 +8,17 @@ import numpy as np
 import torch
 
 from ..acoustic_metrics import (
-    a_weighting_db,
-    spl_spectrum_to_overall_level,
     time_domain_to_spl_spectrum,
 )
 from ..kinematics import Kinematics
 from ._common import (
     ArrayLike,
     PathInput,
+    merge_batch_attributes,
     normalize_observer_batch_size,
     observer_tensor,
+    run_in_observer_batches,
+    set_weighted_levels,
 )
 from ._retarded_geometry import (
     _calculate_source_reception_times,
@@ -509,26 +510,14 @@ class F1A:
             requested_observer_count=requested_observer_count,
             batch_size=batch_size,
         )
-        batch_results = []
-        for start in range(0, int(observer_values.shape[0]), batch_size):
-            observer_batch = observer_values[start : start + batch_size]
-            self._run_observer_batch(
-                observer_batch,
-                requested_duration=requested_duration,
-                requested_observer_count=requested_observer_count,
-                retain_source_terms=retain_source_terms,
-                forced_observer_rotations=observer_rotations,
-            )
-            batch_results.append(
-                self._snapshot_batch_results(
-                    retain_source_terms=retain_source_terms,
-                )
-            )
-
-        self._merge_batch_results(
+        run_in_observer_batches(
+            self,
             observer_values,
-            batch_results,
+            batch_size,
+            requested_duration=requested_duration,
+            requested_observer_count=requested_observer_count,
             retain_source_terms=retain_source_terms,
+            forced_observer_rotations=observer_rotations,
         )
 
     def _reset_results(self) -> None:
@@ -648,18 +637,7 @@ class F1A:
             self.environment.p_ref,
             time_dim=1,
         )
-        self.spl_a = self.spl + a_weighting_db(self.frequencies)[None, :]
-        self.ospl = spl_spectrum_to_overall_level(
-            self.spl,
-            self.frequencies,
-            frequency_dim=1,
-        )
-        self.oaspl = spl_spectrum_to_overall_level(
-            self.spl,
-            self.frequencies,
-            weighted=True,
-            frequency_dim=1,
-        )
+        set_weighted_levels(self)
 
         if retain_source_terms:
             self.source_p_m = source_pressure[..., 0]
@@ -728,41 +706,16 @@ class F1A:
         self.sample_spacing = float(first["sample_spacing"])
         self.frequencies = first["frequencies"]
 
-        self.source_reception_times = torch.cat(
-            [result["source_reception_times"] for result in batch_results],
-            dim=3,
-        )
-        self.observer_times = torch.cat(
-            [result["observer_times"] for result in batch_results],
-            dim=0,
-        )
-        self.p_m = torch.cat([result["p_m"] for result in batch_results], dim=0)
-        self.p_d = torch.cat([result["p_d"] for result in batch_results], dim=0)
-        self.p_tot = torch.cat(
-            [result["p_tot"] for result in batch_results],
-            dim=0,
-        )
-        self.spl = torch.cat([result["spl"] for result in batch_results], dim=0)
-        self.spl_a = torch.cat(
-            [result["spl_a"] for result in batch_results],
-            dim=0,
-        )
-        self.ospl = torch.cat(
-            [result["ospl"] for result in batch_results],
-            dim=0,
-        )
-        self.oaspl = torch.cat(
-            [result["oaspl"] for result in batch_results],
+        merge_batch_attributes(self, batch_results, ("source_reception_times",), dim=3)
+        merge_batch_attributes(
+            self,
+            batch_results,
+            ("observer_times", "p_m", "p_d", "p_tot", "spl", "spl_a", "ospl", "oaspl"),
             dim=0,
         )
         if retain_source_terms:
-            self.source_p_m = torch.cat(
-                [result["source_p_m"] for result in batch_results],
-                dim=3,
-            )
-            self.source_p_d = torch.cat(
-                [result["source_p_d"] for result in batch_results],
-                dim=3,
+            merge_batch_attributes(
+                self, batch_results, ("source_p_m", "source_p_d"), dim=3
             )
         else:
             self.source_p_m = None

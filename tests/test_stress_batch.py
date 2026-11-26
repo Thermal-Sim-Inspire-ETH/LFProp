@@ -9,7 +9,7 @@ import pandas as pd
 
 from LFProp.Analyze import BladeStressCalculator, EnrichedBladeModel
 from LFProp.Analyze._structural_pressure import operating_cases, surface_pressure_batch
-from LFProp.Optimize.problem import ProblemOutputs
+from LFProp.Optimize.common.problem import ProblemOutputs
 
 
 def calculator():
@@ -203,7 +203,7 @@ class StressBatchTests(unittest.TestCase):
         propeller = object()
         sources = [object(), object(), object()]
         expected = [object(), object(), object()]
-        with patch("LFProp.Optimize.problem.BladeStressCalculator") as factory:
+        with patch("LFProp.Optimize.common.problem.BladeStressCalculator") as factory:
             factory.return_value.compute_enriched_stress_batch.return_value = expected
             problem._register_stress_conditions(propeller, sources)
             factory.assert_not_called()
@@ -277,7 +277,7 @@ def test_thrust_failure_never_prepares_stress_in_serial_or_population():
         problem._evaluate_operating_point = Mock()
         problem._evaluate_acoustic_batch = Mock()
         problem._notify_candidate = Mock()
-        with patch("LFProp.Optimize.problem.Propeller"):
+        with patch("LFProp.Optimize.common.problem.Propeller"):
             output = problem(torch.zeros((count, 1)))
         problem._select_rpm_for_thrust.assert_called()
         problem._register_stress_conditions.assert_not_called()
@@ -335,7 +335,7 @@ def test_population_rejection_counter_includes_all_failure_stages(capsys):
     )
     problem._evaluate_acoustic_batch = Mock(side_effect=acoustics)
     problem._finalize_population_candidate = Mock(side_effect=finalize)
-    with patch("LFProp.Optimize.problem.Propeller"):
+    with patch("LFProp.Optimize.common.problem.Propeller"):
         problem._evaluate_population(
             torch.zeros((6, 1)), run_index=1, generation=1, evaluation_start=0
         )

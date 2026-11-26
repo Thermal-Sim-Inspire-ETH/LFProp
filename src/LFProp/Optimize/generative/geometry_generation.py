@@ -522,23 +522,39 @@ def generate_blade_dict(
     """
     if parametrization_kwargs is None:
         parametrization_kwargs = {}
-    from .thickness import enabled, thickness_ratio, scale_airfoils
+    from .thickness import enabled, scale_airfoils, thickness_ratio
+
     if enabled(parametrization_kwargs):
         values = np.atleast_2d(np.asarray(x, dtype=float))
         options = dict(parametrization_kwargs)
         options.pop("thickness_parametrization")
         generated = generate_blade_dict(
-            values[:, :-5], parametrization=parametrization, gan=gan,
-            r_hub=r_hub, r_tip=r_tip, n_sections=n_sections, n_blades=n_blades,
-            parametrization_kwargs=options, hub_geometry_key=hub_geometry_key,
-            n_airfoils=n_airfoils, airfoil_interpolation=airfoil_interpolation)
+            values[:, :-5],
+            parametrization=parametrization,
+            gan=gan,
+            r_hub=r_hub,
+            r_tip=r_tip,
+            n_sections=n_sections,
+            n_blades=n_blades,
+            parametrization_kwargs=options,
+            hub_geometry_key=hub_geometry_key,
+            n_airfoils=n_airfoils,
+            airfoil_interpolation=airfoil_interpolation,
+        )
         blades = generated if isinstance(generated, list) else [generated]
         for blade, parameters in zip(blades, values[:, -5:], strict=True):
-            span = (np.asarray(blade["r"])-r_hub)/(r_tip-r_hub)
-            blade["airfoils"] = scale_airfoils(blade["airfoils"], thickness_ratio(
-                span, parameters, family=parametrization_kwargs["thickness_parametrization"]))
+            span = (np.asarray(blade["r"]) - r_hub) / (r_tip - r_hub)
+            blade["airfoils"] = scale_airfoils(
+                blade["airfoils"],
+                thickness_ratio(
+                    span,
+                    parameters,
+                    family=parametrization_kwargs["thickness_parametrization"],
+                ),
+            )
             blade["sweep"], blade["rake"] = _centroid_aligned_sweep_and_rake(
-                airfoils=blade["airfoils"], chords=blade["chord"], twists=blade["twist"])
+                airfoils=blade["airfoils"], chords=blade["chord"], twists=blade["twist"]
+            )
         return blades[0] if len(blades) == 1 else blades
     if hub_geometry_key not in HUB_GEOMETRY_TYPES:
         valid_keys = ", ".join(sorted(HUB_GEOMETRY_TYPES))

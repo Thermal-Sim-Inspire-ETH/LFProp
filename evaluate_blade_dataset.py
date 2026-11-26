@@ -247,11 +247,16 @@ def evaluate_blade(problem, blade, *, operating_point=None, operating_points=Non
                 rpm, cases, _ = problem._select_rpm_for_thrust(propeller)
             else:
                 cache = problem_module.BEMTAerodynamicCache(problem.neuralfoil_device)
-                cases = [problem_module.BEMT(
-                    propeller=propeller, rpm=float(point_rpm), J=float(ratio),
-                    polar_workers=problem.bemt_polar_workers,
-                    aerodynamic_cache=cache,
-                ) for point_rpm, ratio in operating_points]
+                cases = [
+                    problem_module.BEMT(
+                        propeller=propeller,
+                        rpm=float(point_rpm),
+                        J=float(ratio),
+                        polar_workers=problem.bemt_polar_workers,
+                        aerodynamic_cache=cache,
+                    )
+                    for point_rpm, ratio in operating_points
+                ]
                 rpm = float(operating_points[0][0])
             # An infeasible upper search endpoint may be one batched BEMT
             # without boundary-layer data; downstream solvers need scalar cases.
@@ -271,10 +276,14 @@ def evaluate_blade(problem, blade, *, operating_point=None, operating_points=Non
             record["operating_rpm"] = float(rpm)
             problem._register_stress_conditions(propeller, cases)
             try:
-                ratios = [ratio for _, ratio in operating_points] if operating_points is not None else (
-                    np.zeros(len(cases))
-                    if problem.advance_ratios is None
-                    else problem.advance_ratios
+                ratios = (
+                    [ratio for _, ratio in operating_points]
+                    if operating_points is not None
+                    else (
+                        np.zeros(len(cases))
+                        if problem.advance_ratios is None
+                        else problem.advance_ratios
+                    )
                 )
                 for case, ratio in zip(cases, ratios, strict=True):
                     capture_point(
@@ -363,6 +372,15 @@ DEFAULT_TRANSFER_DIR = Path(
 def file_digest(path):
     with path.open("rb") as handle:
         return hashlib.file_digest(handle, "sha256").digest()
+
+
+def write_result(record, destination):
+    """Pickle atomically so an interrupted run never leaves a partial result."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_suffix(destination.suffix + ".tmp")
+    with temporary.open("wb") as handle:
+        pickle.dump(record, handle, protocol=pickle.HIGHEST_PROTOCOL)
+    temporary.replace(destination)
 
 
 def transfer_result(source, directory):
@@ -468,10 +486,7 @@ def main():
                 simulation=snapshot(problem.simulation),
                 observers=snapshot(problem.r_observers),
             )
-            temporary = destination.with_suffix(".pkl.tmp")
-            with temporary.open("wb") as handle:
-                pickle.dump(record, handle, protocol=pickle.HIGHEST_PROTOCOL)
-            temporary.replace(destination)
+            write_result(record, destination)
             transfer_result(destination, args.transfer_dir)
             progress.update(1)
             progress.set_postfix(blade=index, status=record["status"], refresh=False)

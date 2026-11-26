@@ -34,7 +34,8 @@ import neuralfoil as nf
 from aerosandbox.modeling.splines.hermite import cosine_hermite_patch
 
 
-def apply_aero_corrections(airfoil, alpha, Re, mach, nf_aero):
+def apply_aero_corrections(airfoil, alpha, Re, mach, nf_aero, max_thickness=None):
+    """Correct raw outputs; ``max_thickness`` skips remeasuring a known airfoil."""
     CL = nf_aero["CL"]
     CD = nf_aero["CD"] * 1.0
     CM = nf_aero["CM"]
@@ -96,7 +97,7 @@ def apply_aero_corrections(airfoil, alpha, Re, mach, nf_aero):
     )
     cla_supersonic_ratio_factor = np.blend((mach - 1) / 0.1, 4 / (2 * np.pi), 1)
     CL = CL * buffet_factor * cla_supersonic_ratio_factor
-    t_over_c = airfoil.max_thickness()
+    t_over_c = airfoil.max_thickness() if max_thickness is None else max_thickness
     CD_wave = np.where(
         mach < mach_crit,
         0,

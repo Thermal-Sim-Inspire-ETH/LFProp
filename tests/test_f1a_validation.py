@@ -83,10 +83,6 @@ def _potential_oracle(
         * _derivative(first_thickness_potential, time)
     )
 
-    def convected_direction(t: torch.Tensor) -> torch.Tensor:
-        local_direction, _, local_factor, local_inverse_distance = geometry(t)
-        return local_factor * local_inverse_distance * local_direction
-
     load = _rotating_load(time, omega)
     load_derivative = _derivative(lambda t: _rotating_load(t, omega), time)
     loading_vector = convective_factor * inv_convected_distance * direction

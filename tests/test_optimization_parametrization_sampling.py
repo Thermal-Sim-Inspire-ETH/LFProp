@@ -4,13 +4,13 @@ from math import comb
 
 import numpy as np
 
-from LFProp.Optimize.design_space import generate_bounds
-from LFProp.Optimize.geometry_generation import extend_hub_section_with_ellipses
-from LFProp.Optimize.plotting import (
+from LFProp.Optimize.generative.design_space import generate_bounds
+from LFProp.Optimize.generative.geometry_generation import extend_hub_section_with_ellipses
+from LFProp.Optimize.common.plotting import (
     build_optimized_blade_section_mesh_numpy,
     sample_parametrized_chord_twist,
 )
-from LFProp.Optimize.problem import (
+from LFProp.Optimize.common.problem import (
     APC_CONTINUOUS_LOG_Q_BASELINE,
     ProblemOutputs,
     _apc_continuous_chord_distribution,

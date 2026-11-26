@@ -3,14 +3,14 @@
 from pathlib import Path
 
 import numpy as np
-import scienceplots  # noqa: F401 - registers the Matplotlib styles
-from matplotlib import colormaps, rcParams, style
+from matplotlib import colormaps
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
 from LFProp import Propeller
 from LFProp.Analyze import BEMT, Environment, Simulation
 from LFProp.geometry import load_propeller_geometry
+from LFProp.plot_style import apply_plot_style
 
 GEOMETRY_PATH = Path("Data/10x7E.pkl")
 OUTPUT_PATHS = (
@@ -63,10 +63,9 @@ def prandtl_factors() -> tuple[
 
 
 def main() -> None:
-    style.use(["science", "no-latex"])
-    rcParams.update(
-        {
-            "font.size": 12,
+
+    apply_plot_style(
+        **{
             "axes.labelsize": 12,
             "xtick.labelsize": 12,
             "ytick.labelsize": 12,
