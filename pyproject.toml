@@ -18,6 +18,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+pipeline = [
+    "manifold3d>=3.5.2",
+    "pymeshlab>=2025.7",
+    "pyvista>=0.47.1",
+    "trimesh>=4.11.3",
+]
 gan-ffd = [
     "trimesh>=4.11.3",
     "networkx>=3.4",
@@ -42,6 +48,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.package-data]
 "LFProp._vendor.propgen" = ["*.json", "*.md"]
+"LFProp._vendor.apc_geometry" = ["*.json", "*.md"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

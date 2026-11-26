@@ -24,6 +24,17 @@ PropGen compatibility code and APC-trained V9D checkpoint; install with
 For transfer to another computer, see [MIGRATION.md](MIGRATION.md), including
 the local datasets and external model checkpoints that Git does not contain.
 
+## APC geometry export
+
+The [APC pipeline tools](validation/apc_pipeline_export/README.txt) run from
+LFProp's local `Data/` catalog with `uv sync --frozen --extra pipeline`.
+Supply `--hub-heights-json` to the exporter to use measured hub thicknesses
+in the first export. The height CSV mapper works directly from the local PE0
+catalog; an earlier export is not required. PropKit is not needed for export
+or hub regeneration. The historical geometry audit is outside this workflow.
+The separate generative optimizer still uses the external PropGen airfoil
+checkpoint configured in `optimization_config.toml`.
+
 ## Install with uv
 
 LFProp requires Python 3.12 or newer. Install
@@ -166,6 +177,34 @@ variables. Replay older five-parameter vectors with their original family,
 slope, not a shoulder thickness. Both families retain 28-variable layouts in
 the current chord/twist configuration, so the saved family must be preserved.
 
+Optional sweep and rake controls can be enabled on `ProblemOutputs` through
+its existing parametrization options (including TOML configuration):
+
+```toml
+[problem.parametrization_kwargs.sweep_rake]
+family = "quartic_midchord"
+sweep_bounds = [-0.15, 0.15]
+rake_bounds = [-0.10, 0.10]
+```
+
+Omit this table to preserve every existing parametrization's variable layout
+and native offsets. When enabled, ten controls follow all native shape and
+thickness variables, before the optional tip radius: five sweep controls, then
+five rake controls. Bounds are dimensionless fractions of tip radius; each
+option accepts one common pair or five individual pairs. The example bounds
+are configurable search limits, not fitted APC confidence limits.
+
+For `s=(r-r_hub)/(R-r_hub)` and quartic Bernstein basis functions `B_j(s)`, the
+layer sets `sweep=0.5*c*cos(twist)+R*sum(a_j*B_j)` and
+`rake=0.5*c*sin(twist)+R*sum(b_j*B_j)`. Thus zero controls place the geometric
+mid-chord on the radial axis; they do not restore a native centroid alignment.
+The offsets replace native placement after thickness scaling, hub extension,
+planform normalization and FFD. Buried hub sections use the root displacement
+without polynomial extrapolation. An FFD candidate uses its final tip radius.
+Exported metadata records the law, controls and radii for reconstruction and
+plot oversampling. This layer belongs to `ProblemOutputs`; standalone native
+`generate_bounds` and `generate_blade_dict` retain their original contracts.
+
 With the current settings the 28-variable optimization vector contains eight
 GAN latent coordinates, ten chord coordinates (eight shape, one turning point,
 one progression root ratio), four twist coordinates, five thickness controls,
@@ -173,6 +212,24 @@ and tip radius. Root chord remains fixed at 0.02032 m. RPM is solved to match
 reference thrust for each configured advance ratio; it is not a design variable.
 SDSC generation also samples the five thickness controls through LHS; its own
 chord law retains nine Bernstein offsets and an optimized root chord.
+
+For parallel SDSC v7 evaluation, run from the repository root:
+
+```bash
+MPLCONFIGDIR=/tmp/lfprop-mpl .venv/bin/python -u generate_sdsc_v7.py \
+  --count 100000 --seed 0 --workers 48 --threads-per-worker 1
+```
+
+This uses 48 independent CPU blade-evaluation processes, with one numerical
+thread per process, CPU NeuralFoil, and no nested solver workers. Each process
+loads its evaluator once and writes indexed results to local staging; the parent
+publishes verified copies to the configured NAS destination. All samples come
+from one deterministic joint LHS design, so changing worker count does not
+change sample indices or vectors. Completed files are skipped on resume and
+completed local files survive transfer failures. Keep total count, seed,
+sampling bounds, model, and generator/evaluator code unchanged to resume an
+existing manifest. The default remains `--workers 1` unless explicitly set.
+Use `--limit 10` for a short check without changing the full LHS design.
 
 Set `reference_blade_path` and `reference_rpm` under `[problem]` to evaluate a
 reference propeller with the active solver and observer settings before the

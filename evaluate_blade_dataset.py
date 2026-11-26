@@ -126,8 +126,16 @@ def build_problem(config_path):
     return problem, config
 
 
-def evaluate_blade(problem, blade):
-    """Evaluate physical quantities using the configured RPM selection and solvers."""
+def evaluate_blade(problem, blade, *, operating_point=None, operating_points=None):
+    """Evaluate physical quantities using the configured RPM selection and solvers.
+
+    Pass ``operating_point=(rpm, J)`` or a sequence ``operating_points`` of
+    such pairs to bypass the RPM search; all points share one stress batch.
+    """
+    if operating_point is not None:
+        if operating_points is not None:
+            raise ValueError("Pass operating_point or operating_points, not both.")
+        operating_points = [operating_point]
     record = {
         "geometry": copy.deepcopy(blade),
         "bemt": [],
@@ -235,7 +243,16 @@ def evaluate_blade(problem, blade):
             simulation=problem.simulation,
         )
         try:
-            rpm, cases, _ = problem._select_rpm_for_thrust(propeller)
+            if operating_points is None:
+                rpm, cases, _ = problem._select_rpm_for_thrust(propeller)
+            else:
+                cache = problem_module.BEMTAerodynamicCache(problem.neuralfoil_device)
+                cases = [problem_module.BEMT(
+                    propeller=propeller, rpm=float(point_rpm), J=float(ratio),
+                    polar_workers=problem.bemt_polar_workers,
+                    aerodynamic_cache=cache,
+                ) for point_rpm, ratio in operating_points]
+                rpm = float(operating_points[0][0])
             # An infeasible upper search endpoint may be one batched BEMT
             # without boundary-layer data; downstream solvers need scalar cases.
             if any(not case.calculate_boundary_layer for case in cases):
@@ -254,7 +271,7 @@ def evaluate_blade(problem, blade):
             record["operating_rpm"] = float(rpm)
             problem._register_stress_conditions(propeller, cases)
             try:
-                ratios = (
+                ratios = [ratio for _, ratio in operating_points] if operating_points is not None else (
                     np.zeros(len(cases))
                     if problem.advance_ratios is None
                     else problem.advance_ratios
@@ -276,7 +293,8 @@ def evaluate_blade(problem, blade):
             record["acoustics"] = [
                 acoustic_snapshot(solver) for solver in acoustic_solvers
             ]
-    _archive_objectives_and_constraints(problem, record)
+    if operating_points is None:
+        _archive_objectives_and_constraints(problem, record)
     record["elapsed_seconds"] = time.monotonic() - started
     unsolved = []
     for case_index, case in enumerate(bemts):

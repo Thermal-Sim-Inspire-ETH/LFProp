@@ -110,7 +110,15 @@ def build_optimized_blade_section_mesh_numpy(
             resampled_profiles,
             query_radii,
         )
-        if blade_dict.get("section_alignment") == "midchord":
+        offset_metadata = blade_dict.get("metadata", {}).get("sweep_rake")
+        if offset_metadata is not None:
+            from .sweep_rake import offsets
+            controls = np.r_[offset_metadata["sweep_controls_over_radius"],
+                             offset_metadata["rake_controls_over_radius"]]
+            sweep, rake = offsets(query_radii, chord, twist, controls,
+                                  offset_metadata["hub_radius_m"],
+                                  offset_metadata["tip_radius_m"])
+        elif blade_dict.get("section_alignment") == "midchord":
             theta = np.radians(twist)
             sweep = 0.5 * chord * np.cos(theta)
             rake = 0.5 * chord * np.sin(theta)
@@ -236,7 +244,7 @@ def sample_parametrized_chord_twist(
             dtype=float,
         )
         twist = _apc_peak_tail_twist_distribution(
-            parametrized_query,
+            query,
             parameters,
             r_hub=hub_radius,
             r_tip=tip_radius,
@@ -266,9 +274,10 @@ def sample_parametrized_chord_twist(
         chord[inboard] = np.interp(
             query[inboard], stored_radii, np.asarray(blade_dict["chord"], dtype=float)
         )
-        twist[inboard] = np.interp(
-            query[inboard], stored_radii, np.asarray(blade_dict["twist"], dtype=float)
-        )
+        if twist_family != "zero_hub_peak_tail":
+            twist[inboard] = np.interp(
+                query[inboard], stored_radii, np.asarray(blade_dict["twist"], dtype=float)
+            )
 
     return np.asarray(chord, dtype=float), np.asarray(twist, dtype=float)
 
@@ -374,6 +383,33 @@ class _ObjectivePoint:
         )
 
 
+def section_thickness_ratios(profiles: np.ndarray) -> np.ndarray:
+    """Measure maximum upper-minus-lower thickness relative to section chord."""
+    profiles = np.asarray(profiles, dtype=float)
+    if profiles.ndim != 3 or profiles.shape[2] != 2 or not np.isfinite(profiles).all():
+        raise ValueError("Airfoils must be finite section-by-point coordinate arrays.")
+    ratios = []
+    for profile in profiles:
+        le = int(np.argmin(profile[:, 0]))
+        sides = []
+        for side in (profile[:le+1], profile[le:]):
+            order = np.argsort(side[:, 0], kind="stable")
+            x, indices = np.unique(side[order, 0], return_index=True)
+            if len(x) < 2:
+                raise ValueError("Each airfoil surface needs at least two chord stations.")
+            sides.append((x, side[order, 1][indices]))
+        lo = max(sides[0][0][0], sides[1][0][0])
+        hi = min(sides[0][0][-1], sides[1][0][-1])
+        chord = np.ptp(profile[:, 0])
+        if hi <= lo or chord <= 0:
+            raise ValueError("Airfoil surfaces need overlapping positive chord lengths.")
+        grid = np.unique(np.concatenate([side[0] for side in sides]))
+        grid = grid[(grid >= lo) & (grid <= hi)]
+        upper, lower = [np.interp(grid, x, y) for x, y in sides]
+        ratios.append(float(np.max(np.abs(upper-lower))/chord))
+    return np.asarray(ratios)
+
+
 class LiveOptimizationPlotter:
     """Overwrite a headless optimization-progress image per population."""
 
@@ -405,7 +441,7 @@ class LiveOptimizationPlotter:
         # colorbar in a nested GridSpec next to a 3D axes: recent Matplotlib
         # versions can recursively resolve the nested axes locators while
         # saving a figure after the colorbar is replaced many times.
-        self.figure = plt.figure(figsize=(14.0, 8.0))
+        self.figure = plt.figure(figsize=(16.0, 8.0))
         self.figure.subplots_adjust(
             left=0.055,
             right=0.965,
@@ -414,16 +450,17 @@ class LiveOptimizationPlotter:
             wspace=0.24,
             hspace=0.30,
         )
-        grid = self.figure.add_gridspec(2, 2)
-        self.objective_axis = self.figure.add_subplot(grid[0, 0])
-        self.geometry_axis = self.figure.add_subplot(grid[0, 1], projection="3d")
+        grid = self.figure.add_gridspec(2, 6)
+        self.objective_axis = self.figure.add_subplot(grid[0, :3])
+        self.geometry_axis = self.figure.add_subplot(grid[0, 3:], projection="3d")
         self.geometry_axis.set_anchor("C")
         # A manually positioned axes has no GridSpec locator, so repeatedly
         # creating/removing its colorbar cannot trigger layout recursion.
         self.stress_colorbar_axis = self.figure.add_axes((0.948, 0.565, 0.012, 0.34))
         self.stress_colorbar_axis.set_visible(False)
-        self.chord_axis = self.figure.add_subplot(grid[1, 0])
-        self.twist_axis = self.figure.add_subplot(grid[1, 1])
+        self.chord_axis = self.figure.add_subplot(grid[1, :2])
+        self.twist_axis = self.figure.add_subplot(grid[1, 2:4])
+        self.thickness_axis = self.figure.add_subplot(grid[1, 4:])
         self.reset()
 
     def reset(self, run_index: int | None = None) -> None:
@@ -742,15 +779,15 @@ class LiveOptimizationPlotter:
         axis.set_title(title)
 
     def _prepare_empty_distribution_axes(self) -> None:
-        for axis, title, ylabel in (
-            (self.chord_axis, "Sehnenlängenverteilung", "Sehnenlänge [mm]"),
-            (self.twist_axis, "Verwindungsverteilung", "Verwindung [°]"),
+        for axis, ylabel in (
+            (self.chord_axis, "Chord [mm]"),
+            (self.twist_axis, "Twist [°]"),
+            (self.thickness_axis, "Thickness-to-chord ratio [%]"),
         ):
             axis.clear()
             axis.set_xlim(0.0, 1.0)
-            axis.set_xlabel("Radialposition $r/R$ [-]")
+            axis.set_xlabel("Radial position $r/R$ [-]")
             axis.set_ylabel(ylabel)
-            axis.set_title(title)
             axis.grid(True, linestyle=":", alpha=0.65)
             axis.spines[["top", "right"]].set_visible(False)
             axis.tick_params(top=False, right=False, which="both")
@@ -762,11 +799,13 @@ class LiveOptimizationPlotter:
         radii = np.asarray(event.geometry["r"], dtype=float)
         chord = np.asarray(event.geometry["chord"], dtype=float)
         twist = np.asarray(event.geometry["twist"], dtype=float)
+        thickness = section_thickness_ratios(event.geometry["airfoils"])
         if (
             radii.ndim != 1
             or radii.size < 2
             or chord.shape != radii.shape
             or twist.shape != radii.shape
+            or thickness.shape != radii.shape
         ):
             raise ValueError("r, chord, and twist must be matching 1D arrays.")
         if not all(np.all(np.isfinite(values)) for values in (radii, chord, twist)):
@@ -786,12 +825,12 @@ class LiveOptimizationPlotter:
             (
                 self.chord_axis,
                 1e3 * chord,
-                "Sehnenlängenverteilung",
-                "Sehnenlänge [mm]",
+                "Chord [mm]",
             ),
-            (self.twist_axis, twist, "Verwindungsverteilung", "Verwindung [°]"),
+            (self.twist_axis, twist, "Twist [°]"),
+            (self.thickness_axis, 100.0*thickness, "Thickness-to-chord ratio [%]"),
         )
-        for axis, values, title, ylabel in distributions:
+        for axis, values, ylabel in distributions:
             axis.clear()
             if hub_fraction > 0.0:
                 axis.axvspan(
@@ -824,22 +863,22 @@ class LiveOptimizationPlotter:
                     zorder=3,
                 )
             axis.set_xlim(0.0, 1.0)
-            axis.set_xlabel("Radialposition $r/R$ [-]")
+            axis.set_xlabel("Radial position $r/R$ [-]")
             axis.set_ylabel(ylabel)
-            axis.set_title(title)
             axis.grid(True, linestyle=":", alpha=0.65)
             axis.spines[["top", "right"]].set_visible(False)
             axis.tick_params(top=False, right=False, which="both")
             axis.margins(y=0.12)
 
         self.chord_axis.set_ylim(bottom=0.0)
+        self.thickness_axis.set_ylim(bottom=0.0)
 
     def _draw_distribution_error(self, error: Exception) -> None:
         self._prepare_empty_distribution_axes()
-        message = f"Verteilung nicht verfügbar\n{type(error).__name__}: {error}"
+        message = f"Distribution unavailable\n{type(error).__name__}: {error}"
         if len(message) > 180:
             message = message[:177] + "..."
-        for axis in (self.chord_axis, self.twist_axis):
+        for axis in (self.chord_axis, self.twist_axis, self.thickness_axis):
             axis.text(
                 0.5,
                 0.5,

@@ -55,6 +55,14 @@ validation/stress/openfoam/solver/bin/
 /Data/Base Airfoils/AirfoilGen_NACA_large_500_profiles.npz
 /Data/Base Airfoils/AirfoilGen_NACA_large_500_camber_thickness.npz
 
+# Maintain APC export scripts; generated validation outputs remain local.
+!validation/
+validation/*
+!validation/apc_pipeline_export/
+validation/apc_pipeline_export/*
+!validation/apc_pipeline_export/*.py
+!validation/apc_pipeline_export/README.txt
+
 # Keep the standalone thickness implementation with the SDSC generator.
 !Datasets/
 Datasets/*
@@ -66,3 +74,6 @@ Datasets/SDSC/*
 !tests/
 tests/*
 !tests/test_thickness_parametrization.py
+!tests/test_sdsc_v7_parallel.py
+
+!tests/test_sweep_rake_parametrization.py

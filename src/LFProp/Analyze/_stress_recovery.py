@@ -11,7 +11,10 @@ _CUDA_LOCK = Lock()
 
 def resolve_recovery_device(device):
     """Resolve auto once per preparation, preserving an explicit CPU override."""
+    from ._stress_service import shared_stress_device
     name = str(device).lower()
+    if name != "cpu" and shared_stress_device() is not None:
+        return shared_stress_device()
     if name == "cpu":
         return "cpu"
     if name != "auto" and name != "cuda" and not name.startswith("cuda:"):
@@ -121,4 +124,7 @@ class CudaStressRecovery:
 def make_stress_recovery(derivative, phi, mu, lam, device):
     if device == "cpu":
         return CpuStressRecovery(derivative, phi, mu, lam)
+    from ._stress_service import RemoteStressRecovery, shared_stress_device
+    if shared_stress_device() is not None:
+        return RemoteStressRecovery(derivative, phi, mu, lam, device)
     return CudaStressRecovery(derivative, phi, mu, lam, device)

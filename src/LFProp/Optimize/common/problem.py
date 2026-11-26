@@ -49,6 +49,7 @@ from ..generative.geometry_generation import (
     generate_blade_dict,
     radial_stations,
 )
+from . import sweep_rake
 from ..generative.thickness import enabled as thickness_enabled, thickness_ratio, scale_airfoils, distribution_metadata
 
 APC_CONTINUOUS_LOG_Q_BASELINE = np.array(
@@ -649,6 +650,12 @@ class ProblemOutputs:
                 vector. They are required by ``apc_bezier``.
             parametrization: Parametrization for blade dictionary generation (default: 'parametric').
             parametrization_kwargs: Additional keyword arguments to pass to generate_blade_dict.
+                Optional ``sweep_rake`` dictionary enables quartic mid-chord
+                offsets after native geometry generation. Its ``sweep_bounds``
+                and ``rake_bounds`` are dimensionless control bounds (pairs or
+                five pairs each). Ten controls are appended after all native
+                shape/thickness variables, before the optional tip radius.
+                Omission preserves native geometry and variable counts.
             n_airfoils: Number of GAN airfoil anchors distributed over the span.
             airfoil_interpolation: ``coordinates`` or ``latent`` span interpolation.
             pca_path: Path to PCA data file (required for 'pca' parametrization).
@@ -923,7 +930,7 @@ class ProblemOutputs:
             from ...geometry import load_propeller_geometry
             from ..deformative.ffd import FFDBox
 
-            options = dict(self.parametrization_kwargs)
+            options = sweep_rake.base_options(self.parametrization_kwargs)
             reference = options.pop("reference_blade_path", self.reference_blade_path)
             if reference is None:
                 raise ValueError("FFD requires reference_blade_path.")
@@ -943,8 +950,11 @@ class ProblemOutputs:
                 noise_dim=getattr(self.gan, "noise_dim", 0),
                 n_airfoils=self.n_airfoils,
                 latent_bounds=self.gan.bounds,
-                **self.parametrization_kwargs,
+                **sweep_rake.base_options(self.parametrization_kwargs),
             )
+        offset_bounds = sweep_rake.parameter_bounds(self.parametrization_kwargs)
+        if len(offset_bounds):
+            shape_bounds = np.vstack([shape_bounds, offset_bounds])
         self.shape_dim = int(shape_bounds.shape[0])
         complete_bounds = [shape_bounds]
         self.rpm_index: int | None = None
@@ -1930,12 +1940,22 @@ class ProblemOutputs:
     def _compute_stress_batch(self, calculator, bemts):
         if self.stress_model == "beam":
             return calculator.compute_full_stress_batch(self.material_density, bemts)
+        # A CPU simulation must not silently initialize CUDA for stress recovery.
+        # This also prevents independent dataset workers from each creating a
+        # GPU context when their simulation is explicitly configured for CPU.
+        simulation = getattr(self, "simulation", None)
+        options = {"recover_displacement": False}
+        from ...Analyze._stress_service import shared_stress_device
+        if shared_stress_device() is not None:
+            options["recovery_device"] = shared_stress_device()
+        elif simulation is not None and torch.device(simulation.device).type == "cpu":
+            options["recovery_device"] = "cpu"
         return calculator.compute_enriched_stress_batch(
             self.material_density,
             bemts,
             self.youngs_modulus,
             self.poisson_ratio,
-            recover_displacement=False,
+            **options,
         )
 
     @staticmethod
@@ -2394,6 +2414,21 @@ class ProblemOutputs:
         rpm: float,
         tip_radius: float,
     ) -> dict[str, Any]:
+        offset_bounds = sweep_rake.parameter_bounds(self.parametrization_kwargs)
+        if not len(offset_bounds):
+            return self._generate_base_blade_dict(shape_parameters, rpm, tip_radius)
+        values = np.asarray(shape_parameters, dtype=float)
+        if values.ndim != 1 or values.size != self.shape_dim:
+            raise ValueError(f"Expected {self.shape_dim} shape parameters.")
+        blade = self._generate_base_blade_dict(values[:-10], rpm, tip_radius)
+        return sweep_rake.apply(blade, values[-10:])
+
+    def _generate_base_blade_dict(
+        self,
+        shape_parameters: np.ndarray,
+        rpm: float,
+        tip_radius: float,
+    ) -> dict[str, Any]:
         if self.parametrization == "ffd":
             blade = self.ffd.deform(
                 shape_parameters,
@@ -2435,7 +2470,7 @@ class ProblemOutputs:
                 n_sections=self.n_sections,
                 n_blades=self.n_blades,
                 parametrization_kwargs={key: value for key, value in self.parametrization_kwargs.items()
-                                        if key != "thickness_parametrization"},
+                                        if key not in {"thickness_parametrization", "sweep_rake"}},
                 n_airfoils=self.n_airfoils,
                 airfoil_interpolation=self.airfoil_interpolation,
             )
@@ -2456,6 +2491,11 @@ class ProblemOutputs:
                 airfoils=blade_dict["airfoils"], chords=blade_dict["chord"], twists=blade_dict["twist"])
         if self.parametrization in {"apc_bezier", "apc_continuous"}:
             blade_dict = extend_hub_section_with_ellipses(blade_dict)
+            if self.parametrization_kwargs.get("twist_parametrization") == "peak_tail":
+                blade_dict["twist"] = _apc_peak_tail_twist_distribution(
+                    blade_dict["r"], shape_parameters[-4:],
+                    r_hub=hub_radius, r_tip=tip_radius,
+                )
         if self.parametrization == "area_spline":
             blade_dict = self._align_sections_midchord(blade_dict)
             blade_dict = self._normalize_planform_area(blade_dict)
@@ -2665,7 +2705,7 @@ class ProblemOutputs:
                     "tip_deg": float(twist_values[1]),
                     "peak_span_fraction": float(twist_values[2]),
                     "exponent": float(twist_values[3]),
-                    "hub_deg": 0.0,
+                    "origin_deg": 0.0,
                     "evaluation": "direct_at_radial_stations",
                 }
             else:
@@ -3376,13 +3416,14 @@ def _apc_peak_tail_twist_distribution(
     r_hub: float,
     r_tip: float,
 ) -> np.ndarray:
-    """Evaluate the zero-hub smooth peak-and-tail twist law."""
+    """Rise from zero at the axis, then join the peak-and-tail law."""
     peak, tip, peak_span, exponent = np.asarray(parameters, dtype=float)
     tip = min(tip, peak)
     span = (np.asarray(radii, dtype=float) - r_hub) / (r_tip - r_hub)
-    u = np.clip(span / peak_span, 0.0, 1.0)
+    inner_span = peak_span + r_hub / (r_tip - r_hub)
+    u = np.clip(np.asarray(radii, dtype=float) / ((r_tip - r_hub) * inner_span), 0.0, 1.0)
     peak_slope = -exponent * (peak - tip) / (1.0 - peak_span)
-    inner = (-2.0 * u**3 + 3.0 * u**2) * peak + (u**3 - u**2) * peak_span * peak_slope
+    inner = (-2.0 * u**3 + 3.0 * u**2) * peak + (u**3 - u**2) * inner_span * peak_slope
     v = np.clip((span - peak_span) / (1.0 - peak_span), 0.0, 1.0)
     outer = tip + (peak - tip) * (1.0 - v) ** exponent
     return np.where(span <= peak_span, inner, outer)

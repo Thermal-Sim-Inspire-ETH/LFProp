@@ -170,10 +170,7 @@ def extend_hub_section_with_ellipses(blade_dict: BladeDict) -> BladeDict:
     transition_values = {
         "r": transition_radii,
         "chord": transition_chord,
-        # The peak-tail law starts at zero at the physical hub. Keep the
-        # hidden attachment untwisted instead of extrapolating its steep
-        # outboard derivative back through the hub.
-        "twist": np.zeros_like(transition_radii),
+        "twist": transition(np.asarray(blade_dict["twist"], dtype=float), 0.0),
         "sweep": transition(sweep, root_centroid[0]),
         "rake": transition(rake, -root_centroid[1]),
         "airfoils": transition(airfoils, root_airfoil),

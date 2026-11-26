@@ -99,3 +99,33 @@ def test_legacy_vectors_require_explicit_family_and_keep_original_geometry():
     np.testing.assert_allclose(old, .1*(1-w)+.3*(1+15*s)*w, atol=1e-14)
     bounds = parameter_bounds({'thickness_parametrization': LEGACY_FAMILY})
     np.testing.assert_array_equal(bounds[-1], [-1., 60.])
+
+
+def test_live_plot_thickness_uses_surface_gap_and_clears_with_other_panes(tmp_path):
+    from types import SimpleNamespace
+    from LFProp.Optimize.common.plotting import LiveOptimizationPlotter, section_thickness_ratios
+    x = np.linspace(0, 1, 97)
+    camber = .2*np.sin(np.pi*x)
+    half = .05*np.sin(np.pi*x)
+    profile = np.concatenate([np.column_stack([x, camber+half])[::-1],
+                              np.column_stack([x, camber-half])[1:]])
+    profiles = np.repeat(profile[None], 3, axis=0)
+    np.testing.assert_allclose(section_thickness_ratios(profiles), .1)
+    event = SimpleNamespace(geometry={'r': np.array([.01, .05, .1]),
+                                     'chord': np.array([.02, .03, .001]),
+                                     'twist': np.array([20., 15., 5.]),
+                                     'airfoils': profiles, 'hub_radius': .01},
+                            tip_radius=.1, error=None, feasible=True,
+                            violates_thrust=False, violates_stress=False)
+    plotter = LiveOptimizationPlotter(output_path=tmp_path/'progress.png')
+    try:
+        plotter._draw_spanwise_distributions(event)
+        np.testing.assert_allclose(plotter.thickness_axis.lines[0].get_ydata(), 10.)
+        assert plotter.thickness_axis.get_ylabel() == 'Thickness-to-chord ratio [%]'
+        plotter._draw_distribution_error(ValueError('bad geometry'))
+        assert len(plotter.thickness_axis.lines) == 0
+        assert len(plotter.thickness_axis.texts) == 1
+        plotter.reset()
+        assert len(plotter.thickness_axis.texts) == 0
+    finally:
+        plotter.close()
