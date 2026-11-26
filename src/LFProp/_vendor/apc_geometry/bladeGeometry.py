@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from scipy.interpolate import CubicHermiteSpline
 
 from .utils.AirfoilUtils import (
     compute_centroid,
@@ -16,6 +15,7 @@ from .utils.AirfoilUtils import (
     signed_area_2d,
 )
 from .utils.HubGeometry import HUB_GEOMETRY_TYPES
+from .utils.RootBlend import hermite_root_blend
 
 M_PER_INCH = 0.0254
 MM_PER_METER = 1000.0
@@ -317,11 +317,16 @@ def _extend_sections_through_hub(
     root_rake = -float(root_centroid[1])
 
     first_interval = float(r_list[1] - r_list[0])
-    transition_chords = CubicHermiteSpline(
-        [0.0, first_r],
-        [root_chord, float(chord_list[0])],
-        [0.0, (float(chord_list[1]) - float(chord_list[0])) / first_interval],
-    )(transition_r)
+    def transition(values: np.ndarray, root_value: np.ndarray | float) -> np.ndarray:
+        return hermite_root_blend(
+            transition_r,
+            first_r,
+            root_value,
+            values[0],
+            (values[1] - values[0]) / first_interval,
+        )
+
+    transition_chords = transition(chord_list, root_chord)
     if np.any(transition_chords <= 0.0):
         # A very small first measured chord followed by a much larger second
         # chord can give the endpoint Hermite derivative enough magnitude to
@@ -332,32 +337,10 @@ def _extend_sections_through_hub(
             [0.0, first_r],
             [root_chord, float(chord_list[0])],
         )
-    transition_twists = CubicHermiteSpline(
-        [0.0, first_r],
-        [0.0, float(twist_list[0])],
-        [0.0, (float(twist_list[1]) - float(twist_list[0])) / first_interval],
-    )(transition_r)
-    transition_sweeps = CubicHermiteSpline(
-        [0.0, first_r],
-        [root_sweep, float(sweep_list[0])],
-        [0.0, (float(sweep_list[1]) - float(sweep_list[0])) / first_interval],
-    )(transition_r)
-    transition_rakes = CubicHermiteSpline(
-        [0.0, first_r],
-        [root_rake, float(rake_list[0])],
-        [0.0, (float(rake_list[1]) - float(rake_list[0])) / first_interval],
-    )(transition_r)
-    transition_airfoils = CubicHermiteSpline(
-        [0.0, first_r],
-        np.stack((root_ellipse, airfoil_sections[0])),
-        np.stack(
-            (
-                np.zeros_like(root_ellipse),
-                (airfoil_sections[1] - airfoil_sections[0]) / first_interval,
-            )
-        ),
-        axis=0,
-    )(transition_r)
+    transition_twists = transition(twist_list, 0.0)
+    transition_sweeps = transition(sweep_list, root_sweep)
+    transition_rakes = transition(rake_list, root_rake)
+    transition_airfoils = transition(airfoil_sections, root_ellipse)
 
     transition_values = (
         transition_chords,

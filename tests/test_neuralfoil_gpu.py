@@ -65,7 +65,7 @@ def test_torch_raw_predictions_match_all_neuralfoil_fields(device, model):
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA unavailable")
 def test_cuda_bemt_matches_cpu_across_conditions_and_boundary_layers():
-    propeller = Propeller.from_file("Data/10x7E.pkl")
+    propeller = Propeller.from_file("Data/APC Dicts/10x7E.pkl")
     kwargs = dict(
         rpm=7000.0,
         J=[0.0, 0.3, 0.6],

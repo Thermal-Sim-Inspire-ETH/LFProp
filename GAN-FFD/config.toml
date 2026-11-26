@@ -42,7 +42,7 @@ r_hub = 0.01016
 
 [problem]
 rpm = 7000.0
-reference_blade_path = "../Data/10x7E.pkl"
+reference_blade_path = "../Data/APC Dicts/10x7E.pkl"
 advance_ratios = [0.0]
 # Constructor compatibility; adapters.build_problem supplies one actual observer.
 n_downward_hemisphere_observers = 2

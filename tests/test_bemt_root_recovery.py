@@ -156,7 +156,7 @@ def test_full_bemt_is_unchanged_by_complete_pitch_revolutions():
     from LFProp.geometry import load_propeller_geometry
 
     geometry = load_propeller_geometry(
-        Path(__file__).resolve().parents[1] / "Data" / "10x7E.pkl"
+        Path(__file__).resolve().parents[1] / "Data" / "APC Dicts" / "10x7E.pkl"
     )
     torch.set_num_threads(2)
     original = BEMT(

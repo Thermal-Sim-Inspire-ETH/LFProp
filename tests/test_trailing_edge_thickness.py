@@ -34,7 +34,7 @@ def test_profile_has_two_percent_te_preserving_camber_and_le(initial_gap):
 
 
 def test_reference_normalization_preserves_original_profiles():
-    geometry = load_propeller_geometry("Data/10x7E.pkl")
+    geometry = load_propeller_geometry("Data/APC Dicts/10x7E.pkl")
     original = np.asarray(geometry["airfoils"]).copy()
     normalized = normalize_propeller_geometry(geometry)
     airfoils = np.asarray(normalized["airfoils"])

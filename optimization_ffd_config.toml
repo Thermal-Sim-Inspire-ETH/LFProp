@@ -26,7 +26,7 @@ rpm_bounds = [3000.0, 15000.0]
 # "shared": one RPM for all J; "per_condition": one RPM per J.
 rpm_search_mode = "shared"
 rpm_search_tolerance = 10
-reference_blade_path = "Data/10x7E.pkl"
+reference_blade_path = "Data/APC Dicts/10x7E.pkl"
 advance_ratios = [0.0, 0.3, 0.6]
 # Axisymmetric meridian quadrature (Gauss-Legendre).
 n_downward_hemisphere_observers = 8

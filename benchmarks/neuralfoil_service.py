@@ -25,7 +25,7 @@ def evaluate(args):
 
         start = time.perf_counter()
         result = BEMT(
-            Propeller.from_file("Data/10x7E.pkl"),
+            Propeller.from_file("Data/APC Dicts/10x7E.pkl"),
             rpm=7000,
             J=[0, 0.3, 0.6],
             aerodynamic_cache=BEMTAerodynamicCache("cuda:0"),

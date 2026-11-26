@@ -10,7 +10,7 @@ from LFProp.Analyze import BEMT, BEMTAerodynamicCache, NeuralFoilConfig
 
 
 def test_final_bemt_reuses_matching_roots_and_invalidates_changed_inputs():
-    propeller = Propeller.from_file("Data/10x7E.pkl")
+    propeller = Propeller.from_file("Data/APC Dicts/10x7E.pkl")
     cache = BEMTAerodynamicCache()
     settings = dict(
         rpm=7000.0,
@@ -45,7 +45,7 @@ def test_final_bemt_reuses_matching_roots_and_invalidates_changed_inputs():
 
 
 def test_scalar_bemt_uses_original_solve_path_when_no_roots_were_stored():
-    propeller = Propeller.from_file("Data/10x7E.pkl")
+    propeller = Propeller.from_file("Data/APC Dicts/10x7E.pkl")
     config = NeuralFoilConfig(model_size="small")
     settings = dict(rpm=7000.0, J=0.3, vectorized_root=False, neuralfoil_config=config)
     source = BEMT(propeller, calculate_boundary_layer=False, **settings)

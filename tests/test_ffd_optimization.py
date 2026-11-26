@@ -12,7 +12,7 @@ from LFProp.Optimize.deformative import FFDBox
 
 
 def test_reference_and_ffd_mesh_reconstruction():
-    geometry = load_propeller_geometry("Data/10x7E.pkl")
+    geometry = load_propeller_geometry("Data/APC Dicts/10x7E.pkl")
     box = FFDBox(geometry)
     baseline = box.deform(np.zeros(box.dim))
     for key in ("r", "chord", "twist", "sweep", "rake", "airfoils"):
@@ -94,7 +94,7 @@ def test_radial_config_rejects_separate_tip_radius_variable(monkeypatch):
 def test_radial_movement_reslices_surface_and_derives_tip(shortening):
     from LFProp.geometry import _radial_widths
 
-    geometry = load_propeller_geometry("Data/10x7E.pkl")
+    geometry = load_propeller_geometry("Data/APC Dicts/10x7E.pkl")
     geometry["dr"] = _radial_widths(geometry["r"])
     box = FFDBox(geometry, allow_radial_movement=True)
     nx, ny, nz = box.control_points
@@ -131,7 +131,7 @@ def test_radial_movement_reslices_surface_and_derives_tip(shortening):
 
 
 def test_independent_radial_control_points_rebuild_warped_sections():
-    geometry = load_propeller_geometry("Data/10x7E.pkl")
+    geometry = load_propeller_geometry("Data/APC Dicts/10x7E.pkl")
     box = FFDBox(geometry, allow_radial_movement=True)
     design = np.zeros(box.dim)
     for index, (i, j, k, axis) in enumerate(box.active):
@@ -160,7 +160,7 @@ def test_independent_radial_control_points_rebuild_warped_sections():
 
 
 def test_radial_movement_rejects_folded_surface_and_separate_tip_radius():
-    box = FFDBox(load_propeller_geometry("Data/10x7E.pkl"), allow_radial_movement=True)
+    box = FFDBox(load_propeller_geometry("Data/APC Dicts/10x7E.pkl"), allow_radial_movement=True)
     design = np.zeros(box.dim)
     for index, (_, j, _, axis) in enumerate(box.active):
         if axis == 1 and j == 1:
@@ -174,7 +174,7 @@ def test_radial_movement_rejects_folded_surface_and_separate_tip_radius():
 @pytest.mark.parametrize("counts", [(1, 5, 2), (2, 2.5, 2)])
 def test_invalid_box(counts):
     with pytest.raises(ValueError):
-        FFDBox(load_propeller_geometry("Data/10x7E.pkl"), control_points=counts)
+        FFDBox(load_propeller_geometry("Data/APC Dicts/10x7E.pkl"), control_points=counts)
 
 
 def test_nsga2_population_contains_reference():

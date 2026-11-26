@@ -35,7 +35,7 @@ RADIUS = 1.88
 def evaluate(steps, counts):
     env = Environment(a_inf=343.0, rho=1.225, mu=1.81e-5, p_ref=20e-6)
     sim = Simulation(revolutions=1, timesteps_per_revolution=steps, device="cpu")
-    prop = Propeller(load_propeller_geometry(ROOT / "Data/10x7E.pkl"), env, sim)
+    prop = Propeller(load_propeller_geometry(ROOT / "Data/APC Dicts/10x7E.pkl"), env, sim)
     bemt = BEMT(propeller=prop, rpm=RPM, v_inf=0.0)
     arrays = [axisymmetric_downward_hemisphere(RADIUS, n) for n in counts]
     points = np.vstack([points for points, _ in arrays])

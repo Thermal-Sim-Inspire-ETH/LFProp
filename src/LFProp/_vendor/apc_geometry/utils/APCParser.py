@@ -9,6 +9,7 @@ import numpy as np
 
 from .AirfoilUtils import resample_airfoil_cubic, signed_area_2d
 from .RadialSpacing import exponential_radial_spacing
+from .RootBlend import hermite_root_blend
 
 
 class APCParser:
@@ -268,11 +269,13 @@ class APCParser:
 
         for index, station in enumerate(stations):
             if station < start_station:
-                fraction = self._clamp_fraction(station, 0.0, start_station)
-                station_airfoils[index] = self._lerp(
+                # The end slope matches the outboard blend toward AIRFOIL2.
+                station_airfoils[index] = hermite_root_blend(
+                    station,
+                    start_station,
                     root_ellipse,
                     first_airfoil,
-                    fraction,
+                    (second_airfoil - first_airfoil) / (end_station - start_station),
                 )
             elif station < end_station:
                 fraction = self._clamp_fraction(station, start_station, end_station)
@@ -289,7 +292,18 @@ class APCParser:
     def _load_resampled_airfoil(self, name: str) -> np.ndarray:
         path = self._resolve_airfoil_path(name)
         points = self._read_airfoil_points(path)
-        return self._resample_airfoil(points)
+        return self._move_nose_to_chord_origin(self._resample_airfoil(points))
+
+    def _move_nose_to_chord_origin(self, points: np.ndarray) -> np.ndarray:
+        """Rescale about (1, 0) any profile whose nose extends past x/c = 0.
+
+        Otherwise the two surfaces have different ordinates at x/c = 0, which
+        leaves the leading edge open for consumers sampling the chord [0, 1].
+        """
+        nose = float(points[:, 0].min())
+        if nose >= 0.0:
+            return points
+        return (points - (nose, 0.0)) / (1.0 - nose)
 
     def _resolve_airfoil_path(self, name: str) -> Path:
         search_dirs = (self.base_airfoil_dir,)

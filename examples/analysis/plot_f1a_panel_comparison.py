@@ -26,7 +26,7 @@ OUTPUT = Path(__file__).with_name("plots")
 
 def build_models(rotations, steps, panel_counts):
     propeller = Propeller(
-        load_propeller_geometry(ROOT / "Data/10x7E.pkl"),
+        load_propeller_geometry(ROOT / "Data/APC Dicts/10x7E.pkl"),
         simulation=Simulation(rotations, steps, "cpu"),
     )
     bemt = BEMT(propeller, rpm=7000, v_inf=0)

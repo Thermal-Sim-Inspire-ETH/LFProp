@@ -47,7 +47,7 @@ def test_distinct_geometry_batch_preserves_every_neuralfoil_field():
 
 @pytest.mark.parametrize("failed_section", [False, True])
 def test_boundary_batch_preserves_solution_and_nan_sections(failed_section):
-    propeller = Propeller.from_file("Data/10x7E.pkl")
+    propeller = Propeller.from_file("Data/APC Dicts/10x7E.pkl")
     original = BEMT._vectorized_inflow_roots
 
     def roots(self, *args):

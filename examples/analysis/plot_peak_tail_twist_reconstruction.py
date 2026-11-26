@@ -21,7 +21,7 @@ SET1_COLORS = apply_plot_style()
 
 
 ROOT = Path(__file__).resolve().parents[2]
-REFERENCE_PATH = ROOT / "Data" / "10x7E.pkl"
+REFERENCE_PATH = ROOT / "Data" / "APC Dicts" / "10x7E.pkl"
 OUTPUT_PATH = ROOT / "Figures" / "peak_tail_twist_reconstruction.pdf"
 PREVIEW_PATH = OUTPUT_PATH.with_suffix(".png")
 RANDOM_SEED = 42

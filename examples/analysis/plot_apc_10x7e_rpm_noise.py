@@ -46,7 +46,7 @@ def calculate():
     environment = Environment(a_inf=343.0, rho=1.225, mu=1.81e-5, p_ref=20e-6)
     simulation = Simulation(revolutions=1, timesteps_per_revolution=360, device="cpu")
     propeller = Propeller(
-        load_propeller_geometry(ROOT / "Data" / "10x7E.pkl"),
+        load_propeller_geometry(ROOT / "Data" / "APC Dicts" / "10x7E.pkl"),
         environment,
         simulation,
     )
@@ -173,7 +173,7 @@ def main():
 
     apply_plot_style()
     results = calculate()
-    geometry = load_propeller_geometry(ROOT / "Data" / "10x7E.pkl")
+    geometry = load_propeller_geometry(ROOT / "Data" / "APC Dicts" / "10x7E.pkl")
     theta = np.deg2rad(ELEVATION)
 
     fig, axes = plt.subplots(

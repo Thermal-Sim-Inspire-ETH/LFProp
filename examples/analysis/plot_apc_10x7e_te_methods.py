@@ -31,7 +31,7 @@ def endpoint_only(profile):
 
 def main():
     OUT.mkdir(exist_ok=True)
-    raw = load_propeller_geometry("Data/10x7E.pkl")
+    raw = load_propeller_geometry("Data/APC Dicts/10x7E.pkl")
     endpoints = copy.deepcopy(raw)
     for i, r in enumerate(raw["r"]):
         if r > raw["hub_radius"]:

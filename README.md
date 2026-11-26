@@ -13,7 +13,7 @@ The repository includes:
 - checkpoint-compatible learned-airfoil generation;
 - parametric, PCA, NURBS, area-spline, and APC Bézier planforms;
 - NSGA-II and SMS-EMOA multi-objective optimization; and
-- a compact APC 10x7E reference geometry in `Data/10x7E.pkl`.
+- a compact APC 10x7E reference geometry in `Data/APC Dicts/10x7E.pkl`.
 
 The core package and `GAN-FFD/` need no sibling checkout. GAN–FFD includes its
 PropGen compatibility code and APC-trained V9D checkpoint; install with
@@ -73,7 +73,7 @@ The shortest analysis workflow is:
 ```python
 from LFProp import Analyze, Propeller
 
-propeller = Propeller.from_file("Data/10x7E.pkl")
+propeller = Propeller.from_file("Data/APC Dicts/10x7E.pkl")
 bemt = Analyze.BEMT(propeller, rpm=7000.0, v_inf=0.0)
 
 print(bemt.performance_for())
@@ -102,7 +102,7 @@ Pass custom conditions when constructing the propeller:
 from LFProp import Analyze, Propeller
 
 propeller = Propeller.from_file(
-    "Data/10x7E.pkl",
+    "Data/APC Dicts/10x7E.pkl",
     environment=Analyze.Environment(rho=1.225, a_inf=343.0),
     simulation=Analyze.Simulation(
         revolutions=1,
@@ -129,7 +129,7 @@ functions exposed by `LFProp.Analyze`.
 The command-line equivalent is:
 
 ```powershell
-uv run lfprop-analyze Data/10x7E.pkl --rpm 7000 --v-inf 0
+uv run lfprop-analyze "Data/APC Dicts/10x7E.pkl" --rpm 7000 --v-inf 0
 ```
 
 Add `--output-directory Results` to write integrated and section-level CSV
@@ -507,7 +507,7 @@ uv run lfprop-optimize optimization_ffd_config.toml
 This configuration retains the generative optimization's operating conditions,
 objectives, thrust-matching RPM search, and APC-relative stress limits. It
 replaces GAN airfoils and analytical chord/twist laws with a `10 × 10 × 3`
-Bernstein free-form deformation box around `Data/10x7E.pkl`. Its 810 active
+Bernstein free-form deformation box around `Data/APC Dicts/10x7E.pkl`. Its 810 active
 coordinates move individual non-root control points chordwise, radially, and
 axially by up to 3 mm. The root control plane is fixed. Blade length follows
 the deformed surface; there is no separate tip-radius variable.

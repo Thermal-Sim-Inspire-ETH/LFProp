@@ -22,7 +22,7 @@ from LFProp.Analyze import (
 from LFProp.geometry import load_propeller_geometry
 from LFProp.plot_style import apply_plot_style
 
-GEOMETRY_PATH = Path("Data/10x7E.pkl")
+GEOMETRY_PATH = Path("Data/APC Dicts/10x7E.pkl")
 OUTPUT_DIRECTORY = Path("Figures")
 OUTPUT_STEM = "apc_10x7e_tbl_noise_models"
 SOURCE_OUTPUT_STEM = "apc_10x7e_bpm_sources"

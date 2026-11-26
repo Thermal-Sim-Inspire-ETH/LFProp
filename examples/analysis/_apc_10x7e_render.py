@@ -14,7 +14,7 @@ from LFProp.plot_style import apply_plot_style
 SET1_COLORS = apply_plot_style()
 
 
-GEOMETRY_PATH = Path("Data/10x7E.pkl")
+GEOMETRY_PATH = Path("Data/APC Dicts/10x7E.pkl")
 RPM = 7000.0
 MATERIAL_DENSITY = 1700.0
 PLOTTED_SECTION_COUNT = 38

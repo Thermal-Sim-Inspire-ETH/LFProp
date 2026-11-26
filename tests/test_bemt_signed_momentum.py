@@ -96,7 +96,7 @@ def test_vectorized_and_scalar_reverse_flow_preserve_momentum(monkeypatch):
 
     monkeypatch.setattr(SectionForces, "_coefficient_table", table)
     geometry = load_propeller_geometry(
-        Path(__file__).resolve().parents[1] / "Data" / "10x7E.pkl"
+        Path(__file__).resolve().parents[1] / "Data" / "APC Dicts" / "10x7E.pkl"
     )
     outputs = []
     for vectorized in [False, True]:

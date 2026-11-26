@@ -9,8 +9,9 @@ from typing import Any
 import numpy as np
 import torch
 from numpy.typing import NDArray
-from scipy.interpolate import BSpline, CubicHermiteSpline
+from scipy.interpolate import BSpline
 
+from ..._vendor.apc_geometry.utils.RootBlend import hermite_root_blend
 from .airfoil_generator import AirfoilGenerator
 
 ArrayLike = NDArray[np.floating] | Sequence[float]
@@ -148,17 +149,13 @@ def extend_hub_section_with_ellipses(blade_dict: BladeDict) -> BladeDict:
     )
 
     def transition(values: np.ndarray, root_value: np.ndarray | float) -> np.ndarray:
-        return CubicHermiteSpline(
-            [0.0, hub_radius],
-            np.stack((np.asarray(root_value), values[0])),
-            np.stack(
-                (
-                    np.zeros_like(root_value, dtype=float),
-                    (values[1] - values[0]) / first_interval,
-                )
-            ),
-            axis=0,
-        )(transition_radii)
+        return hermite_root_blend(
+            transition_radii,
+            hub_radius,
+            root_value,
+            values[0],
+            (values[1] - values[0]) / first_interval,
+        )
 
     transition_chord = transition(chord, root_chord)
     if np.any(transition_chord <= 0.0):

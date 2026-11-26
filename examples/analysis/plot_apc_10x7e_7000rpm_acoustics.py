@@ -50,7 +50,7 @@ def calculate_acoustics():
         device="cuda" if torch.cuda.is_available() else "cpu",
     )
     propeller = Propeller(
-        load_propeller_geometry(ROOT / "Data" / "10x7E.pkl"),
+        load_propeller_geometry(ROOT / "Data" / "APC Dicts" / "10x7E.pkl"),
         environment,
         simulation,
     )

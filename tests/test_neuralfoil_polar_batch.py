@@ -74,7 +74,7 @@ def test_batched_polars_match_individual_queries_and_only_fill_missing_bins():
 
 
 def test_multi_condition_batch_matches_unbatched_bemt():
-    propeller = Propeller.from_file("Data/10x7E.pkl")
+    propeller = Propeller.from_file("Data/APC Dicts/10x7E.pkl")
     kwargs = dict(
         rpm=7000.0,
         J=[0.0, 0.3, 0.6],

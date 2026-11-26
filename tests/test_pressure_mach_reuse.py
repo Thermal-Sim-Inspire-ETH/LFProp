@@ -92,7 +92,7 @@ def test_other_dependency_versions_use_public_evaluator(monkeypatch):
 
 
 def test_pressure_reuses_saved_states_and_invalidates_changed_inputs():
-    propeller = Propeller.from_file("Data/10x7E.pkl")
+    propeller = Propeller.from_file("Data/APC Dicts/10x7E.pkl")
     bemt = BEMT(
         propeller,
         rpm=7000.0,

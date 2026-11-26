@@ -52,7 +52,7 @@ warnings.filterwarnings(
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATA_DIR = REPO_ROOT / "Data" / "VPM"
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "Figures" / "VPM-F1A" / "multifidelity"
-PROPELLER_GEOMETRY_FILE = REPO_ROOT / "Data" / "10x7E.pkl"
+PROPELLER_GEOMETRY_FILE = REPO_ROOT / "Data" / "APC Dicts" / "10x7E.pkl"
 
 EXPECTED_RPMS = (3000, 4000, 5000, 6000, 7000)
 FIDELITIES = ("steady", "low", "mid", "high")
