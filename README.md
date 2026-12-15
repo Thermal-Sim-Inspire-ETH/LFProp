@@ -50,12 +50,7 @@ Observer coordinates use metres, with rotation about the acoustic x-axis.
 
 ## Generative optimization
 
-Configure the external airfoil checkpoint in `optimization_config.toml`, then run:
-
-```sh
-uv run lfprop-optimize optimization_config.toml
-```
-
-Geometry generation and optimization live in `LFProp.Optimize`. The bundled
-configuration supports analytical planform parametrizations and multi-objective
-optimization. Generated results and research utilities are kept locally.
+Geometry generation and multi-objective optimization are available through
+`LFProp.Optimize`. Run the `lfprop-optimize` command with a local TOML
+configuration containing your operating conditions and airfoil checkpoint path.
+Run configurations and research scripts are retained locally.
