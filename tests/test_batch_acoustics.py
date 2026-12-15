@@ -16,7 +16,7 @@ from LFProp.geometry import load_propeller_geometry
 class BatchAcousticsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        geometry_path = Path(__file__).resolve().parents[1] / "Data" / "10x7E.pkl"
+        geometry_path = Path(__file__).resolve().parents[1] / "Data" / "APC Dicts" / "10x7E.pkl"
         geometry = load_propeller_geometry(geometry_path)
         environment = Environment()
         cls.models: list[tuple[F1A, BPM]] = []

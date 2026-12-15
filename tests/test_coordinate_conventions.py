@@ -14,12 +14,12 @@ import torch
 from LFProp import Propeller
 from LFProp.Analyze import BladeStressCalculator, Kinematics, Simulation
 from LFProp.Analyze.acoustic_metrics import get_downward_hemisphere_acoustic_intensity
-from LFProp.Optimize.launcher import PymooProblemAdapter, RuntimeCallback
-from LFProp.Optimize.plotting import (
+from LFProp.Optimize.common.launcher import PymooProblemAdapter, RuntimeCallback
+from LFProp.Optimize.common.plotting import (
     LiveOptimizationPlotter,
     _highest_hypervolume_contributor,
 )
-from LFProp.Optimize.problem import CandidateEvaluation, ProblemOutputs
+from LFProp.Optimize.common.problem import CandidateEvaluation, ProblemOutputs
 
 
 def _test_geometry() -> dict:
@@ -480,8 +480,8 @@ class OptimizationReferenceCalibrationTests(unittest.TestCase):
 
             problem._evaluate_operating_point = evaluate
             with (
-                patch("LFProp.Optimize.problem.Propeller", return_value=object()),
-                patch("LFProp.Optimize.problem.BEMT", FakeBEMT),
+                patch("LFProp.Optimize.common.problem.Propeller", return_value=object()),
+                patch("LFProp.Optimize.common.problem.BEMT", FakeBEMT),
             ):
                 problem._calibrate_reference_blade()
 

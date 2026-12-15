@@ -18,6 +18,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+pipeline = [
+    "manifold3d>=3.5.2",
+    "pymeshlab>=2025.7",
+    "pyvista>=0.47.1",
+    "trimesh>=4.11.3",
+]
 gan-ffd = [
     "trimesh>=4.11.3",
     "networkx>=3.4",
@@ -34,7 +40,7 @@ dev = [
 
 [project.scripts]
 lfprop-analyze = "LFProp.Analyze.cli:main"
-lfprop-optimize = "LFProp.Optimize.cli:main"
+lfprop-optimize = "LFProp.Optimize.common.cli:main"
 
 [build-system]
 requires = ["setuptools>=80", "wheel"]
@@ -42,6 +48,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.package-data]
 "LFProp._vendor.propgen" = ["*.json", "*.md"]
+"LFProp._vendor.apc_geometry" = ["*.json", "*.md"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -50,9 +57,14 @@ include = ["LFProp*"]
 [tool.ruff]
 line-length = 88
 target-version = "py312"
+# The vendored snapshots stay close to upstream.
+extend-exclude = ["src/LFProp/_vendor"]
+force-exclude = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# The dataset scripts at the repository root are imported by tests.
+pythonpath = ["."]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I", "UP"]

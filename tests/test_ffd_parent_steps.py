@@ -81,7 +81,7 @@ def test_total_mode_remains_default_and_parent_geometry_is_reproducible():
     from LFProp.geometry import load_propeller_geometry
     from LFProp.Optimize.deformative import FFDBox
 
-    geometry = load_propeller_geometry("Data/10x7E.pkl")
+    geometry = load_propeller_geometry("Data/APC Dicts/10x7E.pkl")
     total = FFDBox(geometry)
     assert total.displacement_mode == "total"
     np.testing.assert_allclose(total.bounds[:, 1], 0.003)

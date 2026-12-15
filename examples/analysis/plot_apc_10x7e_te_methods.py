@@ -10,12 +10,12 @@ matplotlib.use("Agg")
 import aerosandbox as asb
 import matplotlib.pyplot as plt
 import numpy as np
-import scienceplots  # noqa: F401
 from scipy.interpolate import PchipInterpolator
 
 from LFProp import Propeller
 from LFProp.Analyze import BEMT
 from LFProp.geometry import load_propeller_geometry, with_trailing_edge_thickness
+from LFProp.plot_style import apply_plot_style
 
 OUT = Path(__file__).with_name("plots")
 
@@ -31,7 +31,7 @@ def endpoint_only(profile):
 
 def main():
     OUT.mkdir(exist_ok=True)
-    raw = load_propeller_geometry("Data/10x7E.pkl")
+    raw = load_propeller_geometry("Data/APC Dicts/10x7E.pkl")
     endpoints = copy.deepcopy(raw)
     for i, r in enumerate(raw["r"]):
         if r > raw["hub_radius"]:
@@ -63,10 +63,8 @@ def main():
             )
     variants = [dense, endpoints, smooth]
     labels = ["Original", "2 %: nur Endpunkte", "2 %: glatter Übergang"]
-    plt.style.use(["science", "no-latex"])
-    plt.rcParams.update(
-        {"font.size": 12, "axes.prop_cycle": plt.cycler(color=plt.cm.Set1.colors)}
-    )
+
+    apply_plot_style()
     fig, axes = plt.subplots(2, 2, figsize=(12, 6), layout="constrained")
     for row, target in enumerate([0.58, 0.83]):
         i = int(np.argmin(np.abs(np.asarray(raw["r"]) / raw["tip_radius"] - target)))

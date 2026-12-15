@@ -213,25 +213,6 @@ class Kinematics:
             dim=-2,
         )
 
-    @staticmethod
-    def rotating_to_global_frame_rotation_matrix(
-        angle_rad: torch.Tensor,
-    ) -> torch.Tensor:
-        """Return active rotations about the global x-axis.
-
-        Args:
-            angle_rad: Rotation angles with any leading shape.
-
-        Returns:
-            Rotation matrices with shape ``(*angle_rad.shape, 3, 3)`` that
-            transform rotating-frame vector components into the global frame.
-        """
-        return (
-            Kinematics.global_to_rotating_frame_rotation_matrix(angle_rad)
-            .transpose(-2, -1)
-            .contiguous()
-        )
-
     def _chord_fraction_tensor(
         self,
         chord_fraction: float | np.ndarray | torch.Tensor,

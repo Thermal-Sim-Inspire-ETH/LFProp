@@ -21,10 +21,8 @@ BoundaryLayerSide = Literal["upper", "lower"]
 NEURALFOIL_CF_STATIONS: Final[tuple[int, ...]] = (27, 28, 29, 30, 31)
 """NeuralFoil stations used for the near-trailing-edge skin-friction fit."""
 
-NEURALFOIL_CF_FIT_START_X_OVER_C: Final[float] = 0.859375
 """First chordwise station used by the skin-friction fit."""
 
-NEURALFOIL_TE_X_OVER_C: Final[float] = 0.984375
 """Chordwise location of NeuralFoil's final boundary-layer station."""
 
 INFLOW_ROOT_SCAN_POINTS: Final[int] = 361
@@ -879,33 +877,6 @@ class SectionForces:
                 self.v_inf,
             )
             return np.tan(phi) - axial_velocity / tangential_velocity
-
-    def _fixed_point_slope(self, phi: float) -> float:
-        """Return the derivative of the local inflow fixed-point mapping."""
-
-        def mapping(query_phi: float) -> float:
-            *_, axial_velocity, tangential_velocity = self.section_parameters(query_phi)
-            return float(np.arctan2(axial_velocity, tangential_velocity))
-
-        step = INFLOW_STABILITY_STEP_RAD
-        return (mapping(phi + step) - mapping(phi - step)) / (2.0 * step)
-
-    def _inflow_root_confidence(self, phi: float) -> float:
-        """Interpolate NeuralFoil confidence at one candidate inflow root."""
-        phi = float(wrap_radians(phi))
-        alpha = float(wrap_degrees(np.degrees(self.theta - phi)))
-        table = self._coefficient_table(self.re, self.ma)
-        return float(np.interp(alpha, table.alpha, table.analysis_confidence))
-
-    @staticmethod
-    def _nearest_inflow_root(
-        roots: list[float],
-        prev_phi: float | None,
-    ) -> float:
-        """Break equivalent-root ties by radial continuation."""
-        if prev_phi is None:
-            return float(roots[0])
-        return float(min(roots, key=lambda root: abs(wrap_radians(root - prev_phi))))
 
     def _valid_inflow_root(self, root: float) -> bool:
         """Require a finite physical residual root and consistent velocity triangle."""

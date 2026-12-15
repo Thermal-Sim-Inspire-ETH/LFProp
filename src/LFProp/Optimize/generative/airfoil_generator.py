@@ -370,7 +370,7 @@ class AirfoilGenerator:
         noise_dim: int = 10,
         bezier_degree: int = 31,
         n_points: int = 192,
-        bounds: tuple[float, float] = (0.0, 1.0),
+        bounds: tuple[float, float] = (-3.0, 3.0),
         device: str | torch.device = "cuda",
     ) -> None:
         if n_points < 64:
@@ -401,7 +401,7 @@ class AirfoilGenerator:
         cls,
         checkpoint_path: str | Path,
         *,
-        bounds: tuple[float, float] = (0.0, 1.0),
+        bounds: tuple[float, float] = (-3.0, 3.0),
         device: str | torch.device = "cuda",
         latent_dim: int | None = None,
         noise_dim: int | None = None,

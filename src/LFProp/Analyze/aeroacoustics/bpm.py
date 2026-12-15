@@ -6,18 +6,24 @@ import numpy as np
 import torch
 
 from ..acoustic_metrics import (
-    a_weighting_db,
     power_ratio_to_spl,
-    spl_spectrum_to_overall_level,
 )
 from ..angles import wrap_degrees
 from ..kinematics import Kinematics
-from ._common import ArrayLike, normalize_observer_batch_size, observer_tensor
+from ._common import (
+    ArrayLike,
+    merge_batch_attributes,
+    normalize_observer_batch_size,
+    observer_tensor,
+    resolve_kinematics,
+    run_in_observer_batches,
+    set_weighted_levels,
+)
 from ._retarded_geometry import (
+    RetardedRotorGeometry,
     _calculate_source_reception_times,
     _extend_periodic_reception_times,
     _extend_periodic_values,
-    _interpolate_reception_time_values,
     _single_period_observer_time_grid,
 )
 from .bpm_components import lbl, tbl, teb, ti, tv
@@ -69,18 +75,12 @@ class BPM:
         self.rpm, self.v_inf = bemt.resolve_operating_point(rpm, v_inf)
         self.rotation_period = 60.0 / self.rpm
 
-        if kinematics is not None:
-            if not self._kinematics_matches(kinematics):
-                raise ValueError(
-                    "The supplied Kinematics object must belong to this propeller "
-                    "and operating RPM."
-                )
-            self.kinematics = kinematics
-        elif self._kinematics_matches(propeller.kinematics):
-            self.kinematics = propeller.kinematics
-        else:
-            self.kinematics = Kinematics(propeller, rpm=self.rpm)
-        propeller.kinematics = self.kinematics
+        resolve_kinematics(
+            self,
+            kinematics,
+            "The supplied Kinematics object must belong to this propeller "
+            "and operating RPM.",
+        )
 
         solution = bemt.solution_for(self.rpm, self.v_inf)
         self.section_mask = self._valid_section_mask(solution)
@@ -279,26 +279,14 @@ class BPM:
             )
             return
 
-        batch_results = []
-        for start in range(0, int(observer_values.shape[0]), batch_size):
-            observer_batch = observer_values[start : start + batch_size]
-            self._run_observer_batch(
-                observer_batch,
-                observer_duration=observer_duration,
-                n_observer_times=n_observer_times,
-                turbulence_length_scale=turbulence_length_scale,
-                turbulence_intensity=turbulence_intensity,
-                retain_source_terms=retain_source_terms,
-            )
-            batch_results.append(
-                self._snapshot_batch_results(
-                    retain_source_terms=retain_source_terms,
-                )
-            )
-
-        self._merge_batch_results(
+        run_in_observer_batches(
+            self,
             observer_values,
-            batch_results,
+            batch_size,
+            observer_duration=observer_duration,
+            n_observer_times=n_observer_times,
+            turbulence_length_scale=turbulence_length_scale,
+            turbulence_intensity=turbulence_intensity,
             retain_source_terms=retain_source_terms,
         )
 
@@ -338,12 +326,12 @@ class BPM:
         )
         self.observer_times = output_times.T.contiguous()
 
-        positions_at_observer = self._interpolate_positions(
+        positions_at_observer = RetardedRotorGeometry._interpolate_values(
             output_times,
             interpolation_times,
             interpolation_positions,
         )
-        beta_at_observer = self._interpolate_positions(
+        beta_at_observer = RetardedRotorGeometry._interpolate_values(
             output_times,
             interpolation_times,
             interpolation_beta,
@@ -383,18 +371,7 @@ class BPM:
         total_band_power = torch.stack(tuple(band_power.values())).sum(dim=0)
 
         self.spl = power_ratio_to_spl(total_band_power)
-        self.spl_a = self.spl + a_weighting_db(self.frequencies)[None, :]
-        self.ospl = spl_spectrum_to_overall_level(
-            self.spl,
-            self.frequencies,
-            frequency_dim=1,
-        )
-        self.oaspl = spl_spectrum_to_overall_level(
-            self.spl,
-            self.frequencies,
-            weighted=True,
-            frequency_dim=1,
-        )
+        set_weighted_levels(self)
 
     def _snapshot_batch_results(
         self,
@@ -478,18 +455,8 @@ class BPM:
             )
             for name in component_names
         }
-        self.spl = torch.cat([result["spl"] for result in batch_results], dim=0)
-        self.spl_a = torch.cat(
-            [result["spl_a"] for result in batch_results],
-            dim=0,
-        )
-        self.ospl = torch.cat(
-            [result["ospl"] for result in batch_results],
-            dim=0,
-        )
-        self.oaspl = torch.cat(
-            [result["oaspl"] for result in batch_results],
-            dim=0,
+        merge_batch_attributes(
+            self, batch_results, ("spl", "spl_a", "ospl", "oaspl"), dim=0
         )
         if retain_source_terms:
             self.source_component_power_ratio = {
@@ -626,26 +593,6 @@ class BPM:
         )
         return output_times
 
-    def _interpolate_positions(
-        self,
-        x_new: torch.Tensor,
-        x_old: torch.Tensor,
-        y_old: torch.Tensor,
-    ) -> torch.Tensor:
-        observer_values = y_old.unsqueeze(3).expand(
-            *y_old.shape[:3],
-            x_old.shape[3],
-            *y_old.shape[3:],
-        )
-        return _interpolate_reception_time_values(
-            x_new,
-            x_old,
-            observer_values,
-        )
-
-    def _global_to_blade_rotation(self, beta: torch.Tensor) -> torch.Tensor:
-        return Kinematics.global_to_rotating_frame_rotation_matrix(beta)
-
     def _emission_geometry(
         self,
         observers: torch.Tensor,
@@ -656,7 +603,9 @@ class BPM:
         r_mag = torch.linalg.vector_norm(r_vec, dim=-1)
         unit_r = r_vec / r_mag[..., None]
 
-        global_to_blade = self._global_to_blade_rotation(beta.squeeze(-1))
+        global_to_blade = Kinematics.global_to_rotating_frame_rotation_matrix(
+            beta.squeeze(-1)
+        )
         blade_to_airfoil = self.kinematics.blade_to_airfoil_rotation_matrix[
             self._selected_sections
         ].to(dtype=self.dtype, device=self.device)

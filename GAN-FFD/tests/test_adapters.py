@@ -21,7 +21,7 @@ from LFProp.Optimize.common.problem import ProblemOutputs
 @pytest.mark.parametrize("failure", [False, True, "thrust", "stress"])
 def test_sdsc_capture_and_shared_policy(tmp_path, monkeypatch, capsys, failure):
     root = Path(__file__).resolve().parents[2]
-    with (root / "Data/10x7E.pkl").open("rb") as stream:
+    with (root / "Data/APC Dicts/10x7E.pkl").open("rb") as stream:
         geometry = pickle.load(stream)
     p = ProblemOutputs.__new__(ProblemOutputs)
     p.environment, p.simulation = Environment(), Simulation(1, 8, "cpu")

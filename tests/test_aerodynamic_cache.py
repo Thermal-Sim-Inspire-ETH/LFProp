@@ -39,7 +39,7 @@ def test_prepared_airfoil_preserves_normalization_and_all_neuralfoil_outputs(alp
 
 
 def test_rpm_trials_reuse_queries_and_clear_without_changing_results(monkeypatch):
-    propeller = Propeller.from_file("Data/10x7E.pkl")
+    propeller = Propeller.from_file("Data/APC Dicts/10x7E.pkl")
     cache = BEMTAerodynamicCache()
     config = NeuralFoilConfig(model_size="small")
     query_count = 0
@@ -90,7 +90,7 @@ def test_rpm_trials_reuse_queries_and_clear_without_changing_results(monkeypatch
 
 
 def test_changed_geometry_invalidates_both_airfoil_fit_and_polar_tables():
-    propeller = Propeller.from_file("Data/10x7E.pkl")
+    propeller = Propeller.from_file("Data/APC Dicts/10x7E.pkl")
     cache = BEMTAerodynamicCache()
     settings = dict(
         rpm=7000.0,
@@ -110,7 +110,7 @@ def test_changed_geometry_invalidates_both_airfoil_fit_and_polar_tables():
 
 
 def test_warm_multicondition_solve_does_not_create_polar_workers(monkeypatch):
-    propeller = Propeller.from_file("Data/10x7E.pkl")
+    propeller = Propeller.from_file("Data/APC Dicts/10x7E.pkl")
     cache = BEMTAerodynamicCache()
     settings = dict(
         rpm=7000.0,

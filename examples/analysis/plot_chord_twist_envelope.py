@@ -4,29 +4,20 @@ import tomllib
 from math import comb
 from pathlib import Path
 
-import matplotlib as mpl
 import numpy as np
-import scienceplots  # noqa: F401 - registers the Matplotlib styles
-from cycler import cycler
-from matplotlib import pyplot as plt
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
-from LFProp.Optimize.design_space import APC_CONTINUOUS_SHAPE_PARAMETER_COUNT
-from LFProp.Optimize.problem import (
+from LFProp.Optimize.common.problem import (
     APC_CONTINUOUS_LOG_Q_SHAPE_BASELINE,
     _apc_bezier_chord_controls,
     _apc_turning_chord_distribution,
 )
+from LFProp.Optimize.generative.design_space import APC_CONTINUOUS_SHAPE_PARAMETER_COUNT
+from LFProp.plot_style import apply_plot_style
 
-plt.style.use(["science", "no-latex"])
-SET1_COLORS = mpl.colormaps["Set1"].colors
-mpl.rcParams.update(
-    {
-        "font.size": 12,
-        "axes.prop_cycle": cycler(color=SET1_COLORS),
-    }
-)
+SET1_COLORS = apply_plot_style()
+
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG_PATH = ROOT / "optimization_config.toml"

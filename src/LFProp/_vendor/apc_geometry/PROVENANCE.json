@@ -1,0 +1,13 @@
+{
+  "source": "Local PropKit working tree, src/propkit/generate (no source commit available)",
+  "snapshot_date": "2026-11-16",
+  "sha256_before_adaptation": {
+    "STLGenerator.py": "c6c4fcd8e6de3b3ea3b267cf2c648166207775b4117793bfdbb8aaf880f0f59c",
+    "bladeGeometry.py": "18b9ea64695e31c2c824afd1834edeeda31f1d46fb178bd864e4e92a8b4c9181",
+    "_stl_meshing.py": "06a28571cee2dbe3c00afc319b11f0f093651aa91b7a87daba73fac835e14a9d",
+    "utils/APCParser.py": "c69bc23b3d2807602892ad40e2c8e983f6d66c3a34841ac45c93454f8b876f63",
+    "utils/AirfoilUtils.py": "e889006e95373f4b197958d5f4847b4b5c72f95bbc80ea3a224888055be13be1",
+    "utils/RadialSpacing.py": "35cf7a3d223e6055fc066bf5571cbb9a1e29c4563ad5db6b8634325a69f738dd",
+    "utils/HubGeometry.py": "509a2a68f707b1ac01521d17acf24b770b6ef7e93800d94e0077e591214a1863"
+  }
+}

@@ -15,7 +15,7 @@ def test_live_plot_reuses_panels_and_retains_both_stages(tmp_path):
         plotting=dict(enabled=True, airfoil_points=12),
     )
     plotter = build_live_plotter(config, tmp_path)
-    with (Path(__file__).resolve().parents[2] / "Data/10x7E.pkl").open("rb") as stream:
+    with (Path(__file__).resolve().parents[2] / "Data/APC Dicts/10x7E.pkl").open("rb") as stream:
         geometry = pickle.load(stream)
     event = CandidateEvaluation(
         geometry=geometry,

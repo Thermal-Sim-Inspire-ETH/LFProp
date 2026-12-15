@@ -10,21 +10,18 @@ from __future__ import annotations
 import pickle
 from pathlib import Path
 
-import matplotlib as mpl
 import numpy as np
-import scienceplots  # noqa: F401 - registers the Matplotlib styles
-from cycler import cycler
 from matplotlib import pyplot as plt
 from scipy.optimize import least_squares
 
-from LFProp.Optimize.problem import _apc_inverse_twist_distribution
+from LFProp.Optimize.common.problem import _apc_inverse_twist_distribution
+from LFProp.plot_style import apply_plot_style
 
-plt.style.use(["science", "no-latex"])
-SET1_COLORS = mpl.colormaps["Set1"].colors
-mpl.rcParams.update({"font.size": 12, "axes.prop_cycle": cycler(color=SET1_COLORS)})
+SET1_COLORS = apply_plot_style()
+
 
 ROOT = Path(__file__).resolve().parents[2]
-REFERENCE_PATH = ROOT / "Data" / "10x7E.pkl"
+REFERENCE_PATH = ROOT / "Data" / "APC Dicts" / "10x7E.pkl"
 OUTPUT_PATH = ROOT / "Figures" / "peak_tail_twist_reconstruction.pdf"
 PREVIEW_PATH = OUTPUT_PATH.with_suffix(".png")
 RANDOM_SEED = 42

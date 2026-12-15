@@ -16,7 +16,7 @@ from LFProp import Propeller
 from LFProp.Analyze import BEMT, Environment, Simulation
 from LFProp.geometry import load_propeller_geometry
 
-GEOMETRY_PATH = Path("Data/10x7E.pkl")
+GEOMETRY_PATH = Path("Data/APC Dicts/10x7E.pkl")
 OUTPUT_STEM = Path("Figures/apc_10x7e_section_independence")
 SECTION_COUNTS = (6, 8, 12, 16, 24, 32, 48, 64, 96)
 RPM = 7000.0

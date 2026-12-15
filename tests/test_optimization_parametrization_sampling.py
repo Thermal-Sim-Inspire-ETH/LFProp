@@ -4,13 +4,13 @@ from math import comb
 
 import numpy as np
 
-from LFProp.Optimize.design_space import generate_bounds
-from LFProp.Optimize.geometry_generation import extend_hub_section_with_ellipses
-from LFProp.Optimize.plotting import (
+from LFProp.Optimize.generative.design_space import generate_bounds
+from LFProp.Optimize.generative.geometry_generation import extend_hub_section_with_ellipses
+from LFProp.Optimize.common.plotting import (
     build_optimized_blade_section_mesh_numpy,
     sample_parametrized_chord_twist,
 )
-from LFProp.Optimize.problem import (
+from LFProp.Optimize.common.problem import (
     APC_CONTINUOUS_LOG_Q_BASELINE,
     ProblemOutputs,
     _apc_continuous_chord_distribution,
@@ -125,10 +125,10 @@ def test_continuous_chord_and_peak_tail_twist_can_be_sampled() -> None:
     )
 
 
-def test_peak_tail_twist_starts_at_zero_at_nonzero_hub_radius() -> None:
+def test_peak_tail_twist_rises_inside_nonzero_hub_radius() -> None:
     hub_radius = 0.25
     tip_radius = 1.0
-    radii = np.array([hub_radius, 0.30, 0.50, tip_radius])
+    radii = np.array([0.0, hub_radius / 2, hub_radius, 0.50, tip_radius])
     parameters = np.array([35.0, 8.0, 0.15, 2.0])
 
     twist = _apc_peak_tail_twist_distribution(
@@ -139,6 +139,7 @@ def test_peak_tail_twist_starts_at_zero_at_nonzero_hub_radius() -> None:
     )
 
     assert twist[0] == 0.0
+    assert 0.0 < twist[1] < twist[2]
     assert twist[-1] == parameters[1]
 
 
@@ -163,7 +164,8 @@ def test_parametrized_sampling_uses_stored_inboard_transition() -> None:
     chord, twist = sample_parametrized_chord_twist(blade, query)
 
     np.testing.assert_allclose(chord[0], blade["chord"][0])
-    assert twist[0] == twist[1] == 0.0
+    assert twist[0] == 0.0
+    assert twist[1] > 0.0
 
 
 def test_hub_extension_morphs_from_ellipse_to_first_real_section() -> None:
@@ -175,7 +177,7 @@ def test_hub_extension_morphs_from_ellipse_to_first_real_section() -> None:
     blade = {
         "r": np.array([hub_radius, 0.014, 0.018]),
         "chord": np.array([0.016, 0.018, 0.020]),
-        "twist": np.array([0.0, 20.0, 30.0]),
+        "twist": np.array([15.0, 20.0, 30.0]),
         "sweep": np.array([0.008, 0.0085, 0.009]),
         "rake": np.array([0.0, 0.003, 0.004]),
         "airfoils": np.repeat(profile[None, :, :], 3, axis=0),
@@ -189,7 +191,8 @@ def test_hub_extension_morphs_from_ellipse_to_first_real_section() -> None:
     assert extended["r"][0] == 0.0
     assert hub_index > 1
     assert extended["chord"][0] == 2.0 * hub_radius
-    np.testing.assert_array_equal(extended["twist"][: hub_index + 1], 0.0)
+    assert extended["twist"][0] == 0.0
+    assert np.all(np.diff(extended["twist"][: hub_index + 1]) > 0.0)
     np.testing.assert_array_equal(extended["airfoils"][hub_index], profile)
     assert not np.allclose(extended["airfoils"][0], profile)
 

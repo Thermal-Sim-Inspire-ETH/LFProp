@@ -1,0 +1,33 @@
+{
+  "date": "2026-11-23",
+  "workload": "48 parallel BEMT solves of Data/10x7E.pkl, 7000 RPM, J=[0,0.3,0.6], default xxxlarge NeuralFoil; includes pool startup/shutdown",
+  "environment": {
+    "OPENBLAS_NUM_THREADS": 1,
+    "OMP_NUM_THREADS": 1,
+    "other_gpu_jobs": "PropGen training and existing observer/Jupyter processes remained active"
+  },
+  "direct": {
+    "wall_seconds": [
+      24.787355634965934,
+      22.941161129972897
+    ],
+    "sampled_peak_added_gpu_mib": 18144
+  },
+  "shared": {
+    "wall_seconds": [
+      5.33725627802778,
+      5.3482738269958645
+    ],
+    "sampled_peak_added_gpu_mib": 638
+  },
+  "limitations": [
+    "Stage benchmark, not full optimization including RPM searches, stress and acoustics",
+    "Repeated reference geometry rather than a heterogeneous population",
+    "GPU memory sampled about every 100ms; excludes pre-existing GPU process IDs",
+    "Concurrent unrelated GPU jobs mean timings are approximate"
+  ],
+  "reproduce": [
+    "OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 .venv/bin/python benchmarks/neuralfoil_service.py --mode direct --workers 48 --bemt",
+    "OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 .venv/bin/python benchmarks/neuralfoil_service.py --mode shared --workers 48 --bemt"
+  ]
+}

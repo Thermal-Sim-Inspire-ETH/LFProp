@@ -45,21 +45,38 @@ _NETWORK_LOCK = Lock()
 _MIN_EDGE_VELOCITY_RATIO = 1e-7
 
 
+@lru_cache(maxsize=8)
+def _lookup_version(lookup, package):
+    """Reading package metadata hits the filesystem; every section cache asks."""
+    return lookup(package)
+
+
+def _installed_version(package):
+    # ``version`` is part of the key so that replacing it takes effect.
+    return _lookup_version(version, package)
+
+
 def resolve_inference_device(device):
+    from ._neuralfoil_service import _client
+
     name = str(device).lower()
+    # The parent has already validated the device. Do not touch CUDA here:
+    # even querying the current device would initialize a worker context.
+    if _client is not None and (name in {"auto", "cuda"} or name.startswith("cuda:")):
+        return "cuda:0" if name in {"auto", "cuda"} else name
     if name == "cpu":
         return name
     if name == "auto":
         if (
             not torch.cuda.is_available()
-            or version("neuralfoil") != "0.3.2"
+            or _installed_version("neuralfoil") != "0.3.2"
             or asb.__version__ != "4.2.9"
         ):
             return "cpu"
         return f"cuda:{torch.cuda.current_device()}"
     if name != "cuda" and not name.startswith("cuda:"):
         raise ValueError("neuralfoil_device must be auto, cpu, cuda or cuda:<index>.")
-    if version("neuralfoil") != "0.3.2":
+    if _installed_version("neuralfoil") != "0.3.2":
         raise RuntimeError("CUDA NeuralFoil inference requires NeuralFoil 0.3.2.")
     if asb.__version__ != "4.2.9":
         raise RuntimeError("CUDA NeuralFoil inference requires AeroSandbox 4.2.9.")
@@ -76,7 +93,7 @@ def resolve_inference_device(device):
 
 class _Network:
     def __init__(self, model_size, device):
-        if version("neuralfoil") != "0.3.2":
+        if _installed_version("neuralfoil") != "0.3.2":
             raise RuntimeError("Torch inference requires NeuralFoil 0.3.2.")
         if model_size not in native._nn_parameters:
             raise ValueError(f"Invalid NeuralFoil model_size={model_size!r}.")
@@ -156,9 +173,14 @@ def get_aero_from_kulfan_parameters(
     flipped[:, 23] = x[:, 24]
     flipped[:, 24] = x[:, 23]
     # One transfer/network dispatch for both symmetry passes.
-    with _NETWORK_LOCK:
-        network = _network(model_size, str(device))
-    outputs = network(np.concatenate((x, flipped)))
+    from ._neuralfoil_service import remote_inference
+
+    inputs = np.concatenate((x, flipped))
+    outputs = remote_inference(model_size, str(device), inputs)
+    if outputs is None:
+        with _NETWORK_LOCK:
+            network = _network(model_size, str(device))
+        outputs = network(inputs)
     y, yf = outputs[:count], outputs[count:]
     denominator = 2 * native._scaled_input_distribution["N_inputs"]
     y[:, 0] -= native._squared_mahalanobis_distance(x) / denominator

@@ -9,8 +9,9 @@ from typing import Any
 import numpy as np
 import torch
 from numpy.typing import NDArray
-from scipy.interpolate import BSpline, CubicHermiteSpline
+from scipy.interpolate import BSpline
 
+from ..._vendor.apc_geometry.utils.RootBlend import hermite_root_blend
 from .airfoil_generator import AirfoilGenerator
 
 ArrayLike = NDArray[np.floating] | Sequence[float]
@@ -148,17 +149,13 @@ def extend_hub_section_with_ellipses(blade_dict: BladeDict) -> BladeDict:
     )
 
     def transition(values: np.ndarray, root_value: np.ndarray | float) -> np.ndarray:
-        return CubicHermiteSpline(
-            [0.0, hub_radius],
-            np.stack((np.asarray(root_value), values[0])),
-            np.stack(
-                (
-                    np.zeros_like(root_value, dtype=float),
-                    (values[1] - values[0]) / first_interval,
-                )
-            ),
-            axis=0,
-        )(transition_radii)
+        return hermite_root_blend(
+            transition_radii,
+            hub_radius,
+            root_value,
+            values[0],
+            (values[1] - values[0]) / first_interval,
+        )
 
     transition_chord = transition(chord, root_chord)
     if np.any(transition_chord <= 0.0):
@@ -170,10 +167,7 @@ def extend_hub_section_with_ellipses(blade_dict: BladeDict) -> BladeDict:
     transition_values = {
         "r": transition_radii,
         "chord": transition_chord,
-        # The peak-tail law starts at zero at the physical hub. Keep the
-        # hidden attachment untwisted instead of extrapolating its steep
-        # outboard derivative back through the hub.
-        "twist": np.zeros_like(transition_radii),
+        "twist": transition(np.asarray(blade_dict["twist"], dtype=float), 0.0),
         "sweep": transition(sweep, root_centroid[0]),
         "rake": transition(rake, -root_centroid[1]),
         "airfoils": transition(airfoils, root_airfoil),
@@ -525,6 +519,40 @@ def generate_blade_dict(
     """
     if parametrization_kwargs is None:
         parametrization_kwargs = {}
+    from .thickness import enabled, scale_airfoils, thickness_ratio
+
+    if enabled(parametrization_kwargs):
+        values = np.atleast_2d(np.asarray(x, dtype=float))
+        options = dict(parametrization_kwargs)
+        options.pop("thickness_parametrization")
+        generated = generate_blade_dict(
+            values[:, :-5],
+            parametrization=parametrization,
+            gan=gan,
+            r_hub=r_hub,
+            r_tip=r_tip,
+            n_sections=n_sections,
+            n_blades=n_blades,
+            parametrization_kwargs=options,
+            hub_geometry_key=hub_geometry_key,
+            n_airfoils=n_airfoils,
+            airfoil_interpolation=airfoil_interpolation,
+        )
+        blades = generated if isinstance(generated, list) else [generated]
+        for blade, parameters in zip(blades, values[:, -5:], strict=True):
+            span = (np.asarray(blade["r"]) - r_hub) / (r_tip - r_hub)
+            blade["airfoils"] = scale_airfoils(
+                blade["airfoils"],
+                thickness_ratio(
+                    span,
+                    parameters,
+                    family=parametrization_kwargs["thickness_parametrization"],
+                ),
+            )
+            blade["sweep"], blade["rake"] = _centroid_aligned_sweep_and_rake(
+                airfoils=blade["airfoils"], chords=blade["chord"], twists=blade["twist"]
+            )
+        return blades[0] if len(blades) == 1 else blades
     if hub_geometry_key not in HUB_GEOMETRY_TYPES:
         valid_keys = ", ".join(sorted(HUB_GEOMETRY_TYPES))
         raise ValueError(

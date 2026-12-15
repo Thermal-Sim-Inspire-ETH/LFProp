@@ -26,6 +26,7 @@ class SectionAerodynamicCache:
         self.inference_device = resolve_inference_device(inference_device)
         self.airfoil = asb.Airfoil(coordinates=np.array(coordinates, copy=True))
         self._prepared = None
+        self._max_thickness = None
         # Eight full raw polars per section, released with the RPM-search cache.
         self._incompressible_cache = OrderedDict()
         self._tables: dict[
@@ -80,12 +81,21 @@ class SectionAerodynamicCache:
         ):
             if self.inference_device != "cpu":
                 raw = self._query_raw(airfoil, alpha=alpha, Re=reynolds, **kwargs)
-                return apply_aero_corrections(airfoil, alpha, reynolds, mach, raw)
+                return self._correct(airfoil, alpha, reynolds, mach, raw)
             return airfoil.get_aero_from_neuralfoil(
                 alpha=alpha, Re=Re, mach=mach, **kwargs
             )
         raw = self._incompressible_prediction(airfoil, alpha, reynolds, **kwargs)
-        return apply_aero_corrections(airfoil, alpha, reynolds, mach, raw)
+        return self._correct(airfoil, alpha, reynolds, mach, raw)
+
+    def _correct(self, airfoil, alpha, reynolds, mach, raw):
+        """Apply corrections, measuring this section's own thickness only once."""
+        thickness = None
+        if self._prepared is not None and airfoil is self._prepared[0]:
+            if self._max_thickness is None:
+                self._max_thickness = airfoil.max_thickness()
+            thickness = self._max_thickness
+        return apply_aero_corrections(airfoil, alpha, reynolds, mach, raw, thickness)
 
     def _query_raw(self, airfoil, **kwargs):
         query = nf.get_aero_from_kulfan_parameters

@@ -19,17 +19,6 @@ def load_propeller_geometry(path: str | Path) -> dict[str, Any]:
     return _load_pickle(_resolve_repo_path(path, add_pickle_suffix=True))
 
 
-def load_propeller_geometries(
-    directory: str | Path,
-) -> list[tuple[str, dict[str, Any]]]:
-    """Load all propeller geometry pickles in a directory."""
-    path = _resolve_repo_path(directory)
-    return [
-        (pickle_path.stem, _load_pickle(pickle_path))
-        for pickle_path in sorted(path.glob("*.pkl"))
-    ]
-
-
 def _resolve_repo_path(
     path: str | Path,
     *,

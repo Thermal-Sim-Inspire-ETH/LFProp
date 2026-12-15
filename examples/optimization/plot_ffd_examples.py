@@ -17,16 +17,16 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-import scienceplots  # noqa: F401
 from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator, NullLocator
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
 from LFProp.geometry import load_propeller_geometry
 from LFProp.Optimize.deformative import FFDBox
+from LFProp.plot_style import apply_plot_style
 
 ROOT = Path(__file__).resolve().parents[2]
-COLORS = plt.colormaps["Set1"].colors
+COLORS = apply_plot_style()
 
 
 def example_displacements(box: FFDBox) -> dict[str, tuple[str, np.ndarray]]:
@@ -122,8 +122,6 @@ def main() -> None:
         reference_path = config_path.parent / reference_path
     box = FFDBox(load_propeller_geometry(reference_path), **options)
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    plt.style.use(["science", "no-latex"])
-    plt.rcParams.update({"font.size": 12, "axes.prop_cycle": plt.cycler(color=COLORS)})
 
     examples = example_displacements(box)
     zero = np.zeros(box.dim)

@@ -13,7 +13,7 @@ The repository includes:
 - checkpoint-compatible learned-airfoil generation;
 - parametric, PCA, NURBS, area-spline, and APC Bézier planforms;
 - NSGA-II and SMS-EMOA multi-objective optimization; and
-- a compact APC 10x7E reference geometry in `Data/10x7E.pkl`.
+- a compact APC 10x7E reference geometry in `Data/APC Dicts/10x7E.pkl`.
 
 The core package and `GAN-FFD/` need no sibling checkout. GAN–FFD includes its
 PropGen compatibility code and APC-trained V9D checkpoint; install with
@@ -21,8 +21,16 @@ PropGen compatibility code and APC-trained V9D checkpoint; install with
 `uv run --frozen GAN-FFD/run.py --mode alternating`. The separate generative
 `optimization_config.toml` still points to an external airfoil checkpoint.
 
-For transfer to another computer, see [MIGRATION.md](MIGRATION.md), including
-the local datasets and external model checkpoints that Git does not contain.
+## APC geometry export
+
+The [APC pipeline tools](validation/apc_pipeline_export/README.txt) run from
+LFProp's local `Data/` catalog with `uv sync --frozen --extra pipeline`.
+Supply `--hub-heights-json` to the exporter to use measured hub thicknesses
+in the first export. The height CSV mapper works directly from the local PE0
+catalog; an earlier export is not required. PropKit is not needed for export
+or hub regeneration. The historical geometry audit is outside this workflow.
+The separate generative optimizer still uses the external PropGen airfoil
+checkpoint configured in `optimization_config.toml`.
 
 ## Install with uv
 
@@ -65,7 +73,7 @@ The shortest analysis workflow is:
 ```python
 from LFProp import Analyze, Propeller
 
-propeller = Propeller.from_file("Data/10x7E.pkl")
+propeller = Propeller.from_file("Data/APC Dicts/10x7E.pkl")
 bemt = Analyze.BEMT(propeller, rpm=7000.0, v_inf=0.0)
 
 print(bemt.performance_for())
@@ -94,7 +102,7 @@ Pass custom conditions when constructing the propeller:
 from LFProp import Analyze, Propeller
 
 propeller = Propeller.from_file(
-    "Data/10x7E.pkl",
+    "Data/APC Dicts/10x7E.pkl",
     environment=Analyze.Environment(rho=1.225, a_inf=343.0),
     simulation=Analyze.Simulation(
         revolutions=1,
@@ -121,7 +129,7 @@ functions exposed by `LFProp.Analyze`.
 The command-line equivalent is:
 
 ```powershell
-uv run lfprop-analyze Data/10x7E.pkl --rpm 7000 --v-inf 0
+uv run lfprop-analyze "Data/APC Dicts/10x7E.pkl" --rpm 7000 --v-inf 0
 ```
 
 Add `--output-directory Results` to write integrated and section-level CSV
@@ -133,6 +141,95 @@ Optimization is configured with TOML. The checked-in
 `optimization_config.toml` documents the available parametrizations, bounds,
 the selectable TBL noise model (`bpm` or `amiet`),
 constraints, algorithms, observers, and output settings.
+
+GAN latent coordinates default to `[-3, 3]` for all generative parametrizations
+and SDSC generation. Set `[gan].bounds` to override this range. The current
+CST GAN was trained with standard-normal latent codes. Dataset generation uses
+uniform Latin-hypercube sampling over the configured bounds.
+
+The current configuration also optimizes five thickness-to-chord controls under
+`[problem.parametrization_kwargs]`: `thickness_parametrization =
+"bounded_bernstein_exponential"`. Their order is root t/c, tip t/c, decay rate,
+shape exponent, and shoulder t/c. They follow the existing chord/twist
+variables and precede tip radius. At normalized hub-to-tip coordinate `s`,
+the target is `tau_root*W^2 + 2*tau_shoulder*W*(1-W) + tau_tip*(1-W)^2`, where
+`W=(exp(-k*g)-exp(-k))/(1-exp(-k))` and
+`g=((s+0.01)^p-0.01^p)/(1.01^p-0.01^p)`. Positive root, shoulder, and tip ratios,
+and `k,p > 0` ensure positive, smooth thickness. The five `_bounds` options
+(`thickness_root_bounds`, `thickness_tip_bounds`, `thickness_rate_bounds`,
+`thickness_power_bounds`, `thickness_shoulder_bounds`) set the search domain.
+The Bernstein weights are nonnegative and sum to one, so the curve stays between
+the minimum and maximum of the root, shoulder, and tip controls. Current bounds
+therefore guarantee `0.03 <= t/c <= 0.55` everywhere for every LHS combination,
+without clipping. The shoulder is a control value, not the attained peak value.
+
+Airfoils are interpolated first, resampled at shared cosine-spaced chordwise
+stations, and scaled about the resampled camber line to match target t/c exactly.
+This uses 193 vertices for the current 192-vertex GAN output, with a single
+leading-edge vertex. The APC inboard hub transition is rebuilt afterward.
+Blade metadata stores the thickness law and all five parameters. Removing
+`thickness_parametrization` restores the original layout without thickness
+variables. Replay older five-parameter vectors with their original family,
+`smooth_stretched_exponential`, and `thickness_q_bounds`; its fifth value is a
+slope, not a shoulder thickness. Both families retain 28-variable layouts in
+the current chord/twist configuration, so the saved family must be preserved.
+
+Optional sweep and rake controls can be enabled on `ProblemOutputs` through
+its existing parametrization options (including TOML configuration):
+
+```toml
+[problem.parametrization_kwargs.sweep_rake]
+family = "quartic_midchord"
+sweep_bounds = [-0.15, 0.15]
+rake_bounds = [-0.10, 0.10]
+```
+
+Omit this table to preserve every existing parametrization's variable layout
+and native offsets. When enabled, ten controls follow all native shape and
+thickness variables, before the optional tip radius: five sweep controls, then
+five rake controls. Bounds are dimensionless fractions of tip radius; each
+option accepts one common pair or five individual pairs. The example bounds
+are configurable search limits, not fitted APC confidence limits.
+
+For `s=(r-r_hub)/(R-r_hub)` and quartic Bernstein basis functions `B_j(s)`, the
+layer sets `sweep=0.5*c*cos(twist)+R*sum(a_j*B_j)` and
+`rake=0.5*c*sin(twist)+R*sum(b_j*B_j)`. Thus zero controls place the geometric
+mid-chord on the radial axis; they do not restore a native centroid alignment.
+The offsets replace native placement after thickness scaling, hub extension,
+planform normalization and FFD. Buried hub sections use the root displacement
+without polynomial extrapolation. An FFD candidate uses its final tip radius.
+Exported metadata records the law, controls and radii for reconstruction and
+plot oversampling. This layer belongs to `ProblemOutputs`; standalone native
+`generate_bounds` and `generate_blade_dict` retain their original contracts.
+
+With the current settings the 28-variable optimization vector contains eight
+GAN latent coordinates, ten chord coordinates (eight shape, one turning point,
+one progression root ratio), four twist coordinates, five thickness controls,
+and tip radius. Root chord remains fixed at 0.02032 m. RPM is solved to match
+reference thrust for each configured advance ratio; it is not a design variable.
+SDSC generation also samples the five thickness controls through LHS; its own
+chord law retains nine Bernstein offsets and an optimized root chord.
+
+For parallel SDSC evaluation, run from the repository root:
+
+```bash
+MPLCONFIGDIR=/tmp/lfprop-mpl .venv/bin/python -u generate_sdsc.py single \
+  --count 100000 --seed 0 --workers 48 --threads-per-worker 1
+```
+
+`single` samples geometry, RPM and advance ratio in one joint LHS design (v7
+records). `grid` samples geometry only and evaluates each blade on an RPM x J
+grid, archiving surface pressure as well (v8 records). Each of the independent
+CPU blade-evaluation processes uses its own numerical threads and no nested
+solver workers. When CUDA is available, NeuralFoil inference and surface stress
+recovery run in shared GPU services in the parent process; otherwise they run on
+the CPU. Each process loads its evaluator once and writes indexed results to
+local staging; the parent publishes verified copies to the configured NAS
+destination. Changing the worker count does not change sample indices or
+vectors. Completed files are skipped on resume and completed local files survive
+transfer failures. A manifest records the sampling settings and hashes of the
+configurations, checkpoint and source files, so keep them unchanged to resume.
+Use `--limit 10` for a short check without changing the full LHS design.
 
 Set `reference_blade_path` and `reference_rpm` under `[problem]` to evaluate a
 reference propeller with the active solver and observer settings before the
@@ -410,7 +507,7 @@ uv run lfprop-optimize optimization_ffd_config.toml
 This configuration retains the generative optimization's operating conditions,
 objectives, thrust-matching RPM search, and APC-relative stress limits. It
 replaces GAN airfoils and analytical chord/twist laws with a `10 × 10 × 3`
-Bernstein free-form deformation box around `Data/10x7E.pkl`. Its 810 active
+Bernstein free-form deformation box around `Data/APC Dicts/10x7E.pkl`. Its 810 active
 coordinates move individual non-root control points chordwise, radially, and
 axially by up to 3 mm. The root control plane is fixed. Blade length follows
 the deformed surface; there is no separate tip-radius variable.

@@ -1,5 +1,7 @@
 [gan]
 checkpoint = "../PropGen/Models/Airfoils/large_camber_thickness_cst_v3/latent4/checkpoint_50000.pth"
+# This checkpoint was trained with standard-normal latent codes.
+bounds = [-3.0, 3.0]
 
 [airfoils]
 n_airfoils = 2
@@ -34,7 +36,7 @@ rpm_bounds = [3000.0, 15000.0]
 # "shared": one RPM for all J; "per_condition": one RPM per J.
 rpm_search_mode = "shared"
 rpm_search_tolerance = 10
-reference_blade_path = "Data/10x7E.pkl"
+reference_blade_path = "Data/APC Dicts/10x7E.pkl"
 advance_ratios = [0.0, 0.3, 0.6]
 # Axisymmetric meridian quadrature (Gauss-Legendre).
 n_downward_hemisphere_observers = 8
@@ -51,6 +53,13 @@ n_blades = 2
 tbl_noise_model = "bpm"
 
 [problem.parametrization_kwargs]
+thickness_parametrization = "bounded_bernstein_exponential"
+# Target t/c stays in the convex hull of root, shoulder, and tip controls.
+thickness_root_bounds = [0.04, 0.55]
+thickness_tip_bounds = [0.03, 0.18]
+thickness_rate_bounds = [0.1, 40.0]
+thickness_power_bounds = [0.2, 5.0]
+thickness_shoulder_bounds = [0.03, 0.55]
 chord_root = 0.02032
 # Eight gauge-fixed chord-shape coordinates and a continuous turning point.
 chord_log_q_shape_bias = [0.0, 0.0, 0.0, 0.0, 2.0, -4.0, -4.0, -0.5]
@@ -72,6 +81,7 @@ twist_exponent_bounds = [0.5, 4.0]
 
 [algorithm]
 name = "nsga2"
+sampling = "lhs"
 pop_size = 50
 adaptive_epsilon = true
 perc_eps_until = 0.5

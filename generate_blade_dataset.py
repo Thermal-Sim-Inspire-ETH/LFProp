@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from LFProp.Optimize.dataset import generate_blade_dataset
+from LFProp.Optimize.common.dataset import generate_blade_dataset
 
 
 def main() -> None:

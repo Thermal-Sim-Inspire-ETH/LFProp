@@ -11,7 +11,7 @@ import torch
 
 from ..acoustic_metrics import a_weighting_db, power_ratio_to_spl
 from ..kinematics import Kinematics
-from ._common import ArrayLike, observer_tensor
+from ._common import ArrayLike, observer_tensor, resolve_kinematics
 from ._retarded_geometry import RetardedGeometryResult, RetardedRotorGeometry
 from ._roger_moreau import (
     chase_howe_wall_pressure_psd,
@@ -151,18 +151,12 @@ class Amiet:
         if self.max_shape_factor <= 1.0:
             raise ValueError("max_shape_factor must be greater than 1.")
 
-        if kinematics is not None:
-            if not self._kinematics_matches(kinematics):
-                raise ValueError(
-                    "The supplied Kinematics object must match the propeller, "
-                    "RPM, and section geometry."
-                )
-            self.kinematics = kinematics
-        elif self._kinematics_matches(propeller.kinematics):
-            self.kinematics = propeller.kinematics
-        else:
-            self.kinematics = Kinematics(propeller, rpm=self.rpm)
-        propeller.kinematics = self.kinematics
+        resolve_kinematics(
+            self,
+            kinematics,
+            "The supplied Kinematics object must match the propeller, "
+            "RPM, and section geometry.",
+        )
 
         solution = bemt.solution_for(self.rpm, self.v_inf)
         self._initialize_boundary_layer_state(solution)

@@ -15,7 +15,6 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 import numpy as np
-import scienceplots  # noqa: F401
 import torch
 
 from LFProp import Propeller
@@ -29,6 +28,7 @@ from LFProp.Analyze import (
     spl_spectrum_to_overall_level,
 )
 from LFProp.geometry import load_propeller_geometry
+from LFProp.plot_style import apply_plot_style
 
 ROOT = Path(__file__).resolve().parents[2]
 RPM = 7000.0
@@ -50,7 +50,7 @@ def calculate_acoustics():
         device="cuda" if torch.cuda.is_available() else "cpu",
     )
     propeller = Propeller(
-        load_propeller_geometry(ROOT / "Data" / "10x7E.pkl"),
+        load_propeller_geometry(ROOT / "Data" / "APC Dicts" / "10x7E.pkl"),
         environment,
         simulation,
     )
@@ -138,10 +138,7 @@ def main():
     )
     model_angles, model_levels = calculate_acoustics()
 
-    plt.style.use(["science", "no-latex"])
-    plt.rcParams.update(
-        {"font.size": 12, "axes.prop_cycle": plt.cycler(color=plt.cm.Set1.colors)}
-    )
+    apply_plot_style()
     figure, axes = plt.subplots(
         1,
         3,

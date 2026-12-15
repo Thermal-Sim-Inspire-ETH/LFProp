@@ -361,7 +361,7 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
         algorithm.initialization.sampling = ReferenceSeededSampling(
             algorithm.initialization.sampling,
             reference,
-            shape_dim=problem.shape_dim,
+            shape_dim=len(problem.ffd.bounds),
             max_displacement=(
                 problem.ffd.max_displacement
                 if problem.ffd.displacement_mode == "parent"
@@ -376,7 +376,7 @@ def run_optimization_from_config(config_path: str | Path) -> list[dict[str, Any]
                 mating.selection,
                 mating.crossover,
                 mating.mutation,
-                shape_dim=problem.shape_dim,
+                shape_dim=len(problem.ffd.bounds),
                 max_displacement=problem.ffd.max_displacement,
                 repair=mating.repair,
                 eliminate_duplicates=mating.eliminate_duplicates,

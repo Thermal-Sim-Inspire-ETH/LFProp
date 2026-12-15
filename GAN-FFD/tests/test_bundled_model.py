@@ -31,7 +31,7 @@ from adapters import BladeGAN
 from LFProp.geometry import normalize_propeller_geometry
 from LFProp.Optimize.deformative.ffd import FFDBox
 
-with (root / 'Data/10x7E.pkl').open('rb') as stream:
+with (root / 'Data/APC Dicts/10x7E.pkl').open('rb') as stream:
     reference = pickle.load(stream)
 with (root / 'GAN-FFD/config.toml').open('rb') as stream:
     config = tomllib.load(stream)

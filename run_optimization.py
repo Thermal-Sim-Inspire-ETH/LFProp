@@ -2,9 +2,7 @@
 
 from pathlib import Path
 
-from LFProp.Optimize.cli import main
+from LFProp.Optimize.common.cli import main
 
 if __name__ == "__main__":
-    main(
-        [str(Path(__file__).resolve().with_name("optimization_config.toml"))]
-    )
+    main([str(Path(__file__).resolve().with_name("optimization_config.toml"))])

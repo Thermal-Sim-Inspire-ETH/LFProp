@@ -27,7 +27,7 @@ from LFProp.geometry import load_propeller_geometry
 def case(request):
     torch.set_num_threads(1)
     propeller = Propeller(
-        load_propeller_geometry(Path(__file__).resolve().parents[1] / "Data/10x7E.pkl"),
+        load_propeller_geometry(Path(__file__).resolve().parents[1] / "Data/APC Dicts/10x7E.pkl"),
         simulation=Simulation(1, 48, request.param),
     )
     return propeller, BEMT(propeller, rpm=7000, v_inf=0)
@@ -79,7 +79,7 @@ def test_surface_thickness_matches_differentiated_monopole_potential(case):
 
     def potential(dt):
         angle = torch.tensor(omega * dt, dtype=torch.float64)
-        rot = Kinematics.rotating_to_global_frame_rotation_matrix(angle)
+        rot = Kinematics.global_to_rotating_frame_rotation_matrix(angle).transpose(-2, -1)
         pos = y @ rot.T
         vel = torch.linalg.cross(w.expand_as(pos), pos)
         distance = observer[0].double().cpu() - pos
@@ -127,7 +127,7 @@ def test_invalid_inputs(case):
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA unavailable")
 def test_cpu_gpu_waveform_agreement():
     geometry = load_propeller_geometry(
-        Path(__file__).resolve().parents[1] / "Data/10x7E.pkl"
+        Path(__file__).resolve().parents[1] / "Data/APC Dicts/10x7E.pkl"
     )
     results = {}
     for device in ("cpu", "cuda"):

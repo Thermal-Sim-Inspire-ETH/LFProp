@@ -15,8 +15,6 @@ from pathlib import Path
 import aerosandbox as asb
 import matplotlib.pyplot as plt
 import numpy as np
-import scienceplots  # noqa: F401 -- registers the styles
-from cycler import cycler
 from matplotlib.colors import Normalize
 from pymoo.util.nds.non_dominated_sorting import NonDominatedSorting
 
@@ -25,13 +23,11 @@ from LFProp.Optimize import (
     build_optimized_blade_section_mesh_numpy,
     build_problem_from_config,
 )
-from LFProp.Optimize.plotting import _resample_closed_profile
+from LFProp.Optimize.common.plotting import _resample_closed_profile
+from LFProp.plot_style import apply_plot_style
 from LFProp.propeller import Propeller
 
-plt.style.use(["science", "no-latex"])
-plt.rcParams.update(
-    {"font.size": 12, "axes.prop_cycle": cycler(color=plt.get_cmap("Set1").colors)}
-)
+apply_plot_style()
 
 
 def parse_args() -> argparse.Namespace:
