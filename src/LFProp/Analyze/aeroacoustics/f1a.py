@@ -52,8 +52,8 @@ class F1A:
             geometry. The required format is
             ``{"loadings": tensor, "sections": dict}``, where ``loadings`` has
             shape ``(T, B, S, 4)`` with source time in channel 0 and force
-            components in channels 1:4, and ``sections`` contains ``r_mid_m``
-            and ``dr_m``.
+            components (force on the blade) in channels 1:4. ``sections``
+            contains ``r_mid_m`` and ``dr_m``.
         last_rotations: Optional number of final rotor revolutions to keep from
             direct loading files. Use this to discard startup transients before
             F1A builds kinematics and differentiates the load history.
@@ -266,7 +266,10 @@ class F1A:
             ]
             self.dipole_strength = propeller.f1a_dipole_strength[selected_sections]
         self.n_sections = int(self.section_radius.shape[0])
-        self.loads = loads
+        # The acoustic dipole is the force ON THE FLUID. BEMT reports the
+        # aerodynamic reaction on the blade; imported blade loadings have
+        # already been converted above.
+        self.loads = -loads if not using_vpm_loadings else loads
 
         self._initialize_loading()
 

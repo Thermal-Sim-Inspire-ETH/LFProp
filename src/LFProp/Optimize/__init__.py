@@ -5,7 +5,6 @@ from __future__ import annotations
 from .._lazy import lazy_exports
 
 _EXPORTS = {
-    "FFDBox": (".deformative.ffd", "FFDBox"),
     "AirfoilGenerator": (".generative.airfoil_generator", "AirfoilGenerator"),
     "CandidateEvaluation": (".common.problem", "CandidateEvaluation"),
     "LiveOptimizationPlotter": (".common.plotting", "LiveOptimizationPlotter"),

@@ -263,6 +263,30 @@ class BEMT:
             drop_level=True,
         )
 
+    def surface_fields_for(self, rpm=None, v_inf=None):
+        """Return pressure and signed wall shear on native and contour grids.
+
+        Frozen postprocessing at the selected converged operating point. These
+        fields do not modify CL/CD-based BEMT loads. Use surface_loads_for to
+        integrate pressure and shear instead. Reconstruct on request so changed
+        geometry/configuration or section states cannot return stale fields.
+        """
+        from .surface_fields import surface_fields
+
+        return surface_fields(self, rpm, v_inf)
+
+    def surface_pressure_for(self, rpm=None, v_inf=None):
+        return self.surface_fields_for(rpm, v_inf)[0]
+
+    def surface_shear_for(self, rpm=None, v_inf=None):
+        return self.surface_fields_for(rpm, v_inf)[1]
+
+    def surface_loads_for(self, rpm=None, v_inf=None, *, include_shear=True):
+        """Pressure + shear thrust, torque, power and beam stress, without CL/CD."""
+        from .pressure_loads import PressureLoads
+
+        return PressureLoads.from_bemt(self, rpm, v_inf, include_shear=include_shear)
+
     def performance_for(
         self,
         rpm: float | None = None,

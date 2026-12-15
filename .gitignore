@@ -47,25 +47,23 @@ validation/stress/openfoam/solver/Make/linux*/
 validation/stress/openfoam/solver/bin/
 *.dep
 
-# Required GAN–FFD inference checkpoint
-!GAN-FFD/models/v9d_apc_checkpoint.pth
-
 # Large generated airfoil datasets kept locally
 /Data/Base Airfoils/AirfoilGen_NACA_large_500_profiles.npy
 /Data/Base Airfoils/AirfoilGen_NACA_large_500_profiles.npz
 /Data/Base Airfoils/AirfoilGen_NACA_large_500_camber_thickness.npz
 
-# Maintain APC export scripts; generated validation outputs remain local.
-!validation/
-validation/*
-!validation/apc_pipeline_export/
-validation/apc_pipeline_export/*
-!validation/apc_pipeline_export/*.py
-!validation/apc_pipeline_export/README.txt
-
-# Retain the regression checks for the new parametrization.
-!tests/
-tests/*
-!tests/test_thickness_parametrization.py
-!tests/test_generate_sdsc.py
-!tests/test_sweep_rake_parametrization.py
+# Local research and archived workflows
+/.local-cleanup-backup/
+/GAN-FFD/
+/benchmarks/
+/tests/
+/validation/
+/Datasets/
+/optimization_ffd*.toml
+/src/LFProp/Optimize/deformative/
+/examples/*
+!/examples/README.md
+!/examples/conventional_workflow.ipynb
+!/examples/surface_traction_workflow.ipynb
+/lfprop-lite/
+/lfprop-lite.zip
