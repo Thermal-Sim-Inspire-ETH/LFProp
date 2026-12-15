@@ -67,3 +67,8 @@ validation/stress/openfoam/solver/bin/
 !/examples/surface_traction_workflow.ipynb
 /lfprop-lite/
 /lfprop-lite.zip
+
+# Root research scripts and local run configurations
+/*.py
+/*.toml
+!/pyproject.toml
