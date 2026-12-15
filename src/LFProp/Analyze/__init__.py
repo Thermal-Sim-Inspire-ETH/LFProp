@@ -5,6 +5,9 @@ from __future__ import annotations
 from .._lazy import lazy_exports
 
 _EXPORTS = {
+    "PressureLoads": (".pressure_loads", "PressureLoads"),
+    "SurfacePressure": (".surface_fields", "SurfacePressure"),
+    "SurfaceShear": (".surface_fields", "SurfaceShear"),
     "BEMT": (".aerodynamics", "BEMT"),
     "BEMTAerodynamicCache": ("._aerodynamic_cache", "BEMTAerodynamicCache"),
     "BEMTPerformance": (".aerodynamics", "BEMTPerformance"),
@@ -17,6 +20,7 @@ _EXPORTS = {
     "SolidBladeStressResult": (".solid", "SolidBladeStressResult"),
     "solve_solid_stress": (".solid", "solve_solid_stress"),
     "Environment": (".environment", "Environment"),
+    "SphericalMultipole": (".aeroacoustics.spherical_multipole", "SphericalMultipole"),
     "F1A": (".aeroacoustics.f1a", "F1A"),
     "F1APanel": (".aeroacoustics.f1a_panel", "F1APanel"),
     "Amiet": (".aeroacoustics.amiet", "Amiet"),

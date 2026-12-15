@@ -24,8 +24,8 @@ class F1APanel(F1A):
     ``p - p_inf = q * (1 - (ue/vinf)**2)``. Optional frozen ``pressure`` has
     shape (all stations, 2, x), upper then lower, in Pa; provide ``pressure_x``
     in x/c alongside it. Endpoint pressure is held at the nearest supplied
-    value. Loads follow the existing BEMT F1A force-on-blade convention
-    (negative pressure times outward normal), without renormalization to the
+    value. Acoustic loads use the force-on-fluid convention
+    (positive pressure times outward normal), without renormalization to the
     BEMT integrated lift/drag.
 
     Thickness uses the solid-surface integral (Farassat, NASA/TM-2007-214853,
@@ -122,7 +122,7 @@ class F1APanel(F1A):
         self.panel_areas = torch.linalg.vector_norm(self.panel_area_vectors, dim=-1)
         self.panel_normals = self.panel_area_vectors / self.panel_areas[:, None]
         self.panel_pressure = tensor(panel_pressure)
-        self.loads = -self.panel_pressure[:, None] * self.panel_area_vectors
+        self.loads = self.panel_pressure[:, None] * self.panel_area_vectors
         # Encode actual surface centroids in the existing rigid-body machinery.
         self.kinematics = Kinematics(
             propeller,
